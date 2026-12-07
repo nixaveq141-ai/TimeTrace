@@ -129,7 +129,7 @@ Ollama 的本机接口也能调用云端模型。选择「本机模型」时，�
 | 层次 | 选型 | 使用方式 |
 | --- | --- | --- |
 | 桌面应用 | C#、.NET 10 LTS、WPF、XAML、MVVM | 界面与业务逻辑分开。通过系统托盘提供后台状态和控制，采集运行在当前 Windows 登录会话。 [.NET 10](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/overview) · [WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/overview/) |
-| 屏幕捕获 | Windows Graphics Capture、Direct3D 11 | 通过系统选择器选择屏幕，先检查能力支持，再取帧和释放资源。验证多屏、切换缩放、显示器热插拔、游戏全屏及受保护内容。 [Windows 屏幕捕获文档](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) |
+| 屏幕捕获 | Windows Graphics Capture、Direct3D 11 | 在 TimeTrace 中列出当前显示器和可见窗口，由用户确认单个目标。取帧前检查系统能力与目标有效性，显示变化后清空旧选择。验证多屏、切换缩放、显示器热插拔、游戏全屏及受保护内容。 [Windows 屏幕捕获文档](https://learn.microsoft.com/en-us/windows/apps/develop/media-authoring-processing/screen-capture) |
 | Windows 状态与上下文 | Win32 互操作 | 获取前台窗口、应用标识、输入空闲时长、锁屏和电源事件。检测排除规则时检查选定屏幕上的可见窗口，首版采用保守跳过策略。 |
 | 本地存储 | SQLite 与 Microsoft.Data.Sqlite | 活动、标签、报告、来源引用、任务状态和非敏感设置存入用户目录。通过事务和版本化迁移保证数据一致。 [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/) |
 | 模型接入 | HttpClient、System.Text.Json、本机 Ollama 和自定义兼容接口 | 截图识别和报告成文各自配置模型、超时和上下文上限。云端接口首版按 OpenAI Chat Completions 兼容协议接入，连接测试分别验证视觉和文本能力。 [Ollama 视觉输入](https://docs.ollama.com/capabilities/vision) · [Chat Completions API](https://developers.openai.com/api/reference/resources/chat) |

@@ -11,11 +11,13 @@ namespace TimeTrace.Desktop;
 
 public partial class MainWindow : Window
 {
+    private const int DisplaySettleMilliseconds = 1500;
     private CancellationTokenSource? capture;
     private string? captureInterruption;
     private WindowsDesktopMonitor? desktopMonitor;
     private HwndSource? windowSource;
     private int? lastDisplayCount;
+    private long displayReadyAt;
     private readonly DispatcherTimer desktopRefresh = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromSeconds(1)
@@ -79,6 +81,11 @@ public partial class MainWindow : Window
 
     private void OnDesktopChanged(DesktopChange change)
     {
+        if (change == DesktopChange.Display)
+        {
+            InvalidateDisplay("显示配置或缩放发生变化，请重新选择截图目标。");
+        }
+
         var availability = RefreshDesktopStatus();
         var eventDetail = change switch
         {
@@ -91,11 +98,6 @@ public partial class MainWindow : Window
         {
             DesktopEvent.Text = $"最近系统事件 · {DateTime.Now:HH:mm:ss} · {eventDetail}";
         }
-
-        if (change == DesktopChange.Display)
-        {
-            InterruptCapture("显示配置或缩放发生变化，请重新选择截图目标。");
-        }
     }
 
     private DesktopAvailability RefreshDesktopStatus()
@@ -106,7 +108,7 @@ public partial class MainWindow : Window
         }
 
         var availability = monitor.Availability;
-        CaptureButton.IsEnabled = capture is null && availability == DesktopAvailability.Ready;
+        CaptureButton.IsEnabled = false;
         if (availability != DesktopAvailability.Ready)
         {
             DesktopStatus.Text = $"桌面状态 · {DescribeAvailability(availability)}";
@@ -117,23 +119,38 @@ public partial class MainWindow : Window
         var displayCount = monitor.DisplayCount;
         if (lastDisplayCount.HasValue && displayCount != lastDisplayCount.Value)
         {
-            InterruptCapture("显示器数量发生变化，请重新选择截图目标。");
+            InvalidateDisplay("显示器数量发生变化，请重新选择截图目标。");
         }
 
         lastDisplayCount = displayCount;
         var application = monitor.GetForegroundApplication() ?? "未知";
         var idleDuration = monitor.GetIdleDuration();
         var idle = idleDuration is { } duration ? $"{(long)duration.TotalSeconds} 秒" : "未知";
-        DesktopStatus.Text = $"桌面可用 · 前台 {application} · 无输入 {idle} · {displayCount} 块显示器";
+        var settling = Environment.TickCount64 < displayReadyAt;
+        var stability = settling ? " · 正在更新显示配置" : "";
+        DesktopStatus.Text = $"桌面可用 · 前台 {application} · 无输入 {idle} · {displayCount} 块显示器{stability}";
+        CaptureButton.IsEnabled = capture is null && CaptureSelection.Visibility != Visibility.Visible && !settling;
         return availability;
+    }
+
+    private void InvalidateDisplay(string reason)
+    {
+        displayReadyAt = Environment.TickCount64 + DisplaySettleMilliseconds;
+        InterruptCapture(reason);
     }
 
     private void InterruptCapture(string reason)
     {
+        if (CaptureSelection.Visibility == Visibility.Visible)
+        {
+            HideCaptureSelection();
+            CaptureStatus.Text = reason;
+        }
+
         if (capture is { IsCancellationRequested: false } attempt)
         {
             captureInterruption = reason;
-            CaptureStatus.Text = $"{reason} 如果 Windows 选择器仍打开，请先点「取消」。";
+            CaptureStatus.Text = reason;
             attempt.Cancel();
         }
     }
@@ -148,28 +165,60 @@ public partial class MainWindow : Window
         _ => "无法监测 Windows 会话"
     };
 
-    private async void CaptureOnce(object sender, RoutedEventArgs args)
+    private void OpenCaptureSelection(object sender, RoutedEventArgs args)
     {
-        if (capture is not null || RefreshDesktopStatus() != DesktopAvailability.Ready)
+        RefreshDesktopStatus();
+        if (!CaptureButton.IsEnabled)
         {
             return;
         }
 
+        CaptureTargetList.ItemsSource = CaptureTargets.ListDisplays().Concat(CaptureTargets.ListWindows()).ToArray();
+        CaptureSelection.Visibility = Visibility.Visible;
+        CaptureStatus.Text = "请选择一块显示器或一个窗口。";
+        RefreshDesktopStatus();
+        if (CaptureSelection.Visibility == Visibility.Visible)
+        {
+            CaptureTargetList.Focus();
+        }
+    }
+
+    private void CaptureTargetChanged(object sender, RoutedEventArgs args) =>
+        ConfirmCapture.IsEnabled = CaptureTargetList.SelectedItem is CaptureTarget;
+
+    private void CancelSelection(object sender, RoutedEventArgs args)
+    {
+        HideCaptureSelection();
+        CaptureStatus.Text = "已取消截图。";
+        RefreshDesktopStatus();
+    }
+
+    private void HideCaptureSelection()
+    {
+        CaptureSelection.Visibility = Visibility.Collapsed;
+        CaptureTargetList.ItemsSource = null;
+    }
+
+    private async void CaptureSelected(object sender, RoutedEventArgs args)
+    {
+        var availability = RefreshDesktopStatus();
+        if (capture is not null || availability != DesktopAvailability.Ready ||
+            Environment.TickCount64 < displayReadyAt || CaptureSelection.Visibility != Visibility.Visible ||
+            CaptureTargetList.SelectedItem is not CaptureTarget target)
+        {
+            return;
+        }
+
+        HideCaptureSelection();
         using var attempt = new CancellationTokenSource();
         captureInterruption = null;
         capture = attempt;
         CaptureButton.IsEnabled = false;
-        CaptureStatus.Text = "请在 Windows 窗口中选择要截取的屏幕或窗口。";
+        CaptureStatus.Text = "正在截取所选目标。";
 
         try
         {
-            var result = await ScreenCapture.PickAndCaptureAsync(new WindowInteropHelper(this).Handle, attempt.Token);
-            if (result is null)
-            {
-                CaptureStatus.Text = captureInterruption ?? "已取消截图。";
-                return;
-            }
-
+            var result = await ScreenCapture.CaptureAsync(target, attempt.Token);
             try
             {
                 RefreshDesktopStatus();

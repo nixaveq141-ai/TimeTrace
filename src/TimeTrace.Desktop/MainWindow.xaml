@@ -11,7 +11,19 @@
                 Padding="12,6"
                 Content="截取一帧"
                 IsEnabled="False"
-                Click="CaptureOnce" />
+                Click="OpenCaptureSelection" />
+        <StackPanel x:Name="CaptureSelection" Visibility="Collapsed" Margin="0,12,0,0">
+            <ListBox x:Name="CaptureTargetList"
+                     MaxHeight="220"
+                     DisplayMemberPath="Label"
+                     AutomationProperties.Name="截图目标"
+                     SelectionChanged="CaptureTargetChanged" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="ConfirmCapture" Content="截取所选目标" Padding="12,6"
+                        IsEnabled="False" Click="CaptureSelected" />
+                <Button Content="取消" Margin="8,0,0,0" Padding="12,6" Click="CancelSelection" />
+            </StackPanel>
+        </StackPanel>
         <TextBlock x:Name="CaptureStatus"
                    Margin="0,12,0,0"
                    AutomationProperties.LiveSetting="Polite"

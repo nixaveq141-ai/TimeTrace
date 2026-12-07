@@ -2,13 +2,12 @@ using TimeTrace.Windows.Desktop;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
 using Windows.Graphics.Imaging;
-using WinRT.Interop;
 
 namespace TimeTrace.Windows.Capture;
 
 public static class ScreenCapture
 {
-    public static async Task<Screenshot?> PickAndCaptureAsync(nint owner, CancellationToken cancellation = default)
+    public static async Task<Screenshot> CaptureAsync(CaptureTarget target, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureInputDesktopAvailable();
@@ -17,29 +16,18 @@ public static class ScreenCapture
             throw new NotSupportedException("当前 Windows 会话不支持屏幕截图。");
         }
 
-        var picker = new GraphicsCapturePicker();
-        InitializeWithWindow.Initialize(picker, owner);
-        var item = await AwaitSelectionAsync(picker.PickSingleItemAsync().AsTask(), cancellation);
-        if (item is null)
-        {
-            return null;
-        }
-
+        EnsureCurrentTarget(target);
+        var item = CaptureItemFactory.Create(target);
+        EnsureCurrentTarget(target);
         using var bitmap = await CaptureFrameAsync(item, cancellation).ConfigureAwait(false);
         return await ScreenshotEncoder.EncodeAsync(bitmap, cancellation).ConfigureAwait(false);
     }
 
-    internal static async Task<T> AwaitSelectionAsync<T>(Task<T> selection, CancellationToken cancellation)
+    internal static void EnsureCurrentTarget(CaptureTarget target)
     {
-        // Cancelling the managed wait can leave the Windows picker visible.
-        // Keep the caller busy until the picker exits, then reject any invalidated selection.
-        try
+        if (!CaptureTargets.IsCurrent(target))
         {
-            return await selection.ConfigureAwait(false);
-        }
-        finally
-        {
-            cancellation.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("所选屏幕或窗口已不可用，请重新选择。");
         }
     }
 
