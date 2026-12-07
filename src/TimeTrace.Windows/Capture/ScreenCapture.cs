@@ -1,3 +1,4 @@
+using TimeTrace.Windows.Desktop;
 using Windows.Graphics.Capture;
 using Windows.Graphics.DirectX;
 using Windows.Graphics.Imaging;
@@ -9,6 +10,8 @@ public static class ScreenCapture
 {
     public static async Task<Screenshot?> PickAndCaptureAsync(nint owner, CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
+        EnsureInputDesktopAvailable();
         if (!GraphicsCaptureSession.IsSupported())
         {
             throw new NotSupportedException("当前 Windows 会话不支持屏幕截图。");
@@ -30,6 +33,7 @@ public static class ScreenCapture
         GraphicsCaptureItem item, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
+        EnsureInputDesktopAvailable();
         var size = item.Size;
         if (size.Width <= 0 || size.Height <= 0)
         {
@@ -46,6 +50,8 @@ public static class ScreenCapture
 
         try
         {
+            cancellation.ThrowIfCancellationRequested();
+            EnsureInputDesktopAvailable();
             session.StartCapture();
             await frameReady.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation).ConfigureAwait(false);
             using var frame = pool.TryGetNextFrame();
@@ -73,5 +79,13 @@ public static class ScreenCapture
 
         void OnTargetClosed(GraphicsCaptureItem sender, object args) =>
             frameReady.TrySetException(new InvalidOperationException("截图目标已关闭。"));
+    }
+
+    private static void EnsureInputDesktopAvailable()
+    {
+        if (!WindowsDesktopMonitor.CanReadInputDesktop())
+        {
+            throw new InvalidOperationException("当前无法访问 Windows 输入桌面，请解锁后重试。");
+        }
     }
 }
