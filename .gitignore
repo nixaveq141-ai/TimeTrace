@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+.dotnet-local/
+.nuget-local/
+TestResults/
+*.user

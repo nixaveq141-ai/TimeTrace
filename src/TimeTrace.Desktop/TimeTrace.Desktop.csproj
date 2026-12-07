@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../TimeTrace.Core/TimeTrace.Core.csproj" />
+    <ProjectReference Include="../TimeTrace.Models/TimeTrace.Models.csproj" />
+    <ProjectReference Include="../TimeTrace.Storage/TimeTrace.Storage.csproj" />
+    <ProjectReference Include="../TimeTrace.Windows/TimeTrace.Windows.csproj" />
+  </ItemGroup>
+</Project>

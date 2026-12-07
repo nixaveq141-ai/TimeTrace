@@ -1,0 +1,28 @@
+name: Windows CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore dependencies
+        run: dotnet restore TimeTrace.slnx
+      - name: Build
+        run: dotnet build TimeTrace.slnx --configuration Release --no-restore
+      - name: Run xUnit tests
+        run: dotnet test TimeTrace.slnx --configuration Release --no-build
+      - name: Check WPF startup
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath 'src/TimeTrace.Desktop/bin/Release/net10.0-windows/TimeTrace.Desktop.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
+          exit $app.ExitCode
