@@ -20,7 +20,7 @@ jobs:
         run: dotnet build TimeTrace.slnx --configuration Release --no-restore
       - name: Run xUnit tests
         run: dotnet test TimeTrace.slnx --configuration Release --no-build
-      - name: Check WPF startup
+      - name: Check WPF window and tray lifecycle
         timeout-minutes: 1
         shell: pwsh
         run: |
