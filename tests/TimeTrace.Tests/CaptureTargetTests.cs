@@ -26,7 +26,7 @@ public sealed class CaptureTargetTests
     {
         var token = new CancellationToken(canceled: true);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            ScreenCapture.CaptureAsync(new CaptureTarget(0, "已关闭的窗口", null, 1), token));
+        using var guard = new CapturePrivacyGuard(new CaptureTarget(0, "已关闭的窗口", null, 1), []);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ScreenCapture.CaptureAsync(guard, token));
     }
 }

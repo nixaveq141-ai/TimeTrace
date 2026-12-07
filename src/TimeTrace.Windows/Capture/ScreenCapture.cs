@@ -7,7 +7,7 @@ namespace TimeTrace.Windows.Capture;
 
 public static class ScreenCapture
 {
-    public static async Task<Screenshot> CaptureAsync(CaptureTarget target, CancellationToken cancellation = default)
+    public static async Task<Screenshot> CaptureAsync(CapturePrivacyGuard privacy, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureInputDesktopAvailable();
@@ -16,11 +16,26 @@ public static class ScreenCapture
             throw new NotSupportedException("当前 Windows 会话不支持屏幕截图。");
         }
 
-        EnsureCurrentTarget(target);
-        var item = CaptureItemFactory.Create(target);
-        EnsureCurrentTarget(target);
-        using var bitmap = await CaptureFrameAsync(item, cancellation).ConfigureAwait(false);
-        return await ScreenshotEncoder.EncodeAsync(bitmap, cancellation).ConfigureAwait(false);
+        EnsureCurrentTarget(privacy.Target);
+        privacy.EnsureAllowed();
+        var item = CaptureItemFactory.Create(privacy.Target);
+        EnsureCurrentTarget(privacy.Target);
+        using var bitmap = await CaptureFrameAsync(item, privacy, cancellation);
+        privacy.EnsureAllowed();
+        var result = await ScreenshotEncoder.EncodeAsync(bitmap, cancellation);
+        try
+        {
+            cancellation.ThrowIfCancellationRequested();
+            EnsureInputDesktopAvailable();
+            EnsureCurrentTarget(privacy.Target);
+            privacy.EnsureAllowed();
+            return result;
+        }
+        catch
+        {
+            Array.Clear(result.Jpeg);
+            throw;
+        }
     }
 
     internal static void EnsureCurrentTarget(CaptureTarget target)
@@ -32,7 +47,7 @@ public static class ScreenCapture
     }
 
     internal static async Task<SoftwareBitmap> CaptureFrameAsync(
-        GraphicsCaptureItem item, CancellationToken cancellation)
+        GraphicsCaptureItem item, CapturePrivacyGuard privacy, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureInputDesktopAvailable();
@@ -54,6 +69,8 @@ public static class ScreenCapture
         {
             cancellation.ThrowIfCancellationRequested();
             EnsureInputDesktopAvailable();
+            EnsureCurrentTarget(privacy.Target);
+            privacy.EnsureAllowed();
             session.StartCapture();
             await frameReady.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellation).ConfigureAwait(false);
             using var frame = pool.TryGetNextFrame();
@@ -67,6 +84,7 @@ public static class ScreenCapture
                 throw new InvalidOperationException("截图时目标尺寸发生变化，请重试。");
             }
 
+            privacy.EnsureAllowed();
             using var surface = frame.Surface;
             return await SoftwareBitmap.CreateCopyFromSurfaceAsync(surface, BitmapAlphaMode.Ignore)
                 .AsTask(cancellation).ConfigureAwait(false);

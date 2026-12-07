@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using TimeTrace.Storage;
 using TimeTrace.Windows.Capture;
 using TimeTrace.Windows.Desktop;
 
@@ -18,6 +19,11 @@ public partial class MainWindow : Window
     private HwndSource? windowSource;
     private int? lastDisplayCount;
     private long displayReadyAt;
+    private readonly ExcludedApplicationsFile exclusionsFile = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "TimeTrace", "excluded-applications.txt"));
+    private string[]? excludedApplications;
+    private bool exclusionsDirty;
     private readonly DispatcherTimer desktopRefresh = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromSeconds(1)
@@ -26,6 +32,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadExclusions();
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible)
@@ -129,8 +136,88 @@ public partial class MainWindow : Window
         var settling = Environment.TickCount64 < displayReadyAt;
         var stability = settling ? " · 正在更新显示配置" : "";
         DesktopStatus.Text = $"桌面可用 · 前台 {application} · 无输入 {idle} · {displayCount} 块显示器{stability}";
-        CaptureButton.IsEnabled = capture is null && CaptureSelection.Visibility != Visibility.Visible && !settling;
+        CaptureButton.IsEnabled = excludedApplications is not null && !exclusionsDirty && capture is null &&
+            CaptureSelection.Visibility != Visibility.Visible && !settling;
         return availability;
+    }
+
+    private void LoadExclusions()
+    {
+        try
+        {
+            var saved = exclusionsFile.Read();
+            ExcludedApplicationInput.Text = string.Join(Environment.NewLine, saved);
+            excludedApplications = ParseExclusions(saved);
+            exclusionsDirty = false;
+            ShowExclusionsStatus();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            PrivacyStatus.Text = "无法读取排除规则。请检查内容并保存规则后再截图。";
+            CaptureStatus.Text = PrivacyStatus.Text;
+        }
+    }
+
+    private void ExclusionsChanged(object sender, RoutedEventArgs args)
+    {
+        exclusionsDirty = true;
+        if (IsLoaded)
+        {
+            InterruptCapture("排除规则尚未保存，请先保存再截图。");
+            PrivacyStatus.Text = "排除规则有未保存的修改。";
+            RefreshDesktopStatus();
+        }
+    }
+
+    private void SaveExclusions(object sender, RoutedEventArgs args)
+    {
+        if (capture is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            var next = ParseExclusions(ExcludedApplicationInput.Text.Split('\n'));
+            exclusionsFile.Save(next);
+            excludedApplications = next;
+            exclusionsDirty = false;
+            if (CaptureSelection.Visibility == Visibility.Visible)
+            {
+                HideCaptureSelection();
+            }
+
+            ShowExclusionsStatus();
+            CaptureStatus.Text = "排除规则已保存。";
+        }
+        catch (ArgumentException error)
+        {
+            PrivacyStatus.Text = error.Message;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            PrivacyStatus.Text = "无法保存排除规则，当前生效的规则未更新。";
+        }
+
+        RefreshDesktopStatus();
+    }
+
+    private static string[] ParseExclusions(IEnumerable<string> entries)
+    {
+        var names = entries.Select(entry => entry.Trim()).Where(entry => entry.Length != 0).ToArray();
+        if (names.Any(name => name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                              CapturePrivacyGuard.NormalizeApplication(name).Trim().Length == 0 ||
+                              name is "." or ".."))
+        {
+            throw new ArgumentException("每行请输入一个有效的可执行文件名。");
+        }
+
+        return names.DistinctBy(CapturePrivacyGuard.NormalizeApplication, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private void ShowExclusionsStatus()
+    {
+        PrivacyStatus.Text = $"生效规则 · {excludedApplications?.Length ?? 0} 条";
     }
 
     private void InvalidateDisplay(string reason)
@@ -202,7 +289,8 @@ public partial class MainWindow : Window
     private async void CaptureSelected(object sender, RoutedEventArgs args)
     {
         var availability = RefreshDesktopStatus();
-        if (capture is not null || availability != DesktopAvailability.Ready ||
+        if (capture is not null || exclusionsDirty || excludedApplications is not { } activeRules ||
+            availability != DesktopAvailability.Ready ||
             Environment.TickCount64 < displayReadyAt || CaptureSelection.Visibility != Visibility.Visible ||
             CaptureTargetList.SelectedItem is not CaptureTarget target)
         {
@@ -214,15 +302,21 @@ public partial class MainWindow : Window
         captureInterruption = null;
         capture = attempt;
         CaptureButton.IsEnabled = false;
+        ApplyExclusions.IsEnabled = false;
+        ExcludedApplicationInput.IsEnabled = false;
         CaptureStatus.Text = "正在截取所选目标。";
 
         try
         {
-            var result = await ScreenCapture.CaptureAsync(target, attempt.Token);
+            using var privacy = new CapturePrivacyGuard(target, activeRules);
+            var result = await ScreenCapture.CaptureAsync(privacy, attempt.Token);
             try
             {
+                // Give queued window-change notifications a chance to invalidate this frame.
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 RefreshDesktopStatus();
                 attempt.Token.ThrowIfCancellationRequested();
+                privacy.EnsureAllowed();
                 CaptureStatus.Text = $"截图完成 · {result.Width} × {result.Height} · JPEG {result.Jpeg.Length / 1024.0:0.0} KB";
             }
             finally
@@ -249,6 +343,8 @@ public partial class MainWindow : Window
         finally
         {
             capture = null;
+            ApplyExclusions.IsEnabled = true;
+            ExcludedApplicationInput.IsEnabled = true;
             RefreshDesktopStatus();
         }
     }

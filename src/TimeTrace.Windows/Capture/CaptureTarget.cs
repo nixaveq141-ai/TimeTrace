@@ -73,9 +73,7 @@ public static class CaptureTargets
 
     private static CaptureTarget? ReadWindow(nint window)
     {
-        const int cloakedAttribute = 14;
-        if (!IsWindowVisible(window) || IsIconic(window) ||
-            (DwmGetWindowAttribute(window, cloakedAttribute, out var cloaked, sizeof(int)) >= 0 && cloaked != 0))
+        if (!IsVisibleWindow(window))
         {
             return null;
         }
@@ -90,8 +88,22 @@ public static class CaptureTargets
         return new CaptureTarget(window, $"窗口 · {title}", null, processId);
     }
 
+    internal static bool IsVisibleWindow(nint window)
+    {
+        const int cloakedAttribute = 14;
+        return IsWindowVisible(window) && !IsIconic(window) &&
+            (DwmGetWindowAttribute(window, cloakedAttribute, out var cloaked, sizeof(int)) < 0 || cloaked == 0);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
-    private struct Rect { internal int Left, Top, Right, Bottom; }
+    internal struct Rect
+    {
+        internal int Left, Top, Right, Bottom;
+        internal readonly bool HasArea => Left < Right && Top < Bottom;
+        internal readonly bool Intersects(Rect other) =>
+            HasArea && other.HasArea && Left < other.Right && other.Left < Right &&
+            Top < other.Bottom && other.Top < Bottom;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct MonitorInfo
@@ -105,7 +117,7 @@ public static class CaptureTargets
     [return: MarshalAs(UnmanagedType.Bool)]
     private delegate bool MonitorCallback(nint monitor, nint dc, nint rectangle, nint data);
     [return: MarshalAs(UnmanagedType.Bool)]
-    private delegate bool WindowCallback(nint window, nint data);
+    internal delegate bool WindowCallback(nint window, nint data);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -115,7 +127,7 @@ public static class CaptureTargets
     private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumWindows(WindowCallback callback, nint data);
+    internal static extern bool EnumWindows(WindowCallback callback, nint data);
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(nint window);
@@ -123,7 +135,7 @@ public static class CaptureTargets
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(nint window);
     [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    internal static extern uint GetWindowThreadProcessId(nint window, out uint processId);
     [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern int GetWindowTextW(nint window, StringBuilder text, int maximum);
     [DllImport("dwmapi.dll", ExactSpelling = true)]
