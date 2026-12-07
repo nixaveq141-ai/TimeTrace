@@ -69,7 +69,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    internal void CancelCapture() => capture?.Cancel();
+    internal void CancelCapture() => InterruptCapture("本次截图已取消。");
 
     private nint ObserveWindowMessage(nint window, int message, nint parameter, nint data, ref bool handled)
     {
@@ -133,6 +133,7 @@ public partial class MainWindow : Window
         if (capture is { IsCancellationRequested: false } attempt)
         {
             captureInterruption = reason;
+            CaptureStatus.Text = $"{reason} 如果 Windows 选择器仍打开，请先点「取消」。";
             attempt.Cancel();
         }
     }

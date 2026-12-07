@@ -19,7 +19,7 @@ public static class ScreenCapture
 
         var picker = new GraphicsCapturePicker();
         InitializeWithWindow.Initialize(picker, owner);
-        var item = await picker.PickSingleItemAsync().AsTask(cancellation);
+        var item = await AwaitSelectionAsync(picker.PickSingleItemAsync().AsTask(), cancellation);
         if (item is null)
         {
             return null;
@@ -27,6 +27,20 @@ public static class ScreenCapture
 
         using var bitmap = await CaptureFrameAsync(item, cancellation).ConfigureAwait(false);
         return await ScreenshotEncoder.EncodeAsync(bitmap, cancellation).ConfigureAwait(false);
+    }
+
+    internal static async Task<T> AwaitSelectionAsync<T>(Task<T> selection, CancellationToken cancellation)
+    {
+        // Cancelling the managed wait can leave the Windows picker visible.
+        // Keep the caller busy until the picker exits, then reject any invalidated selection.
+        try
+        {
+            return await selection.ConfigureAwait(false);
+        }
+        finally
+        {
+            cancellation.ThrowIfCancellationRequested();
+        }
     }
 
     internal static async Task<SoftwareBitmap> CaptureFrameAsync(
