@@ -24,5 +24,5 @@ jobs:
         timeout-minutes: 1
         shell: pwsh
         run: |
-          $app = Start-Process -FilePath 'src/TimeTrace.Desktop/bin/Release/net10.0-windows/TimeTrace.Desktop.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
+          $app = Start-Process -FilePath 'src/TimeTrace.Desktop/bin/Release/net10.0-windows10.0.19041.0/TimeTrace.Desktop.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
           exit $app.ExitCode

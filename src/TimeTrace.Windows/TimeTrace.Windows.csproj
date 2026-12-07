@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>$(TimeTraceWindowsTargetFramework)</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../TimeTrace.Core/TimeTrace.Core.csproj" />
+    <InternalsVisibleTo Include="TimeTrace.Tests" />
   </ItemGroup>
 </Project>

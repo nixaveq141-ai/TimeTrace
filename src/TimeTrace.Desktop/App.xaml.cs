@@ -128,6 +128,7 @@ public partial class App : System.Windows.Application
     private void ExitApplication(int exitCode = 0)
     {
         exiting = true;
+        (MainWindow as MainWindow)?.CancelCapture();
         Shutdown(exitCode);
     }
 

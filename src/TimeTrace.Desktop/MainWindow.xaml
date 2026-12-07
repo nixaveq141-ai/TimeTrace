@@ -4,4 +4,16 @@
         Title="TimeTrace"
         Width="900"
         Height="600"
-        WindowStartupLocation="CenterScreen" />
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24">
+        <Button x:Name="CaptureButton"
+                HorizontalAlignment="Left"
+                Padding="12,6"
+                Content="截取一帧"
+                Click="CaptureOnce" />
+        <TextBlock x:Name="CaptureStatus"
+                   Margin="0,12,0,0"
+                   AutomationProperties.LiveSetting="Polite"
+                   TextWrapping="Wrap" />
+    </StackPanel>
+</Window>

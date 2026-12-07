@@ -2,9 +2,11 @@
 
 TimeTrace 是 Windows 桌面活动记录与报告工具。产品范围、标签体系和验收标准见[开发需求](docs/development-requirements.md)。
 
-当前阶段为 P0.2 窗口与托盘。启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
+当前阶段为 P0.3 单次截图。启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
 
 关闭主窗口后，TimeTrace 继续驻留在任务栏通知区域。可以双击托盘图标，或右键选择「打开 TimeTrace」恢复窗口。选择「退出 TimeTrace」结束进程。如果任务栏上没有看到图标，可以查看通知区域的隐藏图标。
+
+点击主窗口的「截取一帧」，从 Windows 系统选择器选择屏幕或单个窗口。TimeTrace 只从所选目标获取一帧，最长边缩放至 1600 像素以内并在内存中编码为 JPEG。界面显示尺寸和编码大小，随后清空编码缓存。取消后可以重新选择。截图不写入文件、不上传，此操作由按钮触发。
 
 ## Windows 开发环境
 
@@ -22,7 +24,7 @@ dotnet run --project src/TimeTrace.Desktop --configuration Release --no-build
 自动检查 WPF 窗口的加载、关闭到托盘、恢复和退出：
 
 ```powershell
-$app = Start-Process -FilePath 'src/TimeTrace.Desktop/bin/Release/net10.0-windows/TimeTrace.Desktop.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
+$app = Start-Process -FilePath 'src/TimeTrace.Desktop/bin/Release/net10.0-windows10.0.19041.0/TimeTrace.Desktop.exe' -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
 $app.ExitCode
 ```
 
@@ -34,7 +36,7 @@ $app.ExitCode
 | --- | --- |
 | `TimeTrace.Desktop` | WPF 窗口、托盘菜单和应用生命周期，引用其他四个模块 |
 | `TimeTrace.Core` | 活动、标签及报告的业务规则 |
-| `TimeTrace.Windows` | Windows 单实例激活，以及后续的会话、前台应用和屏幕采集接入 |
+| `TimeTrace.Windows` | Windows 单实例激活、系统截图选择、单帧捕获和内存编码 |
 | `TimeTrace.Models` | 本机与云端模型接入 |
 | `TimeTrace.Storage` | 本地数据存储与迁移 |
-| `TimeTrace.Tests` | xUnit 测试，验证模块加载、重复启动请求与单实例所有权释放 |
+| `TimeTrace.Tests` | xUnit 测试，验证模块加载、单实例生命周期、JPEG 尺寸及取消编码 |
