@@ -1,0 +1,70 @@
+<UserControl x:Class="TimeTrace.Desktop.ModelProfileEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Margin="16">
+        <TextBlock x:Name="Purpose" Margin="0,0,0,12" />
+        <StackPanel x:Name="Fields">
+            <Label Target="{Binding ElementName=Source}" Content="模型来源" Padding="0,0,0,4" />
+            <ComboBox x:Name="Source" SelectionChanged="ProviderChanged" HorizontalAlignment="Left" MinWidth="220">
+                <ComboBoxItem Content="暂不配置" />
+                <ComboBoxItem Content="本机模型 · Ollama" />
+                <ComboBoxItem Content="自定义云端 · 兼容接口" />
+            </ComboBox>
+            <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
+            <StackPanel x:Name="ConfiguredFields">
+                <StackPanel x:Name="LocalGuide" Margin="0,16,0,0">
+                    <TextBlock FontWeight="SemiBold" Text="安装 Ollama 和下载模型" />
+                    <TextBlock Margin="0,4,0,0" Text="Ollama 要求 Windows 10 22H2 或更新版本。为 Ollama 安装预留至少 4 GB，为 Gemma 3 4B 另留约 3.35 GB，并额外预留下载和更新空间。" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="打开 Windows 官方下载页" Click="OpenDownload" />
+                        <Button Content="查看驱动及安装要求" Margin="8,0,0,0" Click="OpenRequirements" />
+                    </WrapPanel>
+                    <TextBlock Margin="0,8,0,0" Text="建议先试用 Gemma 3 4B。安装后打开 Windows 终端运行以下命令。已有模型可直接刷新列表。" />
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Content="复制命令" Margin="8,0,0,0" Click="CopyPullCommand" />
+                        <TextBox Text="ollama pull gemma3:4b" IsReadOnly="True" FontFamily="Consolas"
+                                 Padding="6,4" AutomationProperties.Name="模型下载命令" />
+                    </DockPanel>
+                    <TextBlock Margin="0,8,0,0" Text="参考实测使用 RTX 5060 Laptop 和约 16 GiB 内存。Gemma 3 4B 支持图片和文本，视觉冷启动约 47 秒，预热后约 1 秒，文本日报约 2.5 秒。" />
+                    <TextBlock Margin="0,8,0,0" Text="从托盘退出 Ollama。在 Windows 设置中搜索「编辑帐户的环境变量」，添加用户变量 OLLAMA_NO_CLOUD，值设为 1，再从开始菜单启动 Ollama。" />
+                    <Button Content="查看关闭云端功能指引" Margin="0,6,0,0" Click="OpenLocalOnlyGuide" />
+                    <CheckBox x:Name="LocalOnly" Content="已关闭 Ollama 云端功能并重启 Ollama" Margin="0,8,0,0"
+                              Checked="ConfigurationChanged" Unchecked="ConfigurationChanged" />
+                </StackPanel>
+                <Label x:Name="EndpointLabel" Target="{Binding ElementName=Endpoint}" Content="接口地址" Padding="0,0,0,4" Margin="0,16,0,0" />
+                <TextBox x:Name="Endpoint" Padding="6,4" TextChanged="EndpointChanged" />
+                <TextBlock x:Name="Location" Margin="0,5,0,0" />
+                <StackPanel x:Name="LocalDiscovery" Margin="0,10,0,0">
+                    <Button Content="刷新已安装的模型" Click="RefreshModels" />
+                    <TextBlock x:Name="InstallStatus" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <Label Target="{Binding ElementName=ModelName}" Content="模型名称" Padding="0,0,0,4" Margin="0,12,0,0" />
+                <ComboBox x:Name="ModelName" IsEditable="True" IsTextSearchEnabled="False" Padding="6,4"
+                          AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ConfigurationChanged"
+                          SelectionChanged="ConfigurationChanged" />
+                <StackPanel x:Name="CloudCredentials" Margin="0,12,0,0">
+                    <Label Target="{Binding ElementName=ApiKey}" Content="API 密钥（按服务商要求）" Padding="0,0,0,4" />
+                    <PasswordBox x:Name="ApiKey" Padding="6,4" PasswordChanged="ConfigurationChanged" />
+                    <DockPanel Margin="0,5,0,0">
+                        <Button x:Name="ForgetKeyButton" DockPanel.Dock="Right" Content="移除已保存密钥"
+                                Margin="8,0,0,0" Click="ForgetKey" />
+                        <TextBlock x:Name="CredentialStatus" />
+                    </DockPanel>
+                </StackPanel>
+                <Button x:Name="RunTest" Content="运行能力测试" Margin="0,16,0,0" Click="TestModel" />
+            </StackPanel>
+        </StackPanel>
+        <Button x:Name="CancelTest" Content="取消请求" Visibility="Collapsed" Margin="0,12,0,0" Click="CancelRequest" />
+        <TextBlock x:Name="TestStatus" FontWeight="SemiBold" Margin="0,8,0,0"
+                   AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</UserControl>

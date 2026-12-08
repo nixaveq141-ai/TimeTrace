@@ -7,6 +7,8 @@
         WindowStartupLocation="CenterScreen">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24">
+        <Button Content="设置 · AI 模型" HorizontalAlignment="Left" Padding="12,6" Click="OpenModelSettings" />
+        <TextBlock x:Name="ModelStatus" Margin="0,8,0,20" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="CaptureButton"
                 HorizontalAlignment="Left"
                 Padding="12,6"

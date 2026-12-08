@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
 using System.Windows;
 using TimeTrace.Windows;
 using Forms = System.Windows.Forms;
@@ -31,7 +32,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var window = new MainWindow();
+        var temporarySettingsPath = smokeTest
+            ? Path.Combine(Path.GetTempPath(), $"TimeTrace-setup-{Guid.NewGuid():N}.json") : null;
+        var window = temporarySettingsPath is null ? new MainWindow() : new MainWindow(temporarySettingsPath);
         MainWindow = window;
         window.Closing += HideOnClose;
 
@@ -64,12 +67,41 @@ public partial class App : System.Windows.Application
         }
 
         window.Show();
+        if (!smokeTest)
+        {
+            Dispatcher.BeginInvoke(window.ShowFirstModelSetup);
+        }
 
         void CheckWindowLifecycle(object sender, RoutedEventArgs args)
         {
             window.Loaded -= CheckWindowLifecycle;
             Dispatcher.BeginInvoke(() =>
             {
+                try
+                {
+                    window.ShowFirstModelSetup();
+                    var setup = window.OwnedWindows.OfType<ModelSettingsWindow>().SingleOrDefault();
+                    if (setup is null || !setup.IsVisible || setup.SkipButton.Visibility != Visibility.Visible)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
+
+                    setup.SkipButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    var settings = window.ShowModelSettings();
+                    if (settings == setup || settings.SkipButton.Visibility == Visibility.Visible)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
+
+                    settings.Close();
+                }
+                finally
+                {
+                    File.Delete(temporarySettingsPath!);
+                }
+
                 window.Close();
                 if (window.IsVisible)
                 {

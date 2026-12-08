@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using TimeTrace.Core;
 using TimeTrace.Storage;
 using TimeTrace.Windows.Capture;
 using TimeTrace.Windows.Desktop;
@@ -24,20 +26,32 @@ public partial class MainWindow : Window
         "TimeTrace", "excluded-applications.txt"));
     private string[]? excludedApplications;
     private bool exclusionsDirty;
+    private readonly ModelSettingsFile modelSettingsFile;
+    private ModelSettings? modelSettings;
+    private ModelSettingsWindow? modelWindow;
+    private bool modelSettingsReadFailed;
     private readonly DispatcherTimer desktopRefresh = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromSeconds(1)
     };
 
-    public MainWindow()
+    public MainWindow() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "TimeTrace", "model-settings.json"))
     {
+    }
+
+    internal MainWindow(string modelSettingsPath)
+    {
+        modelSettingsFile = new ModelSettingsFile(modelSettingsPath);
         InitializeComponent();
         LoadExclusions();
+        LoadModelSettings();
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible)
             {
                 CancelCapture();
+                modelWindow?.Close();
             }
 
             RefreshDesktopStatus();
@@ -49,6 +63,66 @@ public partial class MainWindow : Window
                 RefreshDesktopStatus();
             }
         };
+    }
+
+    internal void ShowFirstModelSetup()
+    {
+        if (modelSettings is null && !modelSettingsReadFailed && IsVisible)
+        {
+            ShowModelSettings();
+        }
+    }
+
+    private void LoadModelSettings()
+    {
+        try
+        {
+            modelSettings = modelSettingsFile.Read();
+            modelSettingsReadFailed = false;
+            var profiles = modelSettings ?? ModelSettings.Empty;
+            ModelStatus.Text = $"截图识别 · {DescribeModel(profiles.Vision)}\n报告生成 · {DescribeModel(profiles.Report)}";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            modelSettingsReadFailed = true;
+            ModelStatus.Text = "无法读取 AI 模型设置。请打开设置检查。";
+        }
+    }
+
+    private static string DescribeModel(ModelProfile profile)
+    {
+        if (profile.Provider == ModelProvider.None)
+        {
+            return "暂未配置";
+        }
+
+        var provider = profile.Provider == ModelProvider.Ollama ? "本机" : "云端";
+        var tested = profile.TestPassed ? "上次测试通过" : "尚未通过测试";
+        return $"{provider} · {profile.Model} · {tested}";
+    }
+
+    private void OpenModelSettings(object sender, RoutedEventArgs args) => ShowModelSettings();
+
+    internal ModelSettingsWindow ShowModelSettings()
+    {
+        if (modelWindow is { } existing)
+        {
+            existing.Activate();
+            return existing;
+        }
+
+        var window = new ModelSettingsWindow(modelSettingsFile, modelSettings, modelSettingsReadFailed) { Owner = this };
+        modelWindow = window;
+        window.Closed += (_, _) =>
+        {
+            modelWindow = null;
+            if (window.SavedSettings is not null)
+            {
+                LoadModelSettings();
+            }
+        };
+        window.Show();
+        return window;
     }
 
     protected override void OnSourceInitialized(EventArgs e)

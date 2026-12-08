@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../TimeTrace.Core/TimeTrace.Core.csproj" />
+    <InternalsVisibleTo Include="TimeTrace.Tests" />
   </ItemGroup>
 </Project>

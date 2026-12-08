@@ -1,5 +1,7 @@
 # P0.7 云端兼容接口验证
 
+应用内云端配置与合成数据测试见 [P1.2 首次配置与 AI 模型设置](p12-model-settings.md)。
+
 探针通过 OpenAI 兼容的 Chat Completions 接口发送合成 PNG 和示例文本，分别配置视觉模型与文本模型。样例与 P0.6 共用。默认请求 JSON Schema，也可针对仅支持 JSON 对象的服务显式使用 `-JsonMode JsonObject`。客户端检查活动类别、中文摘要和日报来源。 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) · [结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)
 
 ## 本机模拟验证

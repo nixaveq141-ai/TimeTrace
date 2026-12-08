@@ -1,0 +1,192 @@
+using System.Drawing;
+using System.Net;
+using System.Text.Json;
+using TimeTrace.Core;
+using TimeTrace.Models;
+using TimeTrace.Storage;
+using Xunit;
+
+namespace TimeTrace.Tests;
+
+public sealed class ModelConnectionTests
+{
+    private static readonly ModelProfile Ollama = new(ModelProvider.Ollama, "http://localhost:11434", "installed:latest", true);
+    private static readonly ModelProfile Cloud = new(ModelProvider.Cloud, "https://example.com/v1", "configured-model");
+    private const string LocalModels = """
+        {"models":[
+          {"name":"installed:latest","size":1000,"digest":"fake-digest","details":{"format":"gguf"}},
+          {"name":"remote:cloud","size":1000,"digest":"other-digest","details":{"format":"gguf"},"remote_host":"https://example.com"},
+          {"name":"unverified","size":1}
+        ]}
+        """;
+
+    [Fact]
+    public async Task LocalListAndTestsUseLoopbackAndOnlySendInstalledLocalModels()
+    {
+        using var client = new ModelConnectionTest(new TestHandler(async request =>
+        {
+            Assert.Equal("127.0.0.1", request.RequestUri!.Host);
+            Assert.Null(request.Headers.Authorization);
+            switch (request.RequestUri.AbsolutePath)
+            {
+                case "/api/tags":
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    return Reply(LocalModels);
+                case "/api/show":
+                    return Reply("""{"details":{"format":"gguf"},"capabilities":["completion","vision"]}""");
+                case "/api/chat":
+                    using (var body = await ReadRequest(request))
+                    {
+                        Assert.Equal(Ollama.Model, body.RootElement.GetProperty("model").GetString());
+                        var message = body.RootElement.GetProperty("messages")[0];
+                        var answer = message.TryGetProperty("images", out var images)
+                            ? ReadImageColor(images[0].GetString()!)
+                            : TextSampleAnswer(message.GetProperty("content").GetString());
+                        return Reply(JsonSerializer.Serialize(new { message = new { content = answer } }));
+                    }
+                default:
+                    throw new InvalidOperationException();
+            }
+        }), UnusedHandler());
+
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.Equal(["installed:latest"], await client.ListInstalledAsync(Ollama.Endpoint, cancellation));
+        await client.RunAsync(Ollama, ModelTask.Vision, cancellation: cancellation);
+        await client.RunAsync(Ollama, ModelTask.Report, cancellation: cancellation);
+        await AssertIssue(client, Ollama with { Model = "remote:cloud" }, ModelTask.Vision, ModelTestIssue.MissingModel);
+        await AssertIssue(client, Ollama with { LocalOnlyConfirmed = false }, ModelTask.Report, ModelTestIssue.LocalUnverified);
+    }
+
+    [Fact]
+    public async Task TextOnlyOllamaModelCanPassReportTestAndCannotReceiveAnImage()
+    {
+        using var client = new ModelConnectionTest(new TestHandler(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tags" => Reply(LocalModels),
+            "/api/show" => Reply("""{"details":{"format":"gguf"},"capabilities":["completion"]}"""),
+            "/api/chat" => Reply("""{"message":{"content":"阅读队列材料。"}}"""),
+            _ => throw new InvalidOperationException()
+        })), UnusedHandler());
+        await AssertIssue(client, Ollama, ModelTask.Vision, ModelTestIssue.NoVision);
+        await client.RunAsync(Ollama, ModelTask.Report, cancellation: TestContext.Current.CancellationToken);
+
+        using var remote = new ModelConnectionTest(new TestHandler(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/tags" => Reply(LocalModels),
+            "/api/show" => Reply("""{"details":{"format":"gguf"},"capabilities":["completion"],"remote_model":"proxy"}"""),
+            _ => throw new InvalidOperationException("An unverified model received prompt data.")
+        })), UnusedHandler());
+        await AssertIssue(remote, Ollama, ModelTask.Report, ModelTestIssue.LocalUnverified);
+    }
+
+    [Fact]
+    public async Task CompatibleTestsSendOnlyTheSyntheticInputForTheSelectedTask()
+    {
+        using var client = new ModelConnectionTest(UnusedHandler(), new TestHandler(async request =>
+        {
+            Assert.Equal("https://example.com/v1/chat/completions", request.RequestUri!.AbsoluteUri);
+            Assert.Equal("synthetic-key", request.Headers.Authorization?.Parameter);
+            using var body = await ReadRequest(request);
+            var content = body.RootElement.GetProperty("messages")[0].GetProperty("content");
+            var answer = content.ValueKind == JsonValueKind.String ? TextSampleAnswer(content.GetString()) : ReadCloudImage(content);
+            return Reply(JsonSerializer.Serialize(new { choices = new[] { new { message = new { content = answer } } } }));
+        }));
+
+        var cancellation = TestContext.Current.CancellationToken;
+        await client.RunAsync(Cloud, ModelTask.Vision, "synthetic-key", cancellation);
+        await client.RunAsync(Cloud, ModelTask.Report, "synthetic-key", cancellation);
+    }
+
+    [Theory]
+    [InlineData(401, "fake provider response", ModelTestIssue.InvalidKey)]
+    [InlineData(400, "model does not support image input", ModelTestIssue.NoVision)]
+    [InlineData(408, "timeout", ModelTestIssue.Timeout)]
+    [InlineData(429, "rate limit", ModelTestIssue.RateLimited)]
+    [InlineData(302, "redirect", ModelTestIssue.Redirect)]
+    [InlineData(200, """{"choices":[{"message":{"content":"unrelated"}}]}""", ModelTestIssue.InvalidResponse)]
+    [InlineData(200, "not-json", ModelTestIssue.InvalidResponse)]
+    public async Task CloudFailuresMapToActionableIssues(int status, string content, ModelTestIssue issue)
+    {
+        using var client = new ModelConnectionTest(UnusedHandler(),
+            new TestHandler(_ => Task.FromResult(Reply(content, (HttpStatusCode)status))));
+        await AssertIssue(client, Cloud, ModelTask.Vision, issue);
+    }
+
+    [Theory]
+    [InlineData(ModelProvider.Ollama, "http://localhost.example.com:11434")]
+    [InlineData(ModelProvider.Ollama, "http://localhost:11434/api")]
+    [InlineData(ModelProvider.Cloud, "http://example.com/v1")]
+    [InlineData(ModelProvider.Cloud, "https://user:key@example.com/v1")]
+    [InlineData(ModelProvider.Cloud, "https://example.com/v1?key=example")]
+    public void UnsafeOrInvalidEndpointsAreRejected(ModelProvider provider, string address) =>
+        Assert.Throws<ArgumentException>(() => ModelEndpoint.Parse(provider, address));
+
+    [Fact]
+    public void SettingsPersistIndependentProfilesAndFirstRunSkip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"TimeTrace-model-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            var file = new ModelSettingsFile(path);
+            Assert.Null(file.Read());
+            file.Save(ModelSettings.Empty);
+            Assert.Equal(ModelSettings.Empty, file.Read());
+            var settings = new ModelSettings(Ollama with { TestPassed = true }, Cloud with { CredentialId = Guid.NewGuid() });
+            file.Save(settings);
+            Assert.Equal(settings, file.Read());
+            Assert.DoesNotContain("ApiKey", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static async Task AssertIssue(ModelConnectionTest client, ModelProfile profile, ModelTask task, ModelTestIssue issue)
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var error = await Assert.ThrowsAsync<ModelTestException>(() => client.RunAsync(profile, task, cancellation: cancellation));
+        Assert.Equal(issue, error.Issue);
+    }
+
+    private static string TextSampleAnswer(string? prompt)
+    {
+        Assert.Contains("示例活动", prompt);
+        return "阅读了队列课程资料。";
+    }
+
+    private static string ReadCloudImage(JsonElement content)
+    {
+        const string prefix = "data:image/png;base64,";
+        var image = content[1].GetProperty("image_url").GetProperty("url").GetString()!;
+        Assert.StartsWith(prefix, image);
+        return ReadImageColor(image[prefix.Length..]);
+    }
+
+    private static string ReadImageColor(string base64)
+    {
+        using var stream = new MemoryStream(Convert.FromBase64String(base64));
+        using var bitmap = new Bitmap(stream);
+        Assert.Equal(96, bitmap.Width);
+        Assert.Equal(96, bitmap.Height);
+        var color = bitmap.GetPixel(48, 48);
+        if (color.ToArgb() == Color.Red.ToArgb()) return "RED";
+        if (color.ToArgb() == Color.Green.ToArgb()) return "GREEN";
+        Assert.Equal(Color.Blue.ToArgb(), color.ToArgb());
+        return "BLUE";
+    }
+
+    private static async Task<JsonDocument> ReadRequest(HttpRequestMessage request) =>
+        JsonDocument.Parse(await request.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken));
+
+    private static TestHandler UnusedHandler() => new(_ => throw new InvalidOperationException("Unexpected HTTP request."));
+
+    private static HttpResponseMessage Reply(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(json) };
+
+    private sealed class TestHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            response(request);
+    }
+}

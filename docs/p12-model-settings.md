@@ -1,0 +1,26 @@
+# P1.2 首次配置与 AI 模型设置
+
+首次启动会打开配置窗口。可以保存当前选择，或点「暂不配置」进入主窗口，之后从「设置 · AI 模型」返回同一个配置窗口。截图识别和报告生成各自选择本机 Ollama、自定义兼容接口或暂不配置，也可以使用同一个模型。修改地址、模型或密钥后，受影响的测试状态会重置。
+
+## 配置与数据去向
+
+- **本机 Ollama。** 应用提供 Windows 下载链接、安装条件、可复制的 `ollama pull gemma3:4b` 命令、实测磁盘与耗时和本机模型列表。调用只连接回环地址。用户确认已关闭 Ollama 云端功能后，应用核验本机模型列表与模型元数据，再发起示例测试。 [Ollama Windows 安装](https://docs.ollama.com/windows) · [关闭 Ollama 云端功能](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+- **自定义云端。** 填写 HTTPS 兼容接口基址、模型名及服务商要求的 API 密钥。确认弹窗会显示实际测试地址和示例数据类型，费用由服务商计收。该接口禁止跟随重定向。更换接口地址后需要为新地址填写密钥。 [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+- **独立测试。** 视觉测试只发送程序生成的彩色 PNG 并校验颜色答案。报告测试只发送示例活动文字并校验返回内容。设置页分别显示通过、连接失败、模型未安装、图片能力不匹配、密钥无效、超时、限流等状态。
+- **本地保存。** 模型来源、地址、名称、测试状态和凭据引用写入 `%LOCALAPPDATA%\TimeTrace\model-settings.json`。API 密钥保存在 Windows 凭据管理器。两项任务可各自替换或移除密钥。
+
+后台采集、真实截图授权和时间线交互在 P1 后续步骤接入。
+
+## 验证
+
+```powershell
+dotnet test TimeTrace.slnx -c Release --filter FullyQualifiedName~ModelConnectionTests
+```
+
+主项目 README 的 WPF 检查同时覆盖首次配置、暂不配置后的保存、重新打开设置和托盘生命周期。复测真实本机能力时，在两个任务页分别选择已安装的模型，再运行对应测试。
+
+### 2026-12-08 结果
+
+- Release 构建 0 警告、0 错误。Windows 用户会话中的 55 项 xUnit 测试全部通过。新增覆盖独立视觉与文本请求、纯文本模型的能力差异、云端鉴权错误、超时、限流、重定向、无效响应和设置读写。WPF 检查退出码为 0。
+- Windows 上使用已准备的 Ollama 0.40.21 与 `gemma3:4b`，关闭 Ollama 云端功能后测试实际接入层。模型发现成功，三次视觉分别用时 8.89、0.53、0.13 秒，文本 0.27 秒。耗时对应 P1.2 的能力测试样例。测试服务已停止。
+- 云端设置使用模拟服务验证。全新 Windows 环境中的下载安装流程，以及从设置页调用真实云端服务，留待后续验收。P0.7 记录了真实云端接口的独立技术验证。 [P0.7 云端验证](p07-cloud-validation.md)
