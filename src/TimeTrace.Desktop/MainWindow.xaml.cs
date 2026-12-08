@@ -13,7 +13,6 @@ using TimeTrace.Storage;
 using TimeTrace.Windows;
 using TimeTrace.Windows.Capture;
 using TimeTrace.Windows.Desktop;
-using TimeTrace.Windows.Security;
 
 namespace TimeTrace.Desktop;
 
@@ -47,13 +46,15 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "TimeTrace", "model-settings.json"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "TimeTrace", "recording-preferences.json"))
+        "TimeTrace", "recording-preferences.json"), historyPath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "TimeTrace", "history.db"))
     {
     }
 
     internal MainWindow(string modelSettingsPath, string recordingPreferencesPath,
-        Func<CapturePrivacyGuard, CancellationToken, Task<Screenshot>>? captureScheduledFrame = null)
+        Func<CapturePrivacyGuard, CancellationToken, Task<Screenshot>>? captureScheduledFrame = null, string? historyPath = null)
     {
+        this.historyPath = historyPath ?? Path.ChangeExtension(modelSettingsPath, ".history.db");
         this.captureScheduledFrame = captureScheduledFrame ??
             ((privacy, token) => ScreenCapture.CaptureAsync(privacy, token, scheduled: true));
         modelSettingsFile = new ModelSettingsFile(modelSettingsPath);
@@ -226,7 +227,7 @@ public partial class MainWindow : Window
                 ResetSampling();
                 if (modelSettings is not null && recordingPreferences.CloudConsent is not null)
                 {
-                    recordingPreferences = recordingPreferences with { CloudConsent = null };
+                    recordingPreferences = recordingPreferences with { CloudConsent = null, CloudContextConfirmed = false };
                     SaveRecordingPreferences(recordingPreferences);
                 }
             }
@@ -621,6 +622,7 @@ public partial class MainWindow : Window
             EnsureEligible();
             CaptureStatus.Text = "正在截取所选目标。";
             using var privacy = new CapturePrivacyGuard(target, activeRules);
+            var source = CreateRecognitionSource(target, desktopMonitor?.GetCaptureApplication(target), activeRules, "Immediate");
             var image = await ScreenCapture.CaptureAsync(privacy, token);
             try
             {
@@ -633,9 +635,9 @@ public partial class MainWindow : Window
                 else
                 {
                     CaptureStatus.Text = "正在识别所选目标。";
-                    var summary = await RecognizeScreenshotAsync(profile, image, ValidateFrame, token);
-                    token.ThrowIfCancellationRequested();
-                    CaptureStatus.Text = $"识别结果 · {summary}";
+                    var result = await RecognizeScreenshotAsync(profile, image, source, ValidateFrame, token);
+                    var saved = SaveRecognition(source.Id, [result.Sample], token);
+                    CaptureStatus.Text = $"{result.Feedback}\n{saved.Feedback}";
                 }
             }
             finally
@@ -676,18 +678,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private static async Task<string> RecognizeScreenshotAsync(ModelProfile profile, Screenshot image,
-        Action validate, CancellationToken token)
-    {
-        var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
-            ? new WindowsCredentialStore().Read(ModelSettingsWindow.CredentialName(id)) : null;
-        using var models = new ModelConnectionTest();
-        var summary = await models.DescribeScreenshotAsync(profile, image.Jpeg, key, validate, token);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        validate();
-        return summary;
-    }
-
     private static bool IsCaptureFailure(Exception error) => error is TimeoutException or ModelTestException or
         Win32Exception or NotSupportedException or InvalidOperationException or IOException or COMException or
         UnauthorizedAccessException or ArgumentException;
@@ -719,7 +709,7 @@ public partial class MainWindow : Window
 
         var destination = ModelEndpoint.Chat(profile.Provider, endpoint);
         return System.Windows.MessageBox.Show(this,
-            $"将截取「{target.Label}」的一帧，并将真实截图发送到以下地址进行识别。服务商可能计费。\n\n{destination}",
+            $"将向以下地址发送「{target.Label}」的一帧、可用的应用名和少量近期归属及动作标签。服务商可能计费。\n\n{destination}",
             "确认发送真实截图", MessageBoxButton.OKCancel, MessageBoxImage.Information,
             MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }

@@ -7,7 +7,7 @@
 - 暂停会关闭目标列表、取消在途请求并丢弃迟到结果。恢复后必须发起新请求。同一时间只允许一个请求，取帧和发送前均检查桌面、目标及隐私拦截条件。JPEG 仅保留在当前请求内存中，处理完成或取消后清空缓冲。云端服务可能已经收到暂停前发送的数据。
 - 「启动偏好」下的 Windows 登录启动与恢复上次记录状态可分别开启，默认均关闭。启动项只写入当前用户。恢复偏好保存在 `%LOCALAPPDATA%\TimeTrace\recording-preferences.json`，上次暂停会恢复为暂停。 [Windows 启动注册表说明](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
 
-定时采样、已选屏幕和闲置判断见 [P1.4 定时采集与隐私拦截](p14-scheduled-capture.md)。P1.6 接入结构化分类和识别结果入库。
+定时采样、已选屏幕和闲置判断见 [P1.4 定时采集与隐私拦截](p14-scheduled-capture.md)。单次识别的活动与来源入库见 [P1.6 结构化识别与活动分类](p16-structured-recognition.md)。
 
 ## 验证
 

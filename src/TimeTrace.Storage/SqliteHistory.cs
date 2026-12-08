@@ -7,7 +7,7 @@ public sealed class SqliteHistory
 {
     private readonly string connectionString;
 
-    public SqliteHistory(string databasePath)
+    public SqliteHistory(string databasePath, int commandTimeout = 30)
     {
         var path = Path.GetFullPath(databasePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -15,7 +15,8 @@ public sealed class SqliteHistory
         {
             DataSource = path,
             ForeignKeys = true,
-            Pooling = false
+            Pooling = false,
+            DefaultTimeout = commandTimeout
         }.ToString();
 
         using var connection = Open();
@@ -26,14 +27,38 @@ public sealed class SqliteHistory
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
+        if (!InsertActivity(connection, transaction, activity)) return false;
+        transaction.Commit();
+        return true;
+    }
+
+    public bool TryAddRecognition(string id, IReadOnlyList<RecognizedSample> samples)
+    {
+        var activity = RecognitionBatch.CreateActivity(id, samples);
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        if (!InsertActivity(connection, transaction, activity)) return false;
+        foreach (var sample in samples)
+        {
+            if (!InsertCaptureEvent(connection, transaction, sample.Source with { ActivityId = id }))
+            {
+                return false;
+            }
+        }
+        transaction.Commit();
+        return true;
+    }
+
+    private static bool InsertActivity(SqliteConnection connection, SqliteTransaction transaction, ActivityRecord activity)
+    {
         using var insert = Command(connection, transaction, """
-            INSERT INTO activities (id, start_utc, end_utc, time_zone, origin, category, summary, status, revision, is_user_revised)
-            VALUES ($id, $start, $end, $zone, $origin, $category, $summary, $status, $revision, $userRevised)
+            INSERT INTO activities (id, start_utc, end_utc, time_zone, origin, category, summary, status, revision, is_user_revised, evidence)
+            VALUES ($id, $start, $end, $zone, $origin, $category, $summary, $status, $revision, $userRevised, $evidence)
             ON CONFLICT(id) DO NOTHING;
             """, ("$id", activity.Id), ("$start", activity.Start.UtcTicks), ("$end", activity.End.UtcTicks),
             ("$zone", activity.TimeZone), ("$origin", activity.Origin), ("$category", activity.Category),
             ("$summary", activity.Summary), ("$status", activity.Status), ("$revision", activity.Revision),
-            ("$userRevised", activity.IsUserRevised));
+            ("$userRevised", activity.IsUserRevised), ("$evidence", activity.Evidence));
         if (insert.ExecuteNonQuery() == 0)
         {
             return false;
@@ -53,7 +78,6 @@ public sealed class SqliteHistory
             link.ExecuteNonQuery();
         }
 
-        transaction.Commit();
         return true;
     }
 
@@ -84,7 +108,7 @@ public sealed class SqliteHistory
         using var connection = Open();
         using var select = Command(connection, null, $"""
             SELECT a.id, a.start_utc, a.end_utc, a.time_zone, a.origin, a.category, a.summary, a.status,
-                a.revision, a.is_user_revised, t.id, t.name, t.is_built_in
+                a.revision, a.is_user_revised, t.id, t.name, t.is_built_in, a.evidence
             FROM activities a
             LEFT JOIN activity_tags link ON link.activity_id = a.id
             LEFT JOIN tags t ON t.id = link.tag_id
@@ -104,7 +128,8 @@ public sealed class SqliteHistory
                 activity = new ActivityRecord(id, ReadUtc(rows, 1), ReadUtc(rows, 2), rows.GetString(3),
                     rows.GetString(4), rows.GetString(5), rows.GetString(6), rows.GetString(7), tags, rows.GetInt32(8))
                 {
-                    IsUserRevised = rows.GetBoolean(9)
+                    IsUserRevised = rows.GetBoolean(9),
+                    Evidence = ReadOptionalText(rows, 13)
                 };
                 activities.Add(activity);
             }
@@ -121,14 +146,19 @@ public sealed class SqliteHistory
     public bool TryAddCaptureEvent(CaptureEvent captureEvent)
     {
         using var connection = Open();
-        using var insert = Command(connection, null, """
-            INSERT INTO capture_events (id, occurred_utc, time_zone, type, origin, application, screen_id, reason_code)
-            VALUES ($id, $occurred, $zone, $type, $origin, $application, $screen, $reason)
+        return InsertCaptureEvent(connection, null, captureEvent);
+    }
+
+    private static bool InsertCaptureEvent(SqliteConnection connection, SqliteTransaction? transaction, CaptureEvent captureEvent)
+    {
+        using var insert = Command(connection, transaction, """
+            INSERT INTO capture_events (id, occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id)
+            VALUES ($id, $occurred, $zone, $type, $origin, $application, $screen, $reason, $activity)
             ON CONFLICT(id) DO NOTHING;
             """, ("$id", captureEvent.Id), ("$occurred", captureEvent.OccurredAt.UtcTicks),
             ("$zone", captureEvent.TimeZone), ("$type", captureEvent.Type), ("$origin", captureEvent.Origin),
             ("$application", captureEvent.Application), ("$screen", captureEvent.ScreenId),
-            ("$reason", captureEvent.ReasonCode));
+            ("$reason", captureEvent.ReasonCode), ("$activity", captureEvent.ActivityId));
         return insert.ExecuteNonQuery() != 0;
     }
 
@@ -136,14 +166,38 @@ public sealed class SqliteHistory
     {
         using var connection = Open();
         using var select = Command(connection, null, """
-            SELECT occurred_utc, time_zone, type, origin, application, screen_id, reason_code
+            SELECT occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id
             FROM capture_events WHERE id = $id;
             """, ("$id", id));
         using var row = select.ExecuteReader();
         return row.Read()
             ? new CaptureEvent(id, ReadUtc(row, 0), row.GetString(1), row.GetString(2), row.GetString(3),
                 ReadOptionalText(row, 4), ReadOptionalText(row, 5), ReadOptionalText(row, 6))
+                { ActivityId = ReadOptionalText(row, 7) }
             : null;
+    }
+
+    public IReadOnlyList<ActivityRecord> GetRecentRecognition(string application, DateTimeOffset before) =>
+        ReadActivities("""
+            a.id IN (
+                SELECT a2.id FROM activities a2
+                WHERE a2.start_utc >= $since AND a2.start_utc < $before AND a2.status = $completed
+                  AND EXISTS (SELECT 1 FROM capture_events e
+                      WHERE e.activity_id = a2.id AND e.application = $application AND e.type = $sample)
+                ORDER BY a2.start_utc DESC, a2.id DESC LIMIT 3
+            )
+            """, [("$application", application), ("$since", before.AddMinutes(-15).UtcTicks), ("$before", before.UtcTicks),
+                ("$completed", ActivityStatuses.Completed), ("$sample", CaptureEventTypes.Sample)]);
+
+    public IReadOnlyList<string> GetRecognitionSourceIds(string activityId)
+    {
+        using var connection = Open();
+        using var select = Command(connection, null,
+            "SELECT id FROM capture_events WHERE activity_id = $id ORDER BY occurred_utc, id;", ("$id", activityId));
+        using var rows = select.ExecuteReader();
+        var sources = new List<string>();
+        while (rows.Read()) sources.Add(rows.GetString(0));
+        return sources;
     }
 
     public bool DeleteActivity(string id)

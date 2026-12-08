@@ -180,7 +180,7 @@ public partial class MainWindow
                 var sameSelection = ids.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recordingPreferences.DisplayIds ?? []);
                 if ((!sameSelection || !recordingPreferences.AllowsAutomaticCapture(profile)) &&
                     System.Windows.MessageBox.Show(this,
-                        $"开始记录后，将定时向以下接口发送 {ids.Length} 块已选显示器的真实截图。服务商可能计费。\n\n{endpoint}",
+                        $"开始记录后，将定时向以下接口发送 {ids.Length} 块已选显示器的真实截图、可用的应用名和少量近期归属及动作标签。服务商可能计费。\n\n{endpoint}",
                         "确认定时发送真实截图", MessageBoxButton.OKCancel, MessageBoxImage.Information,
                         MessageBoxResult.Cancel) != MessageBoxResult.OK)
                 {
@@ -198,7 +198,7 @@ public partial class MainWindow
 
         var next = recordingPreferences with
         {
-            SamplingSeconds = interval, IdleSeconds = idle, DisplayIds = ids, CloudConsent = consent
+            SamplingSeconds = interval, IdleSeconds = idle, DisplayIds = ids, CloudConsent = consent, CloudContextConfirmed = consent is not null
         };
         if (!SaveRecordingPreferences(next))
         {

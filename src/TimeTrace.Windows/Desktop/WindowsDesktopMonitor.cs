@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using TimeTrace.Windows.Capture;
 
 namespace TimeTrace.Windows.Desktop;
 
@@ -34,6 +35,9 @@ public sealed class WindowsDesktopMonitor : IDisposable
 
     public int DisplayCount => GetSystemMetrics(MonitorCountMetric);
     public nint ForegroundWindow => GetForegroundWindow();
+
+    public string? GetCaptureApplication(CaptureTarget target) =>
+        target.ProcessId == 0 ? GetForegroundApplication() : GetProcessName(target.ProcessId);
 
     public TimeSpan? GetIdleDuration()
     {

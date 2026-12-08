@@ -59,7 +59,8 @@ public sealed class SamplingScheduleTests
 
             var profile = new ModelProfile(ModelProvider.Cloud, "https://example.com/v1", "vision",
                 CredentialId: Guid.NewGuid(), TestPassed: true);
-            file.Save(legacy with { SamplingSeconds = 45, IdleSeconds = 180, DisplayIds = ["selected"], CloudConsent = profile });
+            Assert.False((legacy with { CloudConsent = profile }).AllowsAutomaticCapture(profile));
+            file.Save(legacy with { SamplingSeconds = 45, IdleSeconds = 180, DisplayIds = ["selected"], CloudConsent = profile, CloudContextConfirmed = true });
             var reopened = new RecordingPreferencesFile(path).Read();
             Assert.Equal(45, reopened.SamplingSeconds);
             Assert.Equal(180, reopened.IdleSeconds);

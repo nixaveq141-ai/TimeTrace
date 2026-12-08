@@ -88,6 +88,7 @@ public partial class MainWindow
         ForegroundContext context, CancellationToken token)
     {
         var capturedAt = Environment.TickCount64;
+        var source = CreateRecognitionSource(target, context.Application, rules, "Scheduled");
         CapturePrivacyGuard? privacy = null;
         Screenshot? image = null;
         try
@@ -103,7 +104,7 @@ public partial class MainWindow
                 return;
             }
 
-            batch.Frames.Enqueue(new SampleFrame(target, image, privacy, context, capturedAt));
+            batch.Frames.Enqueue(new SampleFrame(target, image, privacy, context, capturedAt, source));
             image = null;
             privacy = null;
         }
@@ -166,6 +167,8 @@ public partial class MainWindow
                 return;
             }
 
+            var samples = new List<RecognizedSample>();
+            var recognizedFrames = new List<(string Display, FrameFingerprint Fingerprint, ForegroundContext Context, long At)>();
             while (batch.Frames.TryDequeue(out var frame))
             {
                 using (frame)
@@ -183,10 +186,18 @@ public partial class MainWindow
                         else
                         {
                             AutomaticResult.Text = $"正在识别 · {frame.Target.Label}";
-                            var summary = await RecognizeScreenshotAsync(batch.Profile, frame.Image, ValidateFrame, token);
+                            var recognition = await RecognizeScreenshotAsync(batch.Profile, frame.Image, frame.Source, ValidateFrame, token);
                             token.ThrowIfCancellationRequested();
-                            fingerprints.MarkRecognized(frame.Target.DisplayId!, frame.Image.Fingerprint!, frame.Context, frame.ObservedAt);
-                            result = $"识别结果 · {summary}";
+                            samples.Add(recognition.Sample);
+                            if (recognition.Sample.Recognition is not null)
+                            {
+                                recognizedFrames.Add((frame.Target.DisplayId!, frame.Image.Fingerprint!, frame.Context, frame.ObservedAt));
+                            }
+                            else
+                            {
+                                fingerprints.Forget(frame.Target.DisplayId!);
+                            }
+                            result = recognition.Feedback;
                         }
                     }
                     catch (Exception) when (token.IsCancellationRequested)
@@ -215,6 +226,19 @@ public partial class MainWindow
             }
 
             token.ThrowIfCancellationRequested();
+            if (samples.Count > 0)
+            {
+                EnsureScheduledEligible(batch.Profile, token);
+                var saved = SaveRecognition(batch.Id, samples, token);
+                batch.Results.Add(saved.Feedback);
+                if (saved.Saved)
+                {
+                    foreach (var frame in recognizedFrames)
+                    {
+                        fingerprints.MarkRecognized(frame.Display, frame.Fingerprint, frame.Context, frame.At);
+                    }
+                }
+            }
             PublishBatch(batch);
         }
         catch (OperationCanceledException)
@@ -242,6 +266,7 @@ public partial class MainWindow
 
     private sealed class SampleBatch(ModelProfile profile, long observedAt) : IDisposable
     {
+        internal string Id { get; } = Guid.NewGuid().ToString("N");
         internal ModelProfile Profile { get; } = profile;
         internal long ObservedAt { get; } = observedAt;
         internal DateTime LocalTime { get; } = DateTime.Now;
@@ -258,7 +283,7 @@ public partial class MainWindow
     }
 
     private sealed record SampleFrame(CaptureTarget Target, Screenshot Image, CapturePrivacyGuard Privacy,
-        ForegroundContext Context, long ObservedAt) : IDisposable
+        ForegroundContext Context, long ObservedAt, CaptureEvent Source) : IDisposable
     {
         public void Dispose()
         {

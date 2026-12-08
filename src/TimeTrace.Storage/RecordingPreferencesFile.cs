@@ -5,7 +5,7 @@ namespace TimeTrace.Storage;
 
 public sealed record RecordingPreferences(bool RestoreState = false, RecordingState LastState = RecordingState.NotStarted,
     int SamplingSeconds = SamplingSchedule.DefaultIntervalSeconds, int IdleSeconds = SamplingSchedule.DefaultIdleSeconds,
-    string[]? DisplayIds = null, ModelProfile? CloudConsent = null)
+    string[]? DisplayIds = null, ModelProfile? CloudConsent = null, bool CloudContextConfirmed = false)
 {
     public RecordingState InitialState => RestoreState && LastState is RecordingState.Recording or RecordingState.Paused
         ? LastState : RecordingState.NotStarted;
@@ -14,7 +14,7 @@ public sealed record RecordingPreferences(bool RestoreState = false, RecordingSt
         profile.TestPassed && (profile.Provider switch
         {
             ModelProvider.Ollama => profile.LocalOnlyConfirmed,
-            ModelProvider.Cloud => profile == CloudConsent,
+            ModelProvider.Cloud => CloudContextConfirmed && profile == CloudConsent,
             _ => false
         });
 }

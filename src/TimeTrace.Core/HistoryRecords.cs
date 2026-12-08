@@ -18,6 +18,7 @@ public static class ActivityStatuses
     public const string Idle = "Idle";
     public const string Paused = "Paused";
     public const string CaptureFailed = "CaptureFailed";
+    public const string AnalysisFailed = "AnalysisFailed";
 }
 
 public static class ActivityOrigins
@@ -39,7 +40,10 @@ public static class CaptureEventTypes
 
 public sealed record CaptureEvent(
     string Id, DateTimeOffset OccurredAt, string TimeZone, string Type, string Origin,
-    string? Application = null, string? ScreenId = null, string? ReasonCode = null);
+    string? Application = null, string? ScreenId = null, string? ReasonCode = null)
+{
+    public string? ActivityId { get; init; }
+}
 
 public sealed record ActivityRecord(
     string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone,
@@ -47,6 +51,7 @@ public sealed record ActivityRecord(
     int Revision = 1)
 {
     public bool IsUserRevised { get; init; }
+    public string? Evidence { get; init; }
 }
 
 public sealed record ReportRecord(

@@ -28,4 +28,4 @@ try {
 - SQLite 使用 `Microsoft.Data.Sqlite.Core` 10.0.9 搭配 `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5。完整 NuGet 依赖审计未报告警告。最初使用的默认组合引入了有已知漏洞的旧版原生 SQLite 依赖。 [NuGet 安全公告](https://github.com/advisories/GHSA-2m69-gcr7-jv3q)
 - 迁移逐条执行 DDL，在每个版本的所有语句通过后更新 `user_version`。通过故意缺失 v1 来源表的样本验证，即使前一条 DDL 已执行，后续失败也会回滚前序结构修改并保留版本号。
 
-P0.8 验证存储层和凭据层。现行 SQLite v3 的迁移和活动字段见 [P1.1 活动数据模型](p11-activity-data.md)。模型凭据接入和设置文件见 [P1.2 首次配置与 AI 模型设置](p12-model-settings.md)。
+P0.8 验证存储层和凭据层。活动字段基线见 [P1.1 活动数据模型](p11-activity-data.md)，SQLite v4 的识别证据和来源关联见 [P1.6 结构化识别与活动分类](p16-structured-recognition.md)。模型凭据接入和设置文件见 [P1.2 首次配置与 AI 模型设置](p12-model-settings.md)。
