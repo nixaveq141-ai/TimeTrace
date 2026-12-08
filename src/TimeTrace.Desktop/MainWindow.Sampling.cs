@@ -49,7 +49,14 @@ public partial class MainWindow
             return;
         }
 
-        await CollectScheduledBatchAsync(targets, profile, rules, now);
+        var foregroundTarget = targets.FirstOrDefault(target => desktopMonitor?.MatchesForegroundTarget(target) == true);
+        if (foregroundTarget is null)
+        {
+            AutomaticResult.Text = "上次采样已跳过 · 前台窗口不在已选显示器上。";
+            return;
+        }
+
+        await CollectScheduledBatchAsync(foregroundTarget, profile, rules, now);
     }
 
     private string? AutomaticBlockReason(ModelProfile? profile) => AutomaticBlock(profile)?.Detail;

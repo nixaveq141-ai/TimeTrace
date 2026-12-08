@@ -1,6 +1,7 @@
 namespace TimeTrace.Core;
 
-public sealed record TimelineAnchor(string ObservationId, DateTimeOffset At, string Status, ActivityRecord? Activity = null);
+public sealed record TimelineAnchor(string ObservationId, DateTimeOffset At, string Status, ActivityRecord? Activity = null,
+    bool IsScheduledForeground = false);
 
 public sealed record TimelineSlice(DateTimeOffset Start, DateTimeOffset End, string Status,
     string Category, string? Application, string? Summary, IReadOnlyList<ActivityTag> Tags,
@@ -19,6 +20,10 @@ public sealed record TimelineDay(DateOnly Date, IReadOnlyList<TimelineSlice> Sli
         .GroupBy(slice => slice.Status)
         .ToDictionary(group => group.Key, group => Duration(group));
 
+    public TimeSpan ActiveObservationDuration => Duration(Slices.Where(slice =>
+        slice.Status is ActivityStatuses.Completed or ActivityStatuses.NeedsReview or ActivityStatuses.Unknown or
+            ActivityStatuses.CaptureFailed or ActivityStatuses.AnalysisFailed));
+
     private static TimeSpan Duration(IEnumerable<TimelineSlice> slices) =>
         TimeSpan.FromTicks(slices.Sum(slice => (slice.End - slice.Start).Ticks));
 }
@@ -26,6 +31,7 @@ public sealed record TimelineDay(DateOnly Date, IReadOnlyList<TimelineSlice> Sli
 public static class TimelineStatistics
 {
     public static readonly TimeSpan MaximumEvidenceAge = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan MaximumLeadingEstimate = TimeSpan.FromMinutes(2);
 
     public static (DateTimeOffset Start, DateTimeOffset End) GetDayRange(DateOnly date, TimeZoneInfo zone) =>
         (Midnight(date, zone), Midnight(date.AddDays(1), zone));
@@ -50,9 +56,20 @@ public static class TimelineStatistics
             }
 
             var cursor = left;
-            var ordered = byObservation[observation.Id]
-                .Where(anchor => anchor.At >= observation.Start && anchor.At < right)
-                .OrderBy(anchor => anchor.At).ThenBy(anchor => anchor.Activity?.Id, StringComparer.Ordinal)
+            var evidence = byObservation[observation.Id]
+                .Where(anchor => anchor.At >= observation.Start && anchor.At <= observation.End)
+                .OrderBy(anchor => anchor.At).ThenBy(anchor => anchor.Activity?.Id, StringComparer.Ordinal);
+            // Only the first successful foreground sample can cover time before itself in this window.
+            if (evidence.FirstOrDefault() is { IsScheduledForeground: true, Activity: { } first } firstAnchor &&
+                firstAnchor.At - observation.Start <= MaximumLeadingEstimate &&
+                first.Start == first.End && GetStatus(first) == ActivityStatuses.Completed)
+            {
+                var finish = Min(right, firstAnchor.At);
+                Add(left, finish, ActivityStatuses.Completed, first);
+                cursor = Max(left, finish);
+            }
+
+            var ordered = evidence.Where(anchor => anchor.At < right)
                 .DistinctBy(anchor => anchor.At).ToArray();
             for (var index = 0; index < ordered.Length; index++)
             {

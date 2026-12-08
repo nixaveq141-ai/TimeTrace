@@ -6,7 +6,9 @@
 2. 打开「定时采集设置」，选择要采集的显示器并保存。采样间隔默认 120 秒，可设为 5–3600 秒。键鼠闲置阈值默认 300 秒，可设为 30–86400 秒。
 3. 选择「开始记录」。桌面处于可用且活跃状态时从当前画面采样，关闭主窗口后继续运行。通过主窗口或托盘暂停时，取消当前请求。
 
-本机模式只向 Ollama 发送。选择云端模式时，勾选定时发送并确认实际接口地址、所选屏幕及识别上下文的范围。更换视觉模型配置或云端屏幕选择需要重新确认。当前未选屏幕、无法可靠映射的屏幕、可见排除应用覆盖的屏幕均跳过。可用的其他已选屏幕仍按顺序处理。 [Windows 显示器设备接口](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaydevicesw)
+可同时选中多块屏幕。每轮只采集当前前台窗口所在的已选屏幕。前台在未选屏幕、无法可靠确认前台活动、取帧期间前台切换或命中排除规则时，跳过该轮识别。本机模式只向 Ollama 发送。选择云端模式时，勾选定时发送并确认实际接口地址、所选屏幕及识别上下文的范围。更换视觉模型配置或云端屏幕选择需要重新确认。 [Windows 显示器设备接口](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enumdisplaydevicesw)
+
+截图期间 Windows 会短暂显示系统捕获边框。无边框采集需要 Windows 应用包声明对应权限，并由用户在系统提示中授权。当前 Release 构建使用系统默认边框。 [Windows 无边框采集要求](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.graphicscapturesession.isborderrequired)
 
 锁屏、睡眠、会话断开或键鼠闲置时暂停采样。桌面可用且恢复输入后从当前画面重新开始，跳过的时段无补采。显示配置变化后等待稳定并重新核对设备标识，不把旧屏幕编号用于替代设备。取帧、发送和发布结果前复核隐私条件，原始 JPEG 处理后释放。
 

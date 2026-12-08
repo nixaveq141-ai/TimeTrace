@@ -113,11 +113,12 @@ public partial class MainWindow
         OverviewReviewButton.IsEnabled = overview.NeedsReviewCount > 0;
 
         var statuses = overview.Timeline.ByStatus;
-        var uncovered = statuses.GetValueOrDefault(ActivityStatuses.Unobserved) + statuses.GetValueOrDefault(ActivityStatuses.Unknown);
         var details = new List<string>
         {
+            $"活动观察时长 {OverviewDuration(overview.Timeline.ActiveObservationDuration)}",
             $"待确认时长 {OverviewDuration(statuses.GetValueOrDefault(ActivityStatuses.NeedsReview))}",
-            $"未覆盖 {OverviewDuration(uncovered)}"
+            $"归属未知 {OverviewDuration(statuses.GetValueOrDefault(ActivityStatuses.Unknown))}",
+            $"未观察 {OverviewDuration(statuses.GetValueOrDefault(ActivityStatuses.Unobserved))}"
         };
         details.AddRange(statuses.Where(item => item.Key is not (ActivityStatuses.Completed or ActivityStatuses.NeedsReview
                 or ActivityStatuses.Unobserved or ActivityStatuses.Unknown))

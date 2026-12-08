@@ -85,7 +85,7 @@
                     <Label Target="{Binding ElementName=IdleThreshold}" Content="闲置阈值（秒）" Margin="12,0,0,0" />
                     <TextBox x:Name="IdleThreshold" Width="82" Padding="4" />
                 </WrapPanel>
-                <Label Target="{Binding ElementName=SamplingDisplays}" Content="定时采集的显示器（可多选）"
+                <Label Target="{Binding ElementName=SamplingDisplays}" Content="允许定时采集的显示器（可多选，每次采集前台所在屏）"
                        Margin="0,8,0,0" />
                 <ListBox x:Name="SamplingDisplays" SelectionMode="Multiple" DisplayMemberPath="Label" MaxHeight="144" />
                 <TextBlock x:Name="SamplingDisplaysStatus" Margin="0,6,0,0" TextWrapping="Wrap" />

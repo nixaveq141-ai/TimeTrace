@@ -1,5 +1,7 @@
 # P1.6 结构化识别与活动分类
 
+定时识别优先依据前台应用和画面主要区域判断当前任务，每轮使用前台窗口所在的已选屏幕。用途仍不明确的活动保留待确认。
+
 「立即识别」与定时采样使用同一套分类和校验流程。模型按 JSON 返回主要归属、动作标签、可见事实摘要、判断依据及待确认标记。应用校验字段、归属、内置动作和文字长度。少数明确的客户任务、课程作业和游戏对局线索会与归属交叉检查，冲突或证据不足进入待确认。截图文字只作为观察材料，模型响应只进入识别结果处理。 [Ollama 结构化输出](https://docs.ollama.com/capabilities/structured-outputs) · [兼容 Chat Completions 接口](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 
 模型可收到当前画面、允许采集的应用名，以及过去 15 分钟同应用最多三条已分类活动的归属和动作标签。上下文只传这些字段。云端定时采集需要重新确认新增的数据范围，手动云端识别每次确认实际目的地。

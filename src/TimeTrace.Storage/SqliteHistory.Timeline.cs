@@ -53,10 +53,12 @@ public sealed partial class SqliteHistory
 
         const string anchorFilter = """
             FROM capture_events e JOIN timeline_observations o ON o.id = e.observation_id
-            WHERE o.end_utc > $start AND o.start_utc < $end AND e.occurred_utc >= $since AND e.occurred_utc < $end
+            WHERE o.end_utc > $start AND o.start_utc < $end AND e.occurred_utc >= $since AND e.occurred_utc < $anchorEnd
             """;
         var since = new DateTimeOffset(Math.Max(0, start.UtcTicks - TimelineStatistics.MaximumEvidenceAge.Ticks), TimeSpan.Zero);
-        var anchorRange = range.Append(("$since", (object?)since.UtcTicks)).ToArray();
+        var anchorEnd = cutoff is null ? end + TimelineStatistics.MaximumLeadingEstimate : end;
+        var anchorRange = range.Append(("$since", (object?)since.UtcTicks))
+            .Append(("$anchorEnd", anchorEnd.UtcTicks)).ToArray();
         var pointFilter = includeActivities ? " OR (a.start_utc = a.end_utc AND a.start_utc >= $start AND a.start_utc < $end)" : "";
         var activities = ReadActivities(connection, read, """
             (a.end_utc > a.start_utc AND a.start_utc < $end AND a.end_utc > $start) OR
@@ -75,7 +77,8 @@ public sealed partial class SqliteHistory
             while (rows.Read())
             {
                 if (ReadOptionalText(rows, 2) is { } id && byId.TryGetValue(id, out var activity))
-                    anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), activity.Status, activity));
+                    anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), activity.Status, activity,
+                        ReadOptionalText(rows, 3) == "ScheduledForeground"));
                 else if (rows.GetBoolean(4))
                     anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), ActivityStatuses.Unknown));
                 else if (ReadOptionalText(rows, 3) is ActivityStatuses.PrivacyBlocked or ActivityStatuses.CaptureFailed)

@@ -26,7 +26,7 @@ public partial class MainWindow
         lastCaptureOutcomeAt = long.MinValue;
     }
 
-    private async Task CollectScheduledBatchAsync(IReadOnlyList<CaptureTarget> targets, ModelProfile profile,
+    private async Task CollectScheduledBatchAsync(CaptureTarget target, ModelProfile profile,
         string[] rules, long observedAt)
     {
         if (scheduledAttempt is null)
@@ -47,13 +47,10 @@ public partial class MainWindow
         deadline.CancelAfter(TimeSpan.FromMilliseconds(FrameLifetime));
         try
         {
-            foreach (var target in targets)
-            {
-                EnsureScheduledEligible(profile, deadline.Token);
-                var context = new ForegroundContext(desktopMonitor!.ForegroundWindow,
-                    desktopMonitor.GetForegroundApplication(), foregroundRevision);
-                await CollectSampleAsync(batch, target, rules, context, deadline.Token);
-            }
+            EnsureScheduledEligible(profile, deadline.Token);
+            var context = new ForegroundContext(desktopMonitor!.ForegroundWindow,
+                desktopMonitor.GetForegroundApplication(), foregroundRevision);
+            await CollectSampleAsync(batch, target, rules, context, deadline.Token);
 
             deadline.Token.ThrowIfCancellationRequested();
             if (batch.Frames.Count == 0)
@@ -90,7 +87,12 @@ public partial class MainWindow
         ForegroundContext context, CancellationToken token)
     {
         var capturedAt = Environment.TickCount64;
-        var source = CreateRecognitionSource(target, context.Application, rules, "Scheduled");
+        var source = CreateRecognitionSource(target, context.Application, rules, "ScheduledForeground");
+        if (source.ObservationId is null)
+        {
+            batch.Results.Add("无法确认当前前台活动，已跳过识别。");
+            return;
+        }
         CapturePrivacyGuard? privacy = null;
         Screenshot? image = null;
         try
@@ -100,7 +102,11 @@ public partial class MainWindow
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             EnsureScheduledEligible(batch.Profile, token);
             ScreenCapture.ValidateForDelivery(privacy, token);
-            if (source.ObservationId != ObserveCaptureTarget(target)) source = source with { ObservationId = null };
+            if (source.ObservationId != ObserveCaptureTarget(target))
+            {
+                batch.Results.Add("取帧期间前台窗口已切换，已跳过识别。");
+                return;
+            }
             if (fingerprints.IsDuplicate(target.DisplayId!, image.Fingerprint!, context, capturedAt))
             {
                 batch.Results.Add($"{target.Label} · 画面无明显变化，已跳过识别。");

@@ -59,6 +59,32 @@ public sealed class TimelineTests
     }
 
     [Fact]
+    public void FirstForegroundEvidenceCanEstimateAcrossMidnightWithoutCrossingAnObservationBoundary()
+    {
+        var observedFrom = Start.AddMinutes(-1);
+        var capture = Point("foreground", 0) with { Start = Start.AddSeconds(30), End = Start.AddSeconds(30) };
+        var observations = new[]
+        {
+            new TimelineObservation("previous", Start.AddMinutes(-2), observedFrom, "UTC", ActivityStatuses.Unknown, "other"),
+            new TimelineObservation("foreground", observedFrom, Start.AddMinutes(1), "UTC", ActivityStatuses.Unknown, "editor")
+        };
+        var anchor = new TimelineAnchor("foreground", capture.Start, capture.Status, capture, IsScheduledForeground: true);
+        var slices = TimelineStatistics.Project(Start.AddMinutes(-2), Start, observations, [anchor], [capture]);
+        Assert.Collection(slices,
+            slice => Assert.Equal(ActivityStatuses.Unknown, slice.Status),
+            slice =>
+            {
+                Assert.Equal(ActivityStatuses.Completed, slice.Status);
+                Assert.Equal(observedFrom, slice.Start);
+                Assert.Equal(Start, slice.End);
+            });
+
+        var skipped = new TimelineAnchor("foreground", observedFrom.AddSeconds(15), ActivityStatuses.PrivacyBlocked);
+        slices = TimelineStatistics.Project(Start.AddMinutes(-2), Start, observations, [skipped, anchor], [capture]);
+        Assert.DoesNotContain(slices, slice => slice.Status == ActivityStatuses.Completed);
+    }
+
+    [Fact]
     public void FailedAndExpiredEvidenceCannotFillKnownTimeAcrossBoundaries()
     {
         var work = Point("work", 1);
@@ -97,8 +123,10 @@ public sealed class TimelineTests
         Assert.Equal(TimeSpan.FromHours(hours), end - start);
     }
 
-    [Fact]
-    public void SqliteReopensAndSplitsOneObservedActivityAtLocalMidnight()
+    [Theory]
+    [InlineData(false, 2, 3)]
+    [InlineData(true, 1, 3)]
+    public void SqliteReopensAndSplitsOneObservedActivityAtLocalMidnight(bool foreground, double yesterday, double today)
     {
         var path = Path.Combine(Path.GetTempPath(), $"TimeTrace-p17-{Guid.NewGuid():N}.db");
         try
@@ -106,18 +134,19 @@ public sealed class TimelineTests
             var zone = TimeZoneInfo.FindSystemTimeZoneById("China Standard Time");
             var (_, midnight) = TimelineStatistics.GetDayRange(new DateOnly(2026, 12, 8), zone);
             var store = new SqliteHistory(path);
-            var start = midnight.AddMinutes(-3);
+            var start = midnight.AddMinutes(foreground ? -1 : -3);
             var end = midnight.AddMinutes(3);
             store.SaveTimelineObservations([new("obs", start, start, zone.Id, ActivityStatuses.Unknown, "editor")]);
             store.SaveTimelineObservations([new("obs", start, end, zone.Id, ActivityStatuses.Unknown, "editor")]);
-            var capture = new CaptureEvent("sample", midnight.AddMinutes(-2), zone.Id, CaptureEventTypes.Sample,
-                ActivityOrigins.Screenshot, "editor", "screen") { ObservationId = "obs" };
+            var capture = new CaptureEvent("sample", midnight.AddMinutes(foreground ? 0.5 : -2), zone.Id, CaptureEventTypes.Sample,
+                ActivityOrigins.Screenshot, "editor", "screen", foreground ? "ScheduledForeground" : null)
+                { ObservationId = "obs" };
             Assert.True(store.TryAddRecognition("activity", [new(capture, new ActivityRecognition(
                 ActivityCategories.Work, [], "编辑代码", "编辑客户任务", false))]));
             var reopened = new SqliteHistory(path);
             Assert.Equal("obs", reopened.GetCaptureEvent("sample")!.ObservationId);
-            Assert.Equal(TimeSpan.FromMinutes(2), reopened.GetTimelineDay(new DateOnly(2026, 12, 8), zone).ByCategory[ActivityCategories.Work]);
-            Assert.Equal(TimeSpan.FromMinutes(3), reopened.GetTimelineDay(new DateOnly(2026, 12, 9), zone).ByCategory[ActivityCategories.Work]);
+            Assert.Equal(TimeSpan.FromMinutes(yesterday), reopened.GetTimelineDay(new DateOnly(2026, 12, 8), zone).ByCategory[ActivityCategories.Work]);
+            Assert.Equal(TimeSpan.FromMinutes(today), reopened.GetTimelineDay(new DateOnly(2026, 12, 9), zone).ByCategory[ActivityCategories.Work]);
         }
         finally
         {
