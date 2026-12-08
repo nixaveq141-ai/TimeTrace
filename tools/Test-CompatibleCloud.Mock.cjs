@@ -36,6 +36,11 @@ async function verify(scenario, expectedError) {
             if (!jsonObjectMode) assert.equal(request.response_format.json_schema.strict, true);
             const content = request.messages[0].content;
             assert.equal(content[0].type, 'text');
+            if (jsonObjectMode) {
+                assert.match(content[0].text, /JSON Schema:/);
+                assert.equal(request.max_tokens, 512);
+                assert.equal(request.enable_thinking, false);
+            }
             let result;
             if (request.model === 'fixture-vision') {
                 assert.equal(content[1].type, 'image_url');
@@ -69,7 +74,7 @@ async function verify(scenario, expectedError) {
             }
             send(200, {
                 choices: [{finish_reason: 'stop', message: {content: JSON.stringify(result)}}],
-                usage: {prompt_tokens: 100, completion_tokens: 20},
+                usage: {prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: {cached_tokens: 12}},
             });
         } catch (error) {
             unexpected.push(error);
@@ -101,6 +106,7 @@ async function verify(scenario, expectedError) {
                 assert.equal(result.Visual.filter(item => item.Passed).length, 4);
                 assert.equal(seenImages.size, 4);
                 assert.equal(result.Visual[0].Result.InputTokens, 100);
+                assert.equal(result.Visual[0].Result.CachedInputTokens, 12);
             }
         }
         assert.equal(outputs.code, expectedError ? 1 : 0);
@@ -116,7 +122,7 @@ function runProbe(port, scenario) {
         const args = ['-NoProfile', '-File', script, '-BaseUrl', `http://127.0.0.1:${port}/v1`,
             '-VisionModel', 'fixture-vision', '-TextModel', 'fixture-text', '-AllowLoopback',
             '-TimeoutSeconds', scenario === 'timeout' ? '1' : '15'];
-        if (scenario === 'invalid report source') args.push('-JsonMode', 'JsonObject');
+        if (scenario === 'invalid report source') args.push('-JsonMode', 'JsonObject', '-MaxTokens', '512', '-DisableThinking');
         const child = spawn('pwsh', args, {
             windowsHide: true,
             env: {...process.env, TIMETRACE_CLOUD_API_KEY: fakeKey},

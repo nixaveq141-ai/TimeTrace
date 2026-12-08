@@ -6,6 +6,8 @@ param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$TextModel,
     [ValidateSet('JsonSchema', 'JsonObject')][string]$JsonMode = 'JsonSchema',
     [ValidateRange(1, 300)][int]$TimeoutSeconds = 60,
+    [ValidateRange(1, 4096)][int]$MaxTokens,
+    [switch]$DisableThinking,
     [switch]$AllowLoopback
 )
 
@@ -42,6 +44,9 @@ $client.DefaultRequestHeaders.Authorization = [Net.Http.Headers.AuthenticationHe
 function Invoke-CompatibleChat {
     param([string]$ModelName, [string]$Prompt, [string]$Image, [hashtable]$Schema, [string]$SchemaName)
 
+    if ($JsonMode -eq 'JsonObject') {
+        $Prompt += "`nJSON Schema: " + ($Schema | ConvertTo-Json -Depth 16 -Compress)
+    }
     $content = @(@{type='text'; text=$Prompt})
     if ($Image) {
         $content += @{type='image_url'; image_url=@{url="data:image/png;base64,$Image"}}
@@ -50,9 +55,12 @@ function Invoke-CompatibleChat {
     if ($JsonMode -eq 'JsonSchema') {
         $format = @{type='json_schema'; json_schema=@{name=$SchemaName; strict=$true; schema=$Schema}}
     }
-    $body = @{
+    $payload = @{
         model=$ModelName; messages=@(@{role='user'; content=$content}); stream=$false; response_format=$format
-    } | ConvertTo-Json -Depth 16 -Compress
+    }
+    if ($MaxTokens) { $payload.max_tokens = $MaxTokens }
+    if ($DisableThinking) { $payload.enable_thinking = $false }
+    $body = $payload | ConvertTo-Json -Depth 16 -Compress
     $request = [Net.Http.StringContent]::new($body, [Text.Encoding]::UTF8, 'application/json')
     $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
@@ -108,6 +116,7 @@ function Invoke-CompatibleChat {
                 WallSeconds=[Math]::Round($clock.Elapsed.TotalSeconds, 3)
                 InputTokens=$envelope.usage.prompt_tokens
                 OutputTokens=$envelope.usage.completion_tokens
+                CachedInputTokens=$envelope.usage.prompt_tokens_details.cached_tokens
                 Output=$output
             }
         }

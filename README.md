@@ -2,7 +2,7 @@
 
 TimeTrace 是 Windows 桌面活动记录与报告工具。产品范围、标签体系和验收标准见[开发需求](docs/development-requirements.md)。
 
-已完成 P0.6 本机模型技术验证，并完成 P0.7 云端兼容接口的本机模拟验证。实测与复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md) 和 [P0.7 云端接口验证](docs/p07-cloud-validation.md)。启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
+已完成 P0.6 本机模型技术验证和 P0.7 云端兼容接口实测。实测与复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md) 和 [P0.7 云端接口验证](docs/p07-cloud-validation.md)。启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
 
 关闭主窗口后，TimeTrace 继续驻留在任务栏通知区域。可以双击托盘图标，或右键选择「打开 TimeTrace」恢复窗口。选择「退出 TimeTrace」结束进程。如果任务栏上没有看到图标，可以查看通知区域的隐藏图标。
 
