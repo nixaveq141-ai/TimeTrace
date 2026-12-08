@@ -13,6 +13,7 @@ public partial class App : System.Windows.Application
     private SingleInstance? instance;
     private Forms.NotifyIcon? trayIcon;
     private Forms.ContextMenuStrip? trayMenu;
+    private string? smokeHistoryPath;
     private bool exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -36,7 +37,9 @@ public partial class App : System.Windows.Application
         var temporarySettingsPath = smokeTest
             ? Path.Combine(Path.GetTempPath(), $"TimeTrace-setup-{Guid.NewGuid():N}.json") : null;
         var temporaryRecordingPath = temporarySettingsPath is null ? null : $"{temporarySettingsPath}.recording";
-        var window = temporarySettingsPath is null ? new MainWindow() : new MainWindow(temporarySettingsPath, temporaryRecordingPath!);
+        smokeHistoryPath = temporarySettingsPath is null ? null : Path.ChangeExtension(temporarySettingsPath, ".history.db");
+        var window = temporarySettingsPath is null ? new MainWindow() :
+            new MainWindow(temporarySettingsPath, temporaryRecordingPath!, historyPath: smokeHistoryPath);
         MainWindow = window;
         window.Closing += HideOnClose;
 
@@ -235,6 +238,7 @@ public partial class App : System.Windows.Application
         trayIcon?.Dispose();
         trayMenu?.Dispose();
         instance?.Dispose();
+        if (smokeHistoryPath is not null) File.Delete(smokeHistoryPath);
         base.OnExit(e);
     }
 }

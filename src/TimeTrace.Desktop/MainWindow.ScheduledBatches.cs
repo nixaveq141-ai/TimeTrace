@@ -98,6 +98,7 @@ public partial class MainWindow
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             EnsureScheduledEligible(batch.Profile, token);
             ScreenCapture.ValidateForDelivery(privacy, token);
+            if (source.ObservationId != ObserveCaptureTarget(target)) source = source with { ObservationId = null };
             if (fingerprints.IsDuplicate(target.DisplayId!, image.Fingerprint!, context, capturedAt))
             {
                 batch.Results.Add($"{target.Label} · 画面无明显变化，已跳过识别。");
@@ -115,6 +116,7 @@ public partial class MainWindow
         catch (Exception error) when (IsCaptureFailure(error))
         {
             fingerprints.Forget(target.DisplayId!);
+            SaveCaptureBoundary(source, error);
             batch.Results.Add($"{target.Label} · {DescribeCaptureFailure(error)}");
         }
         finally
@@ -207,6 +209,7 @@ public partial class MainWindow
                     catch (Exception error) when (IsCaptureFailure(error))
                     {
                         fingerprints.Forget(frame.Target.DisplayId!);
+                        SaveCaptureBoundary(frame.Source, error);
                         result = DescribeCaptureFailure(error);
                     }
 

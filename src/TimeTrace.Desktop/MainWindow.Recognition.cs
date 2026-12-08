@@ -18,17 +18,28 @@ public partial class MainWindow
 
     private SqliteHistory History => history ??= new SqliteHistory(historyPath, commandTimeout: 1);
 
-    private static CaptureEvent CreateRecognitionSource(CaptureTarget target, string? application, string[] excluded, string trigger)
+    private CaptureEvent CreateRecognitionSource(CaptureTarget target, string? application, string[] excluded, string trigger)
+    {
+        var observation = ObserveCaptureTarget(target);
+        return new CaptureEvent(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, TimeZoneInfo.Local.Id,
+            CaptureEventTypes.Sample, ActivityOrigins.Screenshot, AllowedApplication(application, excluded), target.DisplayId, trigger)
+        { ObservationId = observation };
+    }
+
+    private static bool IsExcludedApplication(string? application, string[] rules) =>
+        application is not null && rules.Any(name =>
+            CapturePrivacyGuard.NormalizeApplication(name).Equals(application, StringComparison.OrdinalIgnoreCase));
+
+    private static string? AllowedApplication(string? application, string[] excluded)
     {
         if (application is not { Length: > 0 and <= 80 } || application.Any(ch => !char.IsLetterOrDigit(ch) && ch is not ('.' or '-' or '_')) ||
             application.Equals("TimeTrace.Desktop", StringComparison.OrdinalIgnoreCase) ||
-            excluded.Any(name => CapturePrivacyGuard.NormalizeApplication(name).Equals(application, StringComparison.OrdinalIgnoreCase)))
+            IsExcludedApplication(application, excluded))
         {
             application = null;
         }
 
-        return new CaptureEvent(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, TimeZoneInfo.Local.Id,
-            CaptureEventTypes.Sample, ActivityOrigins.Screenshot, application, target.DisplayId, trigger);
+        return application;
     }
 
     private async Task<(RecognizedSample Sample, string Feedback)> RecognizeScreenshotAsync(ModelProfile profile,

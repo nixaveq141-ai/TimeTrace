@@ -35,9 +35,17 @@ public sealed class WindowsDesktopMonitor : IDisposable
 
     public int DisplayCount => GetSystemMetrics(MonitorCountMetric);
     public nint ForegroundWindow => GetForegroundWindow();
+    public (nint Window, string? Application) LastForegroundEvent { get; private set; }
 
     public string? GetCaptureApplication(CaptureTarget target) =>
         target.ProcessId == 0 ? GetForegroundApplication() : GetProcessName(target.ProcessId);
+
+    public bool MatchesForegroundTarget(CaptureTarget target)
+    {
+        var foreground = ForegroundWindow;
+        return foreground != 0 && (target.Monitor is null
+            ? target.Handle == foreground : target.Handle == MonitorFromWindow(foreground, 0));
+    }
 
     public TimeSpan? GetIdleDuration()
     {
@@ -117,8 +125,12 @@ public sealed class WindowsDesktopMonitor : IDisposable
         }
     }
 
-    private void OnForegroundChanged(nint hook, uint eventId, nint foreground, int objectId, int childId, uint threadId, uint timestamp) =>
+    private void OnForegroundChanged(nint hook, uint eventId, nint foreground, int objectId, int childId, uint threadId, uint timestamp)
+    {
+        GetWindowThreadProcessId(foreground, out var pid);
+        LastForegroundEvent = (foreground, GetProcessName(pid));
         Changed?.Invoke(DesktopChange.Foreground);
+    }
 
     public void Dispose()
     {
@@ -165,6 +177,9 @@ public sealed class WindowsDesktopMonitor : IDisposable
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetWindowThreadProcessId(nint window, out uint processId);

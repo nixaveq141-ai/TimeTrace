@@ -1,0 +1,150 @@
+using System.Diagnostics;
+using System.Windows;
+using TimeTrace.Core;
+using TimeTrace.Windows.Capture;
+using TimeTrace.Windows.Desktop;
+
+namespace TimeTrace.Desktop;
+
+public partial class MainWindow
+{
+    private readonly TimelineObserver timelineObserver = new();
+    private string? savedObservationId;
+    private int timelineQueryVersion;
+
+    private void ObserveTimeline(DesktopAvailability availability, TimeSpan? idle = null, bool foregroundBoundary = false)
+    {
+        nint window = 0;
+        string? application = null;
+        string? status = null;
+        if (Recording.State == RecordingState.Paused)
+        {
+            status = ActivityStatuses.Paused;
+        }
+        else if (Recording.State == RecordingState.Recording)
+        {
+            status = availability switch
+            {
+                DesktopAvailability.Locked => ActivityStatuses.Locked,
+                DesktopAvailability.Suspended => ActivityStatuses.Suspended,
+                DesktopAvailability.Ready => ActivityStatuses.Unknown,
+                _ => ActivityStatuses.DesktopUnavailable
+            };
+
+            if (status == ActivityStatuses.Unknown)
+            {
+                var foreground = foregroundBoundary ? desktopMonitor?.LastForegroundEvent.Application :
+                    desktopMonitor?.GetForegroundApplication();
+                if (excludedApplications is not { } rules || exclusionsDirty || IsExcludedApplication(foreground, rules))
+                {
+                    status = ActivityStatuses.PrivacyBlocked;
+                }
+                else if (idle is null)
+                {
+                    status = ActivityStatuses.DesktopUnavailable;
+                }
+                else if (!SamplingSchedule.InputRecentlyActive(idle, recordingPreferences.IdleSeconds))
+                {
+                    status = ActivityStatuses.Idle;
+                }
+                else
+                {
+                    window = foregroundBoundary ? desktopMonitor?.LastForegroundEvent.Window ?? 0 :
+                        desktopMonitor?.ForegroundWindow ?? 0;
+                    application = AllowedApplication(foreground, rules);
+                }
+            }
+        }
+
+        var observations = timelineObserver.Observe(DateTimeOffset.UtcNow, Environment.TickCount64, TimeZoneInfo.Local.Id,
+            status, window, application, foregroundBoundary);
+        if (observations.Count == 0) return;
+
+        try
+        {
+            History.SaveTimelineObservations(observations);
+            savedObservationId = status == ActivityStatuses.Unknown ? timelineObserver.CurrentId : null;
+        }
+        catch (Exception error) when (IsHistoryFailure(error))
+        {
+            savedObservationId = null;
+            Debug.WriteLine(error.GetType().Name);
+        }
+    }
+
+    private string? ObserveCaptureTarget(CaptureTarget target)
+    {
+        RefreshDesktopStatus();
+        return savedObservationId == timelineObserver.CurrentId &&
+            excludedApplications is { } rules && AllowedApplication(desktopMonitor?.GetForegroundApplication(), rules) is not null &&
+            desktopMonitor?.MatchesForegroundTarget(target) == true ? savedObservationId : null;
+    }
+
+    private void SaveCaptureBoundary(CaptureEvent source, Exception error)
+    {
+        if (source.ObservationId is null) return;
+        var status = error is CapturePrivacyException ? ActivityStatuses.PrivacyBlocked : ActivityStatuses.CaptureFailed;
+        try
+        {
+            History.TryAddCaptureEvent(source with { Type = CaptureEventTypes.Skipped, ReasonCode = status, Application = null });
+        }
+        catch (Exception failure) when (IsHistoryFailure(failure))
+        {
+            Debug.WriteLine(failure.GetType().Name);
+        }
+    }
+
+    private async void TimelineOpened(object sender, RoutedEventArgs args)
+    {
+        TimelineDate.SelectedDate ??= DateTime.Today;
+        await RefreshTimelineAsync();
+    }
+
+    private async void TimelineRefreshClicked(object sender, RoutedEventArgs args) => await RefreshTimelineAsync();
+
+    private async Task RefreshTimelineAsync()
+    {
+        var query = ++timelineQueryVersion;
+        try
+        {
+            var date = DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
+            var zone = TimeZoneInfo.Local;
+            RefreshDesktopStatus();
+            var store = History;
+            var day = await Task.Run(() => store.GetTimelineDay(date, zone));
+            if (query != timelineQueryVersion) return;
+
+            var category = day.ByCategory;
+            var totals = new[]
+            {
+                $"工作 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Work))}",
+                $"学习 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Study))}",
+                $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}"
+            };
+            var coverage = day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
+                .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}");
+            TimelineSummary.Text = $"{date:yyyy-MM-dd} · {zone.DisplayName}\n{string.Join(" · ", totals)}\n{string.Join(" · ", coverage)}";
+        }
+        catch (Exception error) when (IsHistoryFailure(error) || error is ArgumentException)
+        {
+            if (query == timelineQueryVersion) TimelineSummary.Text = "暂时无法读取这一天的统计。";
+        }
+    }
+
+    private static string FormatDuration(TimeSpan duration) => $"{(long)duration.TotalHours} 小时 {duration.Minutes} 分 {duration.Seconds} 秒";
+
+    private static string TimelineStatusLabel(string status) => status switch
+    {
+        ActivityStatuses.NeedsReview => "待确认",
+        ActivityStatuses.Idle => "闲置",
+        ActivityStatuses.Paused => "暂停",
+        ActivityStatuses.Locked => "锁屏",
+        ActivityStatuses.Suspended => "休眠",
+        ActivityStatuses.DesktopUnavailable => "桌面不可用",
+        ActivityStatuses.PrivacyBlocked => "隐私拦截",
+        ActivityStatuses.CaptureFailed => "采集失败",
+        ActivityStatuses.AnalysisFailed => "识别失败",
+        ActivityStatuses.Unknown => "归属未知",
+        _ => "未观察"
+    };
+}

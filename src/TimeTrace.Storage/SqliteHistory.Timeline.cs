@@ -1,0 +1,72 @@
+using TimeTrace.Core;
+
+namespace TimeTrace.Storage;
+
+public sealed partial class SqliteHistory
+{
+    public void SaveTimelineObservations(IReadOnlyList<TimelineObservation> observations)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var observation in observations)
+        {
+            using var command = Command(connection, transaction, """
+                INSERT INTO timeline_observations (id, start_utc, end_utc, time_zone, status, application)
+                VALUES ($id, $start, $end, $zone, $status, $application)
+                ON CONFLICT(id) DO UPDATE SET end_utc = MAX(end_utc, excluded.end_utc);
+                """, ("$id", observation.Id), ("$start", observation.Start.UtcTicks), ("$end", observation.End.UtcTicks),
+                ("$zone", observation.TimeZone), ("$status", observation.Status), ("$application", observation.Application));
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    public TimelineDay GetTimelineDay(DateOnly date, TimeZoneInfo zone)
+    {
+        var (start, end) = TimelineStatistics.GetDayRange(date, zone);
+        using var connection = Open();
+        using var read = connection.BeginTransaction(deferred: true);
+        (string Name, object? Value)[] range = [("$start", start.UtcTicks), ("$end", end.UtcTicks)];
+        var observations = new List<TimelineObservation>();
+        using (var command = Command(connection, read, """
+            SELECT id, start_utc, end_utc, time_zone, status, application
+            FROM timeline_observations WHERE start_utc < $end AND end_utc > $start;
+            """, range))
+        using (var rows = command.ExecuteReader())
+        {
+            while (rows.Read())
+                observations.Add(new TimelineObservation(rows.GetString(0), ReadUtc(rows, 1), ReadUtc(rows, 2),
+                    rows.GetString(3), rows.GetString(4), ReadOptionalText(rows, 5)));
+        }
+
+        const string anchorFilter = """
+            FROM capture_events e JOIN timeline_observations o ON o.id = e.observation_id
+            WHERE o.end_utc > $start AND o.start_utc < $end AND e.occurred_utc >= $since AND e.occurred_utc < $end
+            """;
+        var anchorRange = range.Append(("$since", (object?)(start - TimelineStatistics.MaximumEvidenceAge).UtcTicks)).ToArray();
+        var activities = ReadActivities(connection, read, """
+            (a.end_utc > a.start_utc AND a.start_utc < $end AND a.end_utc > $start) OR
+            a.id IN (SELECT e.activity_id
+            """ + "\n" + anchorFilter + ")", anchorRange);
+        var byId = activities.ToDictionary(activity => activity.Id, StringComparer.Ordinal);
+        var anchors = new List<TimelineAnchor>();
+        using (var command = Command(connection, read,
+            "SELECT e.observation_id, MIN(e.occurred_utc), e.activity_id, e.reason_code\n" + anchorFilter + """
+
+            AND (e.activity_id IS NOT NULL OR e.reason_code IN ('PrivacyBlocked', 'CaptureFailed'))
+            GROUP BY e.observation_id, e.activity_id, CASE WHEN e.activity_id IS NULL THEN e.id END;
+            """, anchorRange))
+        using (var rows = command.ExecuteReader())
+        {
+            while (rows.Read())
+            {
+                if (ReadOptionalText(rows, 2) is { } id && byId.TryGetValue(id, out var activity))
+                    anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), activity.Status, activity));
+                else if (ReadOptionalText(rows, 3) is ActivityStatuses.PrivacyBlocked or ActivityStatuses.CaptureFailed)
+                    anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), rows.GetString(3)));
+            }
+        }
+
+        return new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
+    }
+}

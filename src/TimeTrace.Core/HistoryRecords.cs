@@ -19,6 +19,11 @@ public static class ActivityStatuses
     public const string Paused = "Paused";
     public const string CaptureFailed = "CaptureFailed";
     public const string AnalysisFailed = "AnalysisFailed";
+    public const string Locked = "Locked";
+    public const string Suspended = "Suspended";
+    public const string DesktopUnavailable = "DesktopUnavailable";
+    public const string PrivacyBlocked = "PrivacyBlocked";
+    public const string Unobserved = "Unobserved";
 }
 
 public static class ActivityOrigins
@@ -43,6 +48,7 @@ public sealed record CaptureEvent(
     string? Application = null, string? ScreenId = null, string? ReasonCode = null)
 {
     public string? ActivityId { get; init; }
+    public string? ObservationId { get; init; }
 }
 
 public sealed record ActivityRecord(

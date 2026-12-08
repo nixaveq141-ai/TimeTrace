@@ -1,0 +1,134 @@
+using TimeTrace.Core;
+using TimeTrace.Storage;
+using Xunit;
+
+namespace TimeTrace.Tests;
+
+public sealed class TimelineTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 8, 0, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void ObservationsSplitAtShortForegroundSwitchesAndDoNotBridgeAnUnexpectedGap()
+    {
+        var observer = new TimelineObserver();
+        var first = Assert.Single(observer.Observe(Start, 0, "UTC", ActivityStatuses.Unknown, 1, "editor"));
+        var switched = observer.Observe(Start.AddMilliseconds(150), 150, "UTC", ActivityStatuses.Unknown, 2, "editor", boundary: true);
+        Assert.Equal(first.Id, switched[0].Id);
+        Assert.Equal(TimeSpan.FromMilliseconds(150), switched[0].End - switched[0].Start);
+        Assert.NotEqual(first.Id, switched[1].Id);
+
+        Assert.Empty(observer.Observe(Start.AddSeconds(1), 1000, "UTC", ActivityStatuses.Unknown, 2, "editor"));
+        var afterGap = observer.Observe(Start.AddSeconds(20), 20000, "UTC", ActivityStatuses.Unknown, 2, "editor");
+        Assert.Equal(Start.AddSeconds(1), afterGap[0].End);
+        Assert.Equal(Start.AddSeconds(20), afterGap[1].Start);
+    }
+
+    [Fact]
+    public void ExplicitSleepEndsAtResumeEvenWhenTheMonotonicClockStops()
+    {
+        var observer = new TimelineObserver();
+        observer.Observe(Start, 0, "UTC", ActivityStatuses.Unknown, 1, "editor");
+        observer.Observe(Start.AddSeconds(1), 1000, "UTC", ActivityStatuses.Suspended);
+        var resumed = observer.Observe(Start.AddHours(2), 1500, "UTC", ActivityStatuses.Unknown, 1, "editor");
+        Assert.Equal(ActivityStatuses.Suspended, resumed[0].Status);
+        Assert.Equal(Start.AddHours(2), resumed[0].End);
+        Assert.Equal(resumed[0].End, resumed[1].Start);
+        Assert.Single(observer.Observe(Start.AddHours(2).AddSeconds(1), 2500, "UTC", null));
+        Assert.Null(observer.CurrentId);
+    }
+
+    [Fact]
+    public void TwoScreensAndTwoActionsUseOneCoverageWithAdjacentEvidenceMerged()
+    {
+        var observation = Observation("editor", 0, 6);
+        var a = Point("a", 1);
+        var b = Point("b", 3);
+        var slices = TimelineStatistics.Project(Start, Start.AddMinutes(6), [observation],
+            [new("editor", a.Start, a.Status, a), new("editor", a.Start, a.Status, a), new("editor", b.Start, b.Status, b)], [a, b]);
+        Assert.Collection(slices,
+            slice => Assert.Equal(ActivityStatuses.Unknown, slice.Status),
+            slice =>
+            {
+                Assert.Equal(TimeSpan.FromMinutes(5), slice.End - slice.Start);
+                Assert.Equal(["a", "b"], slice.ActivityIds);
+                Assert.Equal(2, slice.Tags.Count);
+            });
+        var day = new TimelineDay(new DateOnly(2026, 12, 8), slices);
+        Assert.Equal(TimeSpan.FromMinutes(5), day.ByCategory[ActivityCategories.Work]);
+    }
+
+    [Fact]
+    public void FailedAndExpiredEvidenceCannotFillKnownTimeAcrossBoundaries()
+    {
+        var work = Point("work", 1);
+        var slices = TimelineStatistics.Project(Start, Start.AddMinutes(26),
+            [Observation("first", 0, 16), Observation("sleep", 16, 20, ActivityStatuses.Suspended),
+                Observation("next", 21, 26), Observation("review", 25, 26)],
+            [new("first", work.Start, work.Status, work),
+                new("first", Start.AddMinutes(3), ActivityStatuses.AnalysisFailed)], []);
+        Assert.Equal(TimeSpan.FromMinutes(2), new TimelineDay(default, slices).ByCategory[ActivityCategories.Work]);
+        Assert.Contains(slices, slice => slice.Status == ActivityStatuses.AnalysisFailed && slice.End == Start.AddMinutes(13));
+        Assert.Contains(slices, slice => slice.Status == ActivityStatuses.Suspended);
+        Assert.Contains(slices, slice => slice.Status == ActivityStatuses.Unobserved && slice.Start == Start.AddMinutes(20));
+        Assert.All(slices.Where(slice => slice.Start >= Start.AddMinutes(13)), slice => Assert.NotEqual(ActivityStatuses.Completed, slice.Status));
+    }
+
+    [Fact]
+    public void ExplicitEditsWinOverManualAndAutomaticCoverageDeterministically()
+    {
+        var a = Point("a", 0) with { End = Start.AddHours(1), Origin = ActivityOrigins.Manual, Category = ActivityCategories.Study };
+        var b = a with { Id = "b", Category = ActivityCategories.Life };
+        var edit = Point("e", 10) with { End = Start.AddMinutes(20), IsUserRevised = true };
+        var day = new TimelineDay(default, TimelineStatistics.Project(Start, Start.AddHours(1),
+            [Observation("pause", 0, 60, ActivityStatuses.Paused)], [], [b, a, edit]));
+        Assert.Equal(TimeSpan.FromMinutes(50), day.ByCategory[ActivityCategories.Study]);
+        Assert.Equal(TimeSpan.FromMinutes(10), day.ByCategory[ActivityCategories.Work]);
+        Assert.Equal(2, day.ByCategory.Count);
+    }
+
+    [Theory]
+    [InlineData(3, 8, 23)]
+    [InlineData(11, 1, 25)]
+    public void LocalDayHonorsDaylightSavingTime(int month, int day, int hours)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        var (start, end) = TimelineStatistics.GetDayRange(new DateOnly(2026, month, day), zone);
+        Assert.Equal(TimeSpan.FromHours(hours), end - start);
+    }
+
+    [Fact]
+    public void SqliteReopensAndSplitsOneObservedActivityAtLocalMidnight()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"TimeTrace-p17-{Guid.NewGuid():N}.db");
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("China Standard Time");
+            var (_, midnight) = TimelineStatistics.GetDayRange(new DateOnly(2026, 12, 8), zone);
+            var store = new SqliteHistory(path);
+            var start = midnight.AddMinutes(-3);
+            var end = midnight.AddMinutes(3);
+            store.SaveTimelineObservations([new("obs", start, start, zone.Id, ActivityStatuses.Unknown, "editor")]);
+            store.SaveTimelineObservations([new("obs", start, end, zone.Id, ActivityStatuses.Unknown, "editor")]);
+            var capture = new CaptureEvent("sample", midnight.AddMinutes(-2), zone.Id, CaptureEventTypes.Sample,
+                ActivityOrigins.Screenshot, "editor", "screen") { ObservationId = "obs" };
+            Assert.True(store.TryAddRecognition("activity", [new(capture, new ActivityRecognition(
+                ActivityCategories.Work, [], "编辑代码", "编辑客户任务", false))]));
+            var reopened = new SqliteHistory(path);
+            Assert.Equal("obs", reopened.GetCaptureEvent("sample")!.ObservationId);
+            Assert.Equal(TimeSpan.FromMinutes(2), reopened.GetTimelineDay(new DateOnly(2026, 12, 8), zone).ByCategory[ActivityCategories.Work]);
+            Assert.Equal(TimeSpan.FromMinutes(3), reopened.GetTimelineDay(new DateOnly(2026, 12, 9), zone).ByCategory[ActivityCategories.Work]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static TimelineObservation Observation(string id, int start, int end, string status = ActivityStatuses.Unknown) =>
+        new(id, Start.AddMinutes(start), Start.AddMinutes(end), "UTC", status, "editor");
+
+    private static ActivityRecord Point(string id, int minute) => new(id, Start.AddMinutes(minute), Start.AddMinutes(minute),
+        "UTC", ActivityOrigins.Screenshot, ActivityCategories.Work, "编辑代码", ActivityStatuses.Completed,
+        BuiltInActivityTags.All.Take(2).ToArray());
+}

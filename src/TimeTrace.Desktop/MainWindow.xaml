@@ -18,6 +18,15 @@
                    Text="开始记录后可定时采集所选显示器，也可手动选择目标立即识别。暂停可停止采集。" />
         <TextBlock x:Name="AutomaticStatus" Margin="0,8,0,0" TextWrapping="Wrap" />
         <TextBlock x:Name="AutomaticResult" Margin="0,4,0,0" TextWrapping="Wrap" />
+        <Expander Header="按日查看时长" Margin="0,12,0,0" Expanded="TimelineOpened">
+            <StackPanel Margin="0,8,0,0">
+                <WrapPanel>
+                    <DatePicker x:Name="TimelineDate" AutomationProperties.Name="统计日期" />
+                    <Button Content="查看统计" Click="TimelineRefreshClicked" Padding="12,4" Margin="8,0,0,0" />
+                </WrapPanel>
+                <TextBlock x:Name="TimelineSummary" Margin="0,8,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Expander>
         <Expander x:Name="SamplingSettings" Header="定时采集设置" Expanded="OpenSamplingSettings" Margin="0,12,0,0">
             <StackPanel Margin="0,8,0,0">
                 <WrapPanel>

@@ -85,7 +85,7 @@ public partial class MainWindow : Window
         };
         desktopRefresh.Tick += async (_, _) =>
         {
-            if (IsVisible || Recording.IsBusy || Recording.State == RecordingState.Recording)
+            if (IsVisible || Recording.IsBusy || Recording.State is RecordingState.Recording or RecordingState.Paused)
             {
                 RefreshDesktopStatus();
             }
@@ -337,7 +337,7 @@ public partial class MainWindow : Window
             InterruptCapture("Windows 会话或电源状态发生变化，本次请求已取消。");
         }
 
-        var availability = RefreshDesktopStatus();
+        var availability = RefreshDesktopStatus(foregroundBoundary: change == DesktopChange.Foreground);
         var eventDetail = change switch
         {
             DesktopChange.Session => $"Windows 会话变化 · {DescribeAvailability(availability)}",
@@ -351,10 +351,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private DesktopAvailability RefreshDesktopStatus()
+    private DesktopAvailability RefreshDesktopStatus(bool foregroundBoundary = false)
     {
         if (desktopMonitor is not { } monitor)
         {
+            if (Recording.State == RecordingState.Exiting) ObserveTimeline(DesktopAvailability.SessionNotificationsUnavailable);
             CaptureButton.IsEnabled = false;
             RecognizeNow.IsEnabled = false;
             return DesktopAvailability.SessionNotificationsUnavailable;
@@ -363,6 +364,7 @@ public partial class MainWindow : Window
         var availability = monitor.Availability;
         if (availability != DesktopAvailability.Ready)
         {
+            ObserveTimeline(availability);
             CaptureButton.IsEnabled = false;
             RecognizeNow.IsEnabled = false;
             DesktopStatus.Text = $"桌面状态 · {DescribeAvailability(availability)}";
@@ -379,6 +381,7 @@ public partial class MainWindow : Window
         lastDisplayCount = displayCount;
         var application = monitor.GetForegroundApplication() ?? "未知";
         var idleDuration = monitor.GetIdleDuration();
+        ObserveTimeline(availability, idleDuration, foregroundBoundary);
         var idle = idleDuration is { } duration ? $"{(long)duration.TotalSeconds} 秒" : "未知";
         var settling = Environment.TickCount64 < displayReadyAt;
         var stability = settling ? " · 正在更新显示配置" : "";
@@ -617,24 +620,27 @@ public partial class MainWindow : Window
         var token = attempt.Token;
         ApplyExclusions.IsEnabled = false;
         ExcludedApplicationInput.IsEnabled = false;
+        CaptureEvent? source = null;
         try
         {
             EnsureEligible();
             CaptureStatus.Text = "正在截取所选目标。";
+            if (profile is not null)
+                source = CreateRecognitionSource(target, desktopMonitor?.GetCaptureApplication(target), activeRules, "Immediate");
             using var privacy = new CapturePrivacyGuard(target, activeRules);
-            var source = CreateRecognitionSource(target, desktopMonitor?.GetCaptureApplication(target), activeRules, "Immediate");
             var image = await ScreenCapture.CaptureAsync(privacy, token);
             try
             {
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 ValidateFrame();
-                if (profile is null)
+                if (profile is null || source is null)
                 {
                     CaptureStatus.Text = $"截图完成 · {image.Width} × {image.Height} · JPEG {image.Jpeg.Length / 1024.0:0.0} KB";
                 }
                 else
                 {
                     CaptureStatus.Text = "正在识别所选目标。";
+                    if (source.ObservationId != ObserveCaptureTarget(target)) source = source with { ObservationId = null };
                     var result = await RecognizeScreenshotAsync(profile, image, source, ValidateFrame, token);
                     var saved = SaveRecognition(source.Id, [result.Sample], token);
                     CaptureStatus.Text = $"{result.Feedback}\n{saved.Feedback}";
@@ -657,6 +663,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (IsCaptureFailure(error))
         {
+            if (source is not null) SaveCaptureBoundary(source, error);
             CaptureStatus.Text = DescribeCaptureFailure(error);
         }
         finally

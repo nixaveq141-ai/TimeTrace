@@ -3,7 +3,7 @@ using TimeTrace.Core;
 
 namespace TimeTrace.Storage;
 
-public sealed class SqliteHistory
+public sealed partial class SqliteHistory
 {
     private readonly string connectionString;
 
@@ -106,7 +106,13 @@ public sealed class SqliteHistory
     private IReadOnlyList<ActivityRecord> ReadActivities(string filter, (string Name, object? Value)[] parameters)
     {
         using var connection = Open();
-        using var select = Command(connection, null, $"""
+        return ReadActivities(connection, null, filter, parameters);
+    }
+
+    private static IReadOnlyList<ActivityRecord> ReadActivities(SqliteConnection connection, SqliteTransaction? transaction,
+        string filter, (string Name, object? Value)[] parameters)
+    {
+        using var select = Command(connection, transaction, $"""
             SELECT a.id, a.start_utc, a.end_utc, a.time_zone, a.origin, a.category, a.summary, a.status,
                 a.revision, a.is_user_revised, t.id, t.name, t.is_built_in, a.evidence
             FROM activities a
@@ -152,13 +158,13 @@ public sealed class SqliteHistory
     private static bool InsertCaptureEvent(SqliteConnection connection, SqliteTransaction? transaction, CaptureEvent captureEvent)
     {
         using var insert = Command(connection, transaction, """
-            INSERT INTO capture_events (id, occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id)
-            VALUES ($id, $occurred, $zone, $type, $origin, $application, $screen, $reason, $activity)
+            INSERT INTO capture_events (id, occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id, observation_id)
+            VALUES ($id, $occurred, $zone, $type, $origin, $application, $screen, $reason, $activity, $observation)
             ON CONFLICT(id) DO NOTHING;
             """, ("$id", captureEvent.Id), ("$occurred", captureEvent.OccurredAt.UtcTicks),
             ("$zone", captureEvent.TimeZone), ("$type", captureEvent.Type), ("$origin", captureEvent.Origin),
             ("$application", captureEvent.Application), ("$screen", captureEvent.ScreenId),
-            ("$reason", captureEvent.ReasonCode), ("$activity", captureEvent.ActivityId));
+            ("$reason", captureEvent.ReasonCode), ("$activity", captureEvent.ActivityId), ("$observation", captureEvent.ObservationId));
         return insert.ExecuteNonQuery() != 0;
     }
 
@@ -166,14 +172,14 @@ public sealed class SqliteHistory
     {
         using var connection = Open();
         using var select = Command(connection, null, """
-            SELECT occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id
+            SELECT occurred_utc, time_zone, type, origin, application, screen_id, reason_code, activity_id, observation_id
             FROM capture_events WHERE id = $id;
             """, ("$id", id));
         using var row = select.ExecuteReader();
         return row.Read()
             ? new CaptureEvent(id, ReadUtc(row, 0), row.GetString(1), row.GetString(2), row.GetString(3),
                 ReadOptionalText(row, 4), ReadOptionalText(row, 5), ReadOptionalText(row, 6))
-                { ActivityId = ReadOptionalText(row, 7) }
+                { ActivityId = ReadOptionalText(row, 7), ObservationId = ReadOptionalText(row, 8) }
             : null;
     }
 
