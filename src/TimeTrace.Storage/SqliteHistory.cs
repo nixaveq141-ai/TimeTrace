@@ -27,12 +27,13 @@ public sealed class SqliteHistory
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
         using var insert = Command(connection, transaction, """
-            INSERT INTO activities (id, start_utc, end_utc, time_zone, origin, category, summary, status, revision)
-            VALUES ($id, $start, $end, $zone, $origin, $category, $summary, $status, $revision)
+            INSERT INTO activities (id, start_utc, end_utc, time_zone, origin, category, summary, status, revision, is_user_revised)
+            VALUES ($id, $start, $end, $zone, $origin, $category, $summary, $status, $revision, $userRevised)
             ON CONFLICT(id) DO NOTHING;
             """, ("$id", activity.Id), ("$start", activity.Start.UtcTicks), ("$end", activity.End.UtcTicks),
             ("$zone", activity.TimeZone), ("$origin", activity.Origin), ("$category", activity.Category),
-            ("$summary", activity.Summary), ("$status", activity.Status), ("$revision", activity.Revision));
+            ("$summary", activity.Summary), ("$status", activity.Status), ("$revision", activity.Revision),
+            ("$userRevised", activity.IsUserRevised));
         if (insert.ExecuteNonQuery() == 0)
         {
             return false;
@@ -56,30 +57,93 @@ public sealed class SqliteHistory
         return true;
     }
 
-    public ActivityRecord? GetActivity(string id)
+    public ActivityRecord? GetActivity(string id) =>
+        ReadActivities("a.id = $id", [("$id", id)]).SingleOrDefault();
+
+    public IReadOnlyList<ActivityRecord> QueryActivities(string? category = null, string? status = null)
     {
-        using var connection = Open();
-        using var transaction = connection.BeginTransaction(deferred: true);
-        var tags = new List<ActivityTag>();
-        using var select = Command(connection, transaction, """
-            SELECT start_utc, end_utc, time_zone, origin, category, summary, status, revision
-            FROM activities WHERE id = $id;
-            """, ("$id", id));
-        ActivityRecord activity;
-        using (var row = select.ExecuteReader())
+        var filters = new List<string>();
+        var parameters = new List<(string Name, object? Value)>();
+        if (category is not null)
         {
-            if (!row.Read()) return null;
-            activity = new ActivityRecord(id, ReadUtc(row, 0), ReadUtc(row, 1), row.GetString(2),
-                row.GetString(3), row.GetString(4), row.GetString(5), row.GetString(6), tags, row.GetInt32(7));
+            filters.Add("a.category = $category");
+            parameters.Add(("$category", category));
         }
 
-        using var selectTags = Command(connection, transaction, """
-            SELECT t.id, t.name, t.is_built_in FROM tags t
-            JOIN activity_tags a ON a.tag_id = t.id WHERE a.activity_id = $id ORDER BY t.id;
+        if (status is not null)
+        {
+            filters.Add("a.status = $status");
+            parameters.Add(("$status", status));
+        }
+
+        return ReadActivities(filters.Count == 0 ? "1 = 1" : string.Join(" AND ", filters), parameters.ToArray());
+    }
+
+    private IReadOnlyList<ActivityRecord> ReadActivities(string filter, (string Name, object? Value)[] parameters)
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, $"""
+            SELECT a.id, a.start_utc, a.end_utc, a.time_zone, a.origin, a.category, a.summary, a.status,
+                a.revision, a.is_user_revised, t.id, t.name, t.is_built_in
+            FROM activities a
+            LEFT JOIN activity_tags link ON link.activity_id = a.id
+            LEFT JOIN tags t ON t.id = link.tag_id
+            WHERE {filter}
+            ORDER BY a.start_utc, a.id, t.id;
+            """, parameters);
+        using var rows = select.ExecuteReader();
+        var activities = new List<ActivityRecord>();
+        ActivityRecord? activity = null;
+        List<ActivityTag> tags = [];
+        while (rows.Read())
+        {
+            var id = rows.GetString(0);
+            if (activity?.Id != id)
+            {
+                tags = [];
+                activity = new ActivityRecord(id, ReadUtc(rows, 1), ReadUtc(rows, 2), rows.GetString(3),
+                    rows.GetString(4), rows.GetString(5), rows.GetString(6), rows.GetString(7), tags, rows.GetInt32(8))
+                {
+                    IsUserRevised = rows.GetBoolean(9)
+                };
+                activities.Add(activity);
+            }
+
+            if (!rows.IsDBNull(10))
+            {
+                tags.Add(new ActivityTag(rows.GetString(10), rows.GetString(11), rows.GetBoolean(12)));
+            }
+        }
+
+        return activities;
+    }
+
+    public bool TryAddCaptureEvent(CaptureEvent captureEvent)
+    {
+        using var connection = Open();
+        using var insert = Command(connection, null, """
+            INSERT INTO capture_events (id, occurred_utc, time_zone, type, origin, application, screen_id, reason_code)
+            VALUES ($id, $occurred, $zone, $type, $origin, $application, $screen, $reason)
+            ON CONFLICT(id) DO NOTHING;
+            """, ("$id", captureEvent.Id), ("$occurred", captureEvent.OccurredAt.UtcTicks),
+            ("$zone", captureEvent.TimeZone), ("$type", captureEvent.Type), ("$origin", captureEvent.Origin),
+            ("$application", captureEvent.Application), ("$screen", captureEvent.ScreenId),
+            ("$reason", captureEvent.ReasonCode));
+        return insert.ExecuteNonQuery() != 0;
+    }
+
+    public CaptureEvent? GetCaptureEvent(string id)
+    {
+        using var connection = Open();
+        using var select = Command(connection, null, """
+            SELECT occurred_utc, time_zone, type, origin, application, screen_id, reason_code
+            FROM capture_events WHERE id = $id;
             """, ("$id", id));
-        using var rows = selectTags.ExecuteReader();
-        while (rows.Read()) tags.Add(new ActivityTag(rows.GetString(0), rows.GetString(1), rows.GetBoolean(2)));
-        return activity;
+        using var row = select.ExecuteReader();
+        return row.Read()
+            ? new CaptureEvent(id, ReadUtc(row, 0), row.GetString(1), row.GetString(2), row.GetString(3),
+                ReadOptionalText(row, 4), ReadOptionalText(row, 5), ReadOptionalText(row, 6))
+            : null;
     }
 
     public bool DeleteActivity(string id)
@@ -178,4 +242,7 @@ public sealed class SqliteHistory
 
     private static DateTimeOffset ReadUtc(SqliteDataReader reader, int column) =>
         new(reader.GetInt64(column), TimeSpan.Zero);
+
+    private static string? ReadOptionalText(SqliteDataReader reader, int column) =>
+        reader.IsDBNull(column) ? null : reader.GetString(column);
 }

@@ -2,7 +2,9 @@
 
 TimeTrace 是 Windows 桌面活动记录与报告工具。产品范围、标签体系和验收标准见[开发需求](docs/development-requirements.md)。
 
-已完成 P0.6 本机模型技术验证、P0.7 云端兼容接口实测和 P0.8 存储验证。实测与复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md)、[P0.7 云端接口验证](docs/p07-cloud-validation.md)和 [P0.8 SQLite 与 Windows 凭据验证](docs/p08-storage-validation.md)。启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
+已完成 P0 技术验证和 P1.1 活动数据模型。SQLite 支持保存采集事件和活动时段，并按归属与状态筛选活动。实测与复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md)、[P0.7 云端接口验证](docs/p07-cloud-validation.md)、[P0.8 SQLite 与 Windows 凭据验证](docs/p08-storage-validation.md)和 [P1.1 活动数据模型](docs/p11-activity-data.md)。
+
+启动程序会打开 WPF 主窗口。同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
 
 关闭主窗口后，TimeTrace 继续驻留在任务栏通知区域。可以双击托盘图标，或右键选择「打开 TimeTrace」恢复窗口。选择「退出 TimeTrace」结束进程。如果任务栏上没有看到图标，可以查看通知区域的隐藏图标。
 
@@ -58,5 +60,5 @@ $app.ExitCode
 | `TimeTrace.Core` | 活动、标签及报告的业务规则 |
 | `TimeTrace.Windows` | Windows 单实例激活、系统截图、隐私拦截、内存编码以及会话、输入和显示状态检测 |
 | `TimeTrace.Models` | 本机与云端模型接入 |
-| `TimeTrace.Storage` | 本地排除规则持久化、SQLite 活动和报告存储、数据库迁移 |
+| `TimeTrace.Storage` | 本地排除规则持久化、SQLite 采集事件、活动和报告存储、数据库迁移 |
 | `TimeTrace.Tests` | xUnit 测试，验证模块加载、单实例生命周期、JPEG 编码及 Windows 状态转换 |

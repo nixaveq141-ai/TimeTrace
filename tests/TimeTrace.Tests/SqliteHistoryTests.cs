@@ -101,7 +101,7 @@ public sealed class SqliteHistoryTests : IDisposable
         Assert.Equal("旧报告", report.Report.Body);
         Assert.Equal(new ReportSource("old", "old", 1), Assert.Single(report.Sources));
         using var inspection = OpenRaw();
-        Assert.Equal(2L, ExecuteScalar(inspection, "PRAGMA user_version;"));
+        Assert.Equal((long)HistorySchema.LatestVersion, ExecuteScalar(inspection, "PRAGMA user_version;"));
     }
 
     [Fact]

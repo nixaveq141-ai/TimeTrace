@@ -4,7 +4,7 @@ namespace TimeTrace.Storage;
 
 internal static class HistorySchema
 {
-    internal const int LatestVersion = 2;
+    internal const int LatestVersion = 3;
 
     private static readonly string[][] Migrations =
     [
@@ -50,6 +50,20 @@ internal static class HistorySchema
         [
             "ALTER TABLE activities ADD COLUMN revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1);",
             "ALTER TABLE report_sources ADD COLUMN activity_revision INTEGER NOT NULL DEFAULT 1 CHECK (activity_revision >= 1);"
+        ],
+        [
+            """
+            ALTER TABLE activities ADD COLUMN is_user_revised INTEGER NOT NULL DEFAULT 0
+                CHECK (is_user_revised IN (0, 1));
+            """,
+            """
+            CREATE TABLE capture_events (
+                id TEXT PRIMARY KEY NOT NULL, occurred_utc INTEGER NOT NULL, time_zone TEXT NOT NULL,
+                type TEXT NOT NULL, origin TEXT NOT NULL, application TEXT, screen_id TEXT, reason_code TEXT
+            );
+            """,
+            "CREATE INDEX activities_by_category ON activities(category, start_utc, id);",
+            "CREATE INDEX activities_by_status ON activities(status, start_utc, id);"
         ]
     ];
 
