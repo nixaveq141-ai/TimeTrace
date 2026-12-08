@@ -24,7 +24,7 @@ public partial class ActivityTimelineWindow : Window
     private bool updating = true;
     private bool closed;
 
-    internal ActivityTimelineWindow(SqliteHistory history, DateOnly date, TimeZoneInfo zone)
+    internal ActivityTimelineWindow(SqliteHistory history, DateOnly date, TimeZoneInfo zone, bool reviewOnly = false)
     {
         this.history = history;
         this.zone = zone;
@@ -37,6 +37,7 @@ public partial class ActivityTimelineWindow : Window
         };
         ActionFilter.ItemsSource = new[] { All };
         CategoryFilter.SelectedIndex = OriginFilter.SelectedIndex = ActionFilter.SelectedIndex = 0;
+        ReviewFilter.IsChecked = reviewOnly;
         DayPicker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
         UpdateActions();
         updating = false;
@@ -45,6 +46,18 @@ public partial class ActivityTimelineWindow : Window
     }
 
     internal event Action? ActivitiesChanged;
+
+    internal void ShowToday(DateOnly date, bool reviewOnly)
+    {
+        updating = true;
+        CategoryFilter.SelectedIndex = OriginFilter.SelectedIndex = ActionFilter.SelectedIndex = 0;
+        SearchInput.Clear();
+        ReviewFilter.IsChecked = reviewOnly;
+        DayPicker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+        updating = false;
+        _ = ReloadAsync();
+        Activate();
+    }
     private DateOnly SelectedDay => DateOnly.FromDateTime(DayPicker.SelectedDate ?? DateTime.Today);
     private ActivityRecord? SelectedRecord => (RecordChoice.SelectedItem as RecordOption)?.Record;
 

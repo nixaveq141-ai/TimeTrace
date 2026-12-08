@@ -22,7 +22,6 @@ public partial class MainWindow
 
         var profile = modelSettings?.Vision;
         var reason = AutomaticBlockReason(profile);
-        AutomaticStatus.Text = reason ?? $"定时采集已开启 · 每 {recordingPreferences.SamplingSeconds} 秒";
         var interruption = automaticCapture ? reason : recognizing ? IdleBlockReason() : null;
         if (interruption is not null)
         {
@@ -46,53 +45,60 @@ public partial class MainWindow
         if (targets.Count == 0)
         {
             AutomaticResult.Text = "上次采样已跳过 · 当前无法确认已选显示器。";
+            NoteCaptureOutcome(CaptureOutcome.CaptureFailed, now);
             return;
         }
 
         await CollectScheduledBatchAsync(targets, profile, rules, now);
     }
 
-    private string? AutomaticBlockReason(ModelProfile? profile)
+    private string? AutomaticBlockReason(ModelProfile? profile) => AutomaticBlock(profile)?.Detail;
+
+    private CaptureIndicator? AutomaticBlock(ModelProfile? profile)
     {
         if (Recording.State != RecordingState.Recording)
         {
-            return "定时采集未运行。";
+            return new("定时采集未运行", "定时采集未运行。");
         }
 
         if (desktopMonitor is not { Availability: DesktopAvailability.Ready })
         {
-            return "定时采集暂停 · 当前 Windows 桌面不可用。";
+            var availability = desktopMonitor?.Availability;
+            return new(availability == DesktopAvailability.Locked ? "Windows 已锁屏" :
+                availability == DesktopAvailability.Suspended ? "Windows 休眠中" : "Windows 桌面不可用",
+                "桌面恢复可用后会重新采样。", BlocksManual: true);
         }
 
         if (Environment.TickCount64 < displayReadyAt)
         {
-            return "定时采集暂停 · 正在更新显示配置。";
+            return new("正在更新显示配置", "显示配置稳定后会重新检查采集目标。", BlocksManual: true);
         }
 
         if (IdleBlockReason() is { } idle)
         {
-            return idle;
+            return new(desktopMonitor?.GetIdleDuration() is null ? "无法确认键鼠活动" : "键鼠闲置",
+                idle, BlocksManual: true);
         }
 
         if (excludedApplications is null || exclusionsDirty)
         {
-            return "定时采集暂停 · 请检查并保存排除规则。";
+            return new("等待保存排除规则", "保存排除规则后会重新检查画面。", BlocksManual: true);
         }
 
         if (recordingPreferences.DisplayIds is not { Length: > 0 })
         {
-            return "请在「定时采集设置」中选择并保存显示器。";
+            return new("等待选择显示器", "请在「定时采集设置」中选择并保存显示器。");
         }
 
         if (modelSettingsReadFailed || profile is not { TestPassed: true, Provider: not ModelProvider.None })
         {
-            return "请先保存已通过测试的截图识别模型。";
+            return new("等待配置视觉模型", "请在「设置 · AI 模型」中测试并保存截图识别模型。");
         }
 
         return recordingPreferences.AllowsAutomaticCapture(profile) ? null :
             profile.Provider == ModelProvider.Cloud
-                ? "定时采集暂停 · 请在设置中确认当前云端截图去向。"
-                : "定时采集暂停 · 请在模型设置中确认本机推理。";
+                ? new("等待确认云端截图去向", "请在「定时采集设置」中确认当前云端接口。")
+                : new("等待确认本机推理", "请在模型设置中确认本机推理。");
     }
 
     private string? IdleBlockReason()
@@ -215,5 +221,6 @@ public partial class MainWindow
         RefreshSamplingDisplays(ids);
         UpdateSamplingDestination();
         SamplingSettingsStatus.Text = "定时采集设置已保存。";
+        RefreshCapturePresentation();
     }
 }

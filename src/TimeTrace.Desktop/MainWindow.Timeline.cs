@@ -13,20 +13,28 @@ public partial class MainWindow
     private int timelineQueryVersion;
     private ActivityTimelineWindow? activityTimelineWindow;
 
-    private void OpenActivityTimeline(object sender, RoutedEventArgs args)
+    private void OpenActivityTimeline(object sender, RoutedEventArgs args) => ShowTodayTimeline(reviewOnly: false);
+    private void OpenReviewActivities(object sender, RoutedEventArgs args) => ShowTodayTimeline(reviewOnly: true);
+
+    private void ShowTodayTimeline(bool reviewOnly)
     {
+        var zone = TimeZoneInfo.Local;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
         if (activityTimelineWindow is { } existing)
         {
-            existing.Activate();
+            existing.ShowToday(today, reviewOnly);
             return;
         }
 
         try
         {
-            var date = DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
-            var window = new ActivityTimelineWindow(History, date, TimeZoneInfo.Local) { Owner = this };
+            var window = new ActivityTimelineWindow(History, today, zone, reviewOnly) { Owner = this };
             activityTimelineWindow = window;
-            window.ActivitiesChanged += async () => await RefreshTimelineAsync();
+            window.ActivitiesChanged += async () =>
+            {
+                RequestOverviewRefresh(force: true);
+                await RefreshTimelineAsync();
+            };
             window.Closed += (_, _) => activityTimelineWindow = null;
             window.Show();
         }

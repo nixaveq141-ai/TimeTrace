@@ -89,6 +89,7 @@ public partial class MainWindow
         try
         {
             var saved = History.TryAddRecognition(id, samples);
+            if (saved) RequestOverviewRefresh(force: true);
             return (saved, saved ? "已保存到本地活动记录。" : "本次活动未重复写入。");
         }
         catch (Exception error) when (IsHistoryFailure(error))

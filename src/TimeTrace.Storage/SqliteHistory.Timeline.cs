@@ -25,9 +25,17 @@ public sealed partial class SqliteHistory
 
     public ActivityDay GetActivityDay(DateOnly date, TimeZoneInfo zone) => ReadTimeline(date, zone, includeActivities: true);
 
-    private ActivityDay ReadTimeline(DateOnly date, TimeZoneInfo zone, bool includeActivities)
+    public TodayOverview GetTodayOverview(DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var (start, _) = TimelineStatistics.GetDayRange(date, zone);
+        return TodayOverview.Create(ReadTimeline(date, zone, includeActivities: true, cutoff: now), start, now);
+    }
+
+    private ActivityDay ReadTimeline(DateOnly date, TimeZoneInfo zone, bool includeActivities, DateTimeOffset? cutoff = null)
     {
         var (start, end) = TimelineStatistics.GetDayRange(date, zone);
+        if (cutoff is { } limit && limit < end) end = limit < start ? start : limit;
         using var connection = Open();
         using var read = connection.BeginTransaction(deferred: true);
         (string Name, object? Value)[] range = [("$start", start.UtcTicks), ("$end", end.UtcTicks)];
@@ -76,7 +84,7 @@ public sealed partial class SqliteHistory
         }
 
         var day = new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
-        return new ActivityDay(day, activities, includeActivities
+        return new ActivityDay(day, activities, includeActivities && cutoff is null
             ? TimelineStatistics.Project(start, end, observations, anchors, activities, mergeActivities: false) : []);
     }
 }

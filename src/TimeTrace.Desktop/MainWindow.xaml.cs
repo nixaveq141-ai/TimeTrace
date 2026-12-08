@@ -70,6 +70,7 @@ public partial class MainWindow : Window
         LoadExclusions();
         LoadModelSettings();
         RefreshRecordingStatus();
+        Loaded += (_, _) => RequestOverviewRefresh(force: true);
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible)
@@ -83,6 +84,7 @@ public partial class MainWindow : Window
             }
 
             RefreshDesktopStatus();
+            RequestOverviewRefresh(force: true);
         };
         desktopRefresh.Tick += async (_, _) =>
         {
@@ -92,6 +94,7 @@ public partial class MainWindow : Window
             }
 
             await TickSamplingAsync();
+            RequestOverviewRefresh();
         };
     }
 
@@ -104,6 +107,7 @@ public partial class MainWindow : Window
 
         Recording.Toggle();
         ResetSampling();
+        RefreshCapturePresentation();
         if (recordingPreferences.RestoreState)
         {
             SaveRecordingPreferences(recordingPreferences with { LastState = Recording.State });
@@ -114,18 +118,8 @@ public partial class MainWindow : Window
     {
         InterruptCapture("正在退出，本次请求已取消。");
         modelWindow?.CancelRequests();
-        return Recording.Stop();
+        return Task.WhenAll(Recording.Stop(), overviewReadTask);
     }
-
-    internal string RecordingDescription => Recording.State switch
-    {
-        RecordingState.Paused => "记录已暂停",
-        RecordingState.Exiting => "正在退出",
-        RecordingState.Recording when Recording.IsCancelling => "正在取消请求",
-        RecordingState.Recording when Recording.IsBusy => "正在处理请求",
-        RecordingState.Recording => "记录已开启",
-        _ => "记录未开启"
-    };
 
     internal string ToggleRecordingLabel => Recording.State switch
     {
@@ -136,7 +130,6 @@ public partial class MainWindow : Window
 
     private void RefreshRecordingStatus()
     {
-        RecordingStatus.Text = RecordingDescription;
         ToggleRecording.Content = ToggleRecordingLabel;
         ToggleRecording.IsEnabled = Recording.State != RecordingState.Exiting;
         RefreshDesktopStatus();
@@ -359,6 +352,7 @@ public partial class MainWindow : Window
             if (Recording.State == RecordingState.Exiting) ObserveTimeline(DesktopAvailability.SessionNotificationsUnavailable);
             CaptureButton.IsEnabled = false;
             RecognizeNow.IsEnabled = false;
+            RefreshCapturePresentation();
             return DesktopAvailability.SessionNotificationsUnavailable;
         }
 
@@ -370,6 +364,7 @@ public partial class MainWindow : Window
             RecognizeNow.IsEnabled = false;
             DesktopStatus.Text = $"桌面状态 · {DescribeAvailability(availability)}";
             InterruptCapture($"{DescribeAvailability(availability)}，本次截图已取消。");
+            RefreshCapturePresentation();
             return availability;
         }
 
@@ -391,6 +386,7 @@ public partial class MainWindow : Window
             Recording.State is RecordingState.NotStarted or RecordingState.Recording &&
             CaptureSelection.Visibility != Visibility.Visible && !settling;
         RecognizeNow.IsEnabled = CaptureButton.IsEnabled && Recording.State == RecordingState.Recording;
+        RefreshCapturePresentation();
         return availability;
     }
 
@@ -546,6 +542,7 @@ public partial class MainWindow : Window
         if (CaptureSelection.Visibility == Visibility.Visible)
         {
             CaptureTargetList.Focus();
+            CaptureSelection.BringIntoView();
         }
     }
 
@@ -619,6 +616,7 @@ public partial class MainWindow : Window
         }
 
         var token = attempt.Token;
+        var observedAt = Environment.TickCount64;
         ApplyExclusions.IsEnabled = false;
         ExcludedApplicationInput.IsEnabled = false;
         CaptureEvent? source = null;
@@ -644,6 +642,8 @@ public partial class MainWindow : Window
                     if (source.ObservationId != ObserveCaptureTarget(target)) source = source with { ObservationId = null };
                     var result = await RecognizeScreenshotAsync(profile, image, source, ValidateFrame, token);
                     var saved = SaveRecognition(source.Id, [result.Sample], token);
+                    NoteCaptureOutcome(result.Sample.Recognition is null ? CaptureOutcome.ModelFailed :
+                        saved.Saved ? CaptureOutcome.Success : CaptureOutcome.StorageFailed, observedAt);
                     CaptureStatus.Text = $"{result.Feedback}\n{saved.Feedback}";
                 }
             }
@@ -664,7 +664,12 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (IsCaptureFailure(error))
         {
-            if (source is not null) SaveCaptureBoundary(source, error);
+            if (profile is not null)
+            {
+                if (source is not null) SaveCaptureBoundary(source, error);
+                NoteCaptureOutcome(error is CapturePrivacyException ? CaptureOutcome.PrivacyBlocked :
+                    CaptureOutcome.CaptureFailed, observedAt);
+            }
             CaptureStatus.Text = DescribeCaptureFailure(error);
         }
         finally

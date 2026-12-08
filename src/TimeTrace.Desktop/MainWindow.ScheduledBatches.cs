@@ -22,6 +22,8 @@ public partial class MainWindow
         samplingSchedule.Reset();
         pendingSamples.Clear();
         fingerprints.Clear();
+        lastCaptureOutcome = CaptureOutcome.None;
+        lastCaptureOutcomeAt = long.MinValue;
     }
 
     private async Task CollectScheduledBatchAsync(IReadOnlyList<CaptureTarget> targets, ModelProfile profile,
@@ -117,6 +119,7 @@ public partial class MainWindow
         {
             fingerprints.Forget(target.DisplayId!);
             SaveCaptureBoundary(source, error);
+            batch.NoteOutcome(error is CapturePrivacyException ? CaptureOutcome.PrivacyBlocked : CaptureOutcome.CaptureFailed);
             batch.Results.Add($"{target.Label} · {DescribeCaptureFailure(error)}");
         }
         finally
@@ -194,10 +197,12 @@ public partial class MainWindow
                             if (recognition.Sample.Recognition is not null)
                             {
                                 recognizedFrames.Add((frame.Target.DisplayId!, frame.Image.Fingerprint!, frame.Context, frame.ObservedAt));
+                                batch.NoteOutcome(CaptureOutcome.Success);
                             }
                             else
                             {
                                 fingerprints.Forget(frame.Target.DisplayId!);
+                                batch.NoteOutcome(CaptureOutcome.ModelFailed);
                             }
                             result = recognition.Feedback;
                         }
@@ -210,6 +215,7 @@ public partial class MainWindow
                     {
                         fingerprints.Forget(frame.Target.DisplayId!);
                         SaveCaptureBoundary(frame.Source, error);
+                        batch.NoteOutcome(error is CapturePrivacyException ? CaptureOutcome.PrivacyBlocked : CaptureOutcome.CaptureFailed);
                         result = DescribeCaptureFailure(error);
                     }
 
@@ -234,6 +240,7 @@ public partial class MainWindow
                 EnsureScheduledEligible(batch.Profile, token);
                 var saved = SaveRecognition(batch.Id, samples, token);
                 batch.Results.Add(saved.Feedback);
+                if (!saved.Saved) batch.NoteOutcome(CaptureOutcome.StorageFailed);
                 if (saved.Saved)
                 {
                     foreach (var frame in recognizedFrames)
@@ -264,8 +271,11 @@ public partial class MainWindow
         token.ThrowIfCancellationRequested();
     }
 
-    private void PublishBatch(SampleBatch batch) =>
+    private void PublishBatch(SampleBatch batch)
+    {
         AutomaticResult.Text = $"最近采样 · {batch.LocalTime:HH:mm:ss}\n{string.Join(Environment.NewLine, batch.Results)}";
+        NoteCaptureOutcome(batch.Outcome, batch.ObservedAt);
+    }
 
     private sealed class SampleBatch(ModelProfile profile, long observedAt) : IDisposable
     {
@@ -275,6 +285,12 @@ public partial class MainWindow
         internal DateTime LocalTime { get; } = DateTime.Now;
         internal Queue<SampleFrame> Frames { get; } = new();
         internal List<string> Results { get; } = [];
+        internal CaptureOutcome Outcome { get; private set; }
+
+        internal void NoteOutcome(CaptureOutcome outcome)
+        {
+            if ((int)outcome > (int)Outcome) Outcome = outcome;
+        }
 
         public void Dispose()
         {

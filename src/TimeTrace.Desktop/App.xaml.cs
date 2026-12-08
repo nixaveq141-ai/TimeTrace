@@ -62,6 +62,7 @@ public partial class App : System.Windows.Application
             Visible = true
         };
         window.Recording.Changed += UpdateTray;
+        window.CapturePresentationChanged += UpdateTray;
         window.RecognizeNow.IsEnabledChanged += (_, _) => UpdateTray();
         UpdateTray();
         trayIcon.MouseDoubleClick += (_, args) =>
@@ -126,7 +127,7 @@ public partial class App : System.Windows.Application
 
                 toggleItem.PerformClick();
                 if (window.Recording.State != RecordingState.Recording || window.IsVisible ||
-                    !Equals(window.ToggleRecording.Content, toggleItem.Text))
+                    !Equals(window.ToggleRecording.Content, toggleItem.Text) || stateItem.Text != window.RecordingStatus.Text)
                 {
                     ExitApplication(1);
                     return;
@@ -136,7 +137,8 @@ public partial class App : System.Windows.Application
                 {
                     toggleItem.PerformClick();
                     if (pending is null || !pending.Token.IsCancellationRequested ||
-                        window.Recording.State != RecordingState.Paused || recognizeItem.Enabled || window.IsVisible)
+                        window.Recording.State != RecordingState.Paused || recognizeItem.Enabled || window.IsVisible ||
+                        stateItem.Text != "记录已暂停" || stateItem.Text != window.RecordingStatus.Text)
                     {
                         ExitApplication(1);
                         return;
