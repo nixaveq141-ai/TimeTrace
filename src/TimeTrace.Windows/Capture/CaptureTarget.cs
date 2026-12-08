@@ -14,12 +14,14 @@ public sealed class CaptureTarget
     }
 
     public string Label { get; }
+    public string? DisplayId => Monitor?.InterfaceId;
     internal nint Handle { get; }
     internal MonitorIdentity? Monitor { get; }
     internal uint ProcessId { get; }
 }
 
-internal sealed record MonitorIdentity(string Device, int Left, int Top, int Right, int Bottom, bool IsPrimary);
+internal sealed record MonitorIdentity(string Device, int Left, int Top, int Right, int Bottom, bool IsPrimary,
+    string? InterfaceId = null);
 
 public static class CaptureTargets
 {
@@ -41,6 +43,16 @@ public static class CaptureTargets
             return true;
         }, 0);
         return targets;
+    }
+
+    public static IReadOnlyList<CaptureTarget> SelectDisplays(IEnumerable<CaptureTarget> available, IEnumerable<string> ids)
+    {
+        var selected = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return available.Where(target => target.DisplayId is not null)
+            .GroupBy(target => target.DisplayId!, StringComparer.OrdinalIgnoreCase)
+            .Where(group => selected.Contains(group.Key) && group.Count() == 1)
+            .Select(group => group.Single())
+            .ToArray();
     }
 
     public static IReadOnlyList<CaptureTarget> ListWindows()
@@ -67,8 +79,38 @@ public static class CaptureTargets
         var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
         return GetMonitorInfoW(monitor, ref info)
             ? new MonitorIdentity(info.Device, info.Bounds.Left, info.Bounds.Top, info.Bounds.Right,
-                info.Bounds.Bottom, (info.Flags & 1) != 0)
+                info.Bounds.Bottom, (info.Flags & 1) != 0, ReadDisplayInterface(info.Device))
             : null;
+    }
+
+    private static string? ReadDisplayInterface(string adapter)
+    {
+        const uint active = 1;
+        const uint mirror = 8;
+        const uint getInterfaceName = 1;
+        string? result = null;
+        for (uint index = 0; ; index++)
+        {
+            var device = new DisplayDevice { Size = (uint)Marshal.SizeOf<DisplayDevice>() };
+            if (!EnumDisplayDevicesW(adapter, index, ref device, getInterfaceName))
+            {
+                return result;
+            }
+
+            if ((device.Flags & active) == 0)
+            {
+                continue;
+            }
+
+            if (result is not null || (device.Flags & mirror) != 0 ||
+                device.Id.Length >= 127 ||
+                !device.Id.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            result = device.Id;
+        }
     }
 
     private static CaptureTarget? ReadWindow(nint window)
@@ -114,6 +156,17 @@ public static class CaptureTargets
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] internal string Device;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayDevice
+    {
+        internal uint Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] internal string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] internal string Description;
+        internal uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] internal string Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] internal string Key;
+    }
+
     [return: MarshalAs(UnmanagedType.Bool)]
     private delegate bool MonitorCallback(nint monitor, nint dc, nint rectangle, nint data);
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -125,6 +178,9 @@ public static class CaptureTargets
     [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumDisplayDevicesW(string device, uint index, ref DisplayDevice info, uint flags);
     [DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool EnumWindows(WindowCallback callback, nint data);

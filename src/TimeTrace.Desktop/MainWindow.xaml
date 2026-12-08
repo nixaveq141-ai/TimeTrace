@@ -15,7 +15,30 @@
                     IsEnabled="False" Click="RecognizeNowClicked" />
         </WrapPanel>
         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
-                   Text="立即识别前需选择并确认一块屏幕或一个窗口。可随时通过主窗口或托盘暂停。原始截图在处理后释放。" />
+                   Text="开始记录后可定时采集所选显示器，也可手动选择目标立即识别。暂停可停止采集。" />
+        <TextBlock x:Name="AutomaticStatus" Margin="0,8,0,0" TextWrapping="Wrap" />
+        <TextBlock x:Name="AutomaticResult" Margin="0,4,0,0" TextWrapping="Wrap" />
+        <Expander x:Name="SamplingSettings" Header="定时采集设置" Expanded="OpenSamplingSettings" Margin="0,12,0,0">
+            <StackPanel Margin="0,8,0,0">
+                <WrapPanel>
+                    <Label Target="{Binding ElementName=SamplingInterval}" Content="采样间隔（秒）" />
+                    <TextBox x:Name="SamplingInterval" Width="82" Padding="4" />
+                    <Label Target="{Binding ElementName=IdleThreshold}" Content="闲置阈值（秒）" Margin="12,0,0,0" />
+                    <TextBox x:Name="IdleThreshold" Width="82" Padding="4" />
+                </WrapPanel>
+                <Label Target="{Binding ElementName=SamplingDisplays}" Content="定时采集的显示器（可多选）"
+                       Margin="0,8,0,0" />
+                <ListBox x:Name="SamplingDisplays" SelectionMode="Multiple" DisplayMemberPath="Label" MaxHeight="144" />
+                <TextBlock x:Name="SamplingDisplaysStatus" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <CheckBox x:Name="AllowScheduledCloud" Content="允许向当前视觉模型的云端接口发送定时截图"
+                          Margin="0,8,0,0" />
+                <TextBlock x:Name="SamplingDestination" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <Button Content="保存定时采集设置" Margin="0,8,0,0" HorizontalAlignment="Left"
+                        Padding="12,6" Click="SaveSamplingSettings" />
+                <TextBlock x:Name="SamplingSettingsStatus" Margin="0,6,0,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Expander>
         <Expander Header="启动偏好" Margin="0,12,0,16">
             <StackPanel Margin="0,8,0,0">
                 <CheckBox x:Name="StartWithWindows" Content="登录 Windows 时启动 TimeTrace" Click="StartWithWindowsChanged" />

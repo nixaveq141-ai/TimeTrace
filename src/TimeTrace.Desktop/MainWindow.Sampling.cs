@@ -1,0 +1,213 @@
+using System.Windows;
+using TimeTrace.Core;
+using TimeTrace.Models;
+using TimeTrace.Windows.Capture;
+using TimeTrace.Windows.Desktop;
+
+namespace TimeTrace.Desktop;
+
+public partial class MainWindow
+{
+    private readonly SamplingSchedule samplingSchedule = new();
+    private bool automaticCapture;
+    private bool displaySettingsNeedRefresh;
+
+    private async Task TickSamplingAsync()
+    {
+        var now = Environment.TickCount64;
+        if (displaySettingsNeedRefresh && SamplingSettings.IsExpanded && IsVisible && now >= displayReadyAt)
+        {
+            RefreshSamplingDisplays(SamplingDisplays.SelectedItems.OfType<CaptureTarget>().Select(target => target.DisplayId!).ToArray());
+        }
+
+        var profile = modelSettings?.Vision;
+        var reason = AutomaticBlockReason(profile);
+        AutomaticStatus.Text = reason ?? $"定时采集已开启 · 每 {recordingPreferences.SamplingSeconds} 秒";
+        var interruption = automaticCapture ? reason : recognizing ? IdleBlockReason() : null;
+        if (interruption is not null)
+        {
+            InterruptCapture(interruption);
+        }
+
+        var busy = Recording.IsBusy || CaptureSelection.Visibility == Visibility.Visible;
+        if (!samplingSchedule.TryTakeSample(now, recordingPreferences.SamplingSeconds, reason is null, busy) ||
+            profile is null || excludedApplications is not { } rules)
+        {
+            return;
+        }
+
+        var targets = CaptureTargets.SelectDisplays(CaptureTargets.ListDisplays(), recordingPreferences.DisplayIds ?? []);
+        if (targets.Count == 0)
+        {
+            AutomaticResult.Text = "上次采样已跳过 · 当前无法确认已选显示器。";
+            return;
+        }
+
+        await RunCaptureAsync(targets, profile, rules, scheduled: true);
+    }
+
+    private string? AutomaticBlockReason(ModelProfile? profile)
+    {
+        if (Recording.State != RecordingState.Recording)
+        {
+            return "定时采集未运行。";
+        }
+
+        if (desktopMonitor is not { Availability: DesktopAvailability.Ready })
+        {
+            return "定时采集暂停 · 当前 Windows 桌面不可用。";
+        }
+
+        if (Environment.TickCount64 < displayReadyAt)
+        {
+            return "定时采集暂停 · 正在更新显示配置。";
+        }
+
+        if (IdleBlockReason() is { } idle)
+        {
+            return idle;
+        }
+
+        if (excludedApplications is null || exclusionsDirty)
+        {
+            return "定时采集暂停 · 请检查并保存排除规则。";
+        }
+
+        if (recordingPreferences.DisplayIds is not { Length: > 0 })
+        {
+            return "请在「定时采集设置」中选择并保存显示器。";
+        }
+
+        if (modelSettingsReadFailed || profile is not { TestPassed: true, Provider: not ModelProvider.None })
+        {
+            return "请先保存已通过测试的截图识别模型。";
+        }
+
+        return recordingPreferences.AllowsAutomaticCapture(profile) ? null :
+            profile.Provider == ModelProvider.Cloud
+                ? "定时采集暂停 · 请在设置中确认当前云端截图去向。"
+                : "定时采集暂停 · 请在模型设置中确认本机推理。";
+    }
+
+    private string? IdleBlockReason()
+    {
+        var idle = desktopMonitor?.GetIdleDuration();
+        if (SamplingSchedule.InputRecentlyActive(idle, recordingPreferences.IdleSeconds))
+        {
+            return null;
+        }
+
+        return idle is null ? "采集暂停 · 无法确认键鼠活动。" : "采集暂停 · 键鼠闲置。";
+    }
+
+    private void OpenSamplingSettings(object sender, RoutedEventArgs args)
+    {
+        if (ReferenceEquals(sender, args.OriginalSource))
+        {
+            RefreshSamplingDisplays(recordingPreferences.DisplayIds ?? []);
+            UpdateSamplingDestination();
+        }
+    }
+
+    private void RefreshSamplingDisplays(string[] selection)
+    {
+        displaySettingsNeedRefresh = false;
+        var displays = CaptureTargets.ListDisplays();
+        var available = CaptureTargets.SelectDisplays(displays, displays.Select(target => target.DisplayId).OfType<string>());
+        SamplingDisplays.ItemsSource = available;
+        foreach (var target in CaptureTargets.SelectDisplays(available, selection))
+        {
+            SamplingDisplays.SelectedItems.Add(target);
+        }
+
+        var missing = (recordingPreferences.DisplayIds?.Length ?? 0) -
+            CaptureTargets.SelectDisplays(available, recordingPreferences.DisplayIds ?? []).Count;
+        SamplingDisplaysStatus.Text = missing > 0 ? $"{missing} 块已保存的显示器暂不可用。"
+            : available.Count == 0 ? "当前没有能够可靠识别的显示器。" : "";
+    }
+
+    private void UpdateSamplingDestination()
+    {
+        AllowScheduledCloud.IsChecked = false;
+        AllowScheduledCloud.IsEnabled = false;
+        SamplingDestination.Text = "定时采集使用当前截图识别模型。";
+        if (!modelSettingsReadFailed && modelSettings?.Vision is { } profile)
+        {
+            if (profile.Provider == ModelProvider.Ollama)
+            {
+                SamplingDestination.Text = "定时截图送往本机 Ollama，处理后释放。";
+            }
+            else if (profile is { Provider: ModelProvider.Cloud, TestPassed: true })
+            {
+                AllowScheduledCloud.IsEnabled = true;
+                AllowScheduledCloud.IsChecked = recordingPreferences.AllowsAutomaticCapture(profile);
+                SamplingDestination.Text = $"当前云端基址 · {profile.Endpoint}";
+            }
+        }
+    }
+
+    private void SaveSamplingSettings(object sender, RoutedEventArgs args)
+    {
+        if (!int.TryParse(SamplingInterval.Text, out var interval) || !int.TryParse(IdleThreshold.Text, out var idle) ||
+            !SamplingSchedule.ValidIntervals(interval, idle))
+        {
+            SamplingSettingsStatus.Text = "采样间隔可设为 5–3600 秒，闲置阈值可设为 30–86400 秒。";
+            return;
+        }
+
+        var ids = SamplingDisplays.SelectedItems.OfType<CaptureTarget>().Select(target => target.DisplayId!).ToArray();
+        var selected = CaptureTargets.SelectDisplays(CaptureTargets.ListDisplays(), ids);
+        if (selected.Count != ids.Length || (ids.Length > 0 && Environment.TickCount64 < displayReadyAt))
+        {
+            RefreshSamplingDisplays(ids);
+            SamplingSettingsStatus.Text = "显示配置已变化，请确认选择后重新保存。";
+            return;
+        }
+
+        ModelProfile? consent = null;
+        if (ids.Length > 0 && AllowScheduledCloud.IsChecked == true &&
+            modelSettings?.Vision is { Provider: ModelProvider.Cloud, TestPassed: true } profile)
+        {
+            try
+            {
+                var endpoint = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
+                var sameSelection = ids.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recordingPreferences.DisplayIds ?? []);
+                if ((!sameSelection || !recordingPreferences.AllowsAutomaticCapture(profile)) &&
+                    System.Windows.MessageBox.Show(this,
+                        $"开始记录后，将定时向以下接口发送 {ids.Length} 块已选显示器的真实截图。服务商可能计费。\n\n{endpoint}",
+                        "确认定时发送真实截图", MessageBoxButton.OKCancel, MessageBoxImage.Information,
+                        MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                {
+                    return;
+                }
+
+                consent = profile;
+            }
+            catch (ArgumentException error)
+            {
+                SamplingSettingsStatus.Text = error.Message;
+                return;
+            }
+        }
+
+        var next = recordingPreferences with
+        {
+            SamplingSeconds = interval, IdleSeconds = idle, DisplayIds = ids, CloudConsent = consent
+        };
+        if (!SaveRecordingPreferences(next))
+        {
+            SamplingSettingsStatus.Text = "无法保存定时采集设置，当前设置仍在生效。";
+            return;
+        }
+
+        samplingSchedule.Reset();
+        if (automaticCapture)
+        {
+            InterruptCapture("定时采集设置已更改，本轮采样已取消。");
+        }
+
+        RefreshSamplingDisplays(ids);
+        UpdateSamplingDestination();
+        SamplingSettingsStatus.Text = "定时采集设置已保存。";
+    }
+}

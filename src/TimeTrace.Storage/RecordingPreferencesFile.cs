@@ -3,10 +3,20 @@ using TimeTrace.Core;
 
 namespace TimeTrace.Storage;
 
-public sealed record RecordingPreferences(bool RestoreState = false, RecordingState LastState = RecordingState.NotStarted)
+public sealed record RecordingPreferences(bool RestoreState = false, RecordingState LastState = RecordingState.NotStarted,
+    int SamplingSeconds = SamplingSchedule.DefaultIntervalSeconds, int IdleSeconds = SamplingSchedule.DefaultIdleSeconds,
+    string[]? DisplayIds = null, ModelProfile? CloudConsent = null)
 {
     public RecordingState InitialState => RestoreState && LastState is RecordingState.Recording or RecordingState.Paused
         ? LastState : RecordingState.NotStarted;
+
+    public bool AllowsAutomaticCapture(ModelProfile profile) =>
+        profile.TestPassed && (profile.Provider switch
+        {
+            ModelProvider.Ollama => profile.LocalOnlyConfirmed,
+            ModelProvider.Cloud => profile == CloudConsent,
+            _ => false
+        });
 }
 
 public sealed class RecordingPreferencesFile(string path)
@@ -16,8 +26,9 @@ public sealed class RecordingPreferencesFile(string path)
         try
         {
             using var input = File.OpenRead(path);
-            return JsonSerializer.Deserialize<RecordingPreferences>(input) ??
-                throw new JsonException("Missing recording preferences.");
+            var preferences = JsonSerializer.Deserialize<RecordingPreferences>(input);
+            return preferences is not null && SamplingSchedule.ValidIntervals(preferences.SamplingSeconds, preferences.IdleSeconds)
+                ? preferences : throw new JsonException("Invalid recording preferences.");
         }
         catch (FileNotFoundException)
         {
