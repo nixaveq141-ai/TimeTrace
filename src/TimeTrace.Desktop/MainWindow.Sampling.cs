@@ -9,12 +9,12 @@ namespace TimeTrace.Desktop;
 public partial class MainWindow
 {
     private readonly SamplingSchedule samplingSchedule = new();
-    private bool automaticCapture;
     private bool displaySettingsNeedRefresh;
 
     private async Task TickSamplingAsync()
     {
         var now = Environment.TickCount64;
+        pendingSamples.DiscardExpired(now);
         if (displaySettingsNeedRefresh && SamplingSettings.IsExpanded && IsVisible && now >= displayReadyAt)
         {
             RefreshSamplingDisplays(SamplingDisplays.SelectedItems.OfType<CaptureTarget>().Select(target => target.DisplayId!).ToArray());
@@ -29,7 +29,13 @@ public partial class MainWindow
             InterruptCapture(interruption);
         }
 
-        var busy = Recording.IsBusy || CaptureSelection.Visibility == Visibility.Visible;
+        if (reason is not null)
+        {
+            fingerprints.Clear();
+        }
+
+        var busy = collectingSamples || (Recording.IsBusy && (!automaticCapture || Recording.IsCancelling)) ||
+            CaptureSelection.Visibility == Visibility.Visible;
         if (!samplingSchedule.TryTakeSample(now, recordingPreferences.SamplingSeconds, reason is null, busy) ||
             profile is null || excludedApplications is not { } rules)
         {
@@ -43,7 +49,7 @@ public partial class MainWindow
             return;
         }
 
-        await RunCaptureAsync(targets, profile, rules, scheduled: true);
+        await CollectScheduledBatchAsync(targets, profile, rules, now);
     }
 
     private string? AutomaticBlockReason(ModelProfile? profile)
@@ -200,7 +206,7 @@ public partial class MainWindow
             return;
         }
 
-        samplingSchedule.Reset();
+        ResetSampling();
         if (automaticCapture)
         {
             InterruptCapture("定时采集设置已更改，本轮采样已取消。");

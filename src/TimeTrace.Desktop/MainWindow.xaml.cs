@@ -51,8 +51,11 @@ public partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(string modelSettingsPath, string recordingPreferencesPath)
+    internal MainWindow(string modelSettingsPath, string recordingPreferencesPath,
+        Func<CapturePrivacyGuard, CancellationToken, Task<Screenshot>>? captureScheduledFrame = null)
     {
+        this.captureScheduledFrame = captureScheduledFrame ??
+            ((privacy, token) => ScreenCapture.CaptureAsync(privacy, token, scheduled: true));
         modelSettingsFile = new ModelSettingsFile(modelSettingsPath);
         recordingPreferencesFile = new RecordingPreferencesFile(recordingPreferencesPath);
         InitializeComponent();
@@ -70,7 +73,7 @@ public partial class MainWindow : Window
         {
             if (!IsVisible)
             {
-                if (!recognizing)
+                if (!recognizing && !automaticCapture)
                 {
                     InterruptCapture("本次截图已取消。");
                 }
@@ -98,7 +101,7 @@ public partial class MainWindow : Window
         }
 
         Recording.Toggle();
-        samplingSchedule.Reset();
+        ResetSampling();
         if (recordingPreferences.RestoreState)
         {
             SaveRecordingPreferences(recordingPreferences with { LastState = Recording.State });
@@ -213,14 +216,14 @@ public partial class MainWindow : Window
         try
         {
             var settings = modelSettingsFile.Read();
-            if (recognizing && settings?.Vision != modelSettings?.Vision)
+            if ((recognizing || automaticCapture) && settings?.Vision != modelSettings?.Vision)
             {
                 InterruptCapture("截图识别模型已更改，本次请求已取消。");
             }
 
             if (settings?.Vision != modelSettings?.Vision)
             {
-                samplingSchedule.Reset();
+                ResetSampling();
                 if (modelSettings is not null && recordingPreferences.CloudConsent is not null)
                 {
                     recordingPreferences = recordingPreferences with { CloudConsent = null };
@@ -236,7 +239,7 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             modelSettingsReadFailed = true;
-            if (recognizing)
+            if (recognizing || automaticCapture)
             {
                 InterruptCapture("无法读取截图识别模型设置，本次请求已取消。");
             }
@@ -318,13 +321,17 @@ public partial class MainWindow : Window
 
     private void OnDesktopChanged(DesktopChange change)
     {
-        if (change == DesktopChange.Display)
+        if (change == DesktopChange.Foreground)
+        {
+            foregroundRevision++;
+        }
+        else if (change == DesktopChange.Display)
         {
             InvalidateDisplay("显示配置或缩放发生变化，请重新选择截图目标。");
         }
         else if (change is DesktopChange.Session or DesktopChange.Power)
         {
-            samplingSchedule.Reset();
+            ResetSampling();
             displayReadyAt = Environment.TickCount64 + DisplaySettleMilliseconds;
             InterruptCapture("Windows 会话或电源状态发生变化，本次请求已取消。");
         }
@@ -404,6 +411,7 @@ public partial class MainWindow : Window
         exclusionsDirty = true;
         if (IsLoaded)
         {
+            ResetSampling();
             InterruptCapture("排除规则尚未保存，请先保存再截图。");
             PrivacyStatus.Text = "排除规则有未保存的修改。";
             RefreshDesktopStatus();
@@ -412,7 +420,7 @@ public partial class MainWindow : Window
 
     private void SaveExclusions(object sender, RoutedEventArgs args)
     {
-        if (Recording.IsBusy)
+        if (Recording.IsBusy && !automaticCapture)
         {
             return;
         }
@@ -423,6 +431,12 @@ public partial class MainWindow : Window
             exclusionsFile.Save(next);
             excludedApplications = next;
             exclusionsDirty = false;
+            ResetSampling();
+            if (automaticCapture)
+            {
+                InterruptCapture("排除规则已更新，本轮采样已取消。");
+            }
+
             if (CaptureSelection.Visibility == Visibility.Visible)
             {
                 HideCaptureSelection();
@@ -464,13 +478,17 @@ public partial class MainWindow : Window
     private void InvalidateDisplay(string reason)
     {
         displayReadyAt = Environment.TickCount64 + DisplaySettleMilliseconds;
-        samplingSchedule.Reset();
+        ResetSampling();
         displaySettingsNeedRefresh = true;
         InterruptCapture(reason);
     }
 
     private void InterruptCapture(string reason)
     {
+        if (automaticCapture)
+        {
+            ResetSampling();
+        }
         if (CaptureSelection.Visibility == Visibility.Visible)
         {
             HideCaptureSelection();
@@ -581,145 +599,114 @@ public partial class MainWindow : Window
         }
 
         HideCaptureSelection();
-        await RunCaptureAsync([target], profile, activeRules, scheduled: false);
+        await RunManualCaptureAsync(target, profile, activeRules);
     }
 
-    private async Task RunCaptureAsync(IReadOnlyList<CaptureTarget> targets, ModelProfile? profile,
-        string[] activeRules, bool scheduled)
+    private async Task RunManualCaptureAsync(CaptureTarget target, ModelProfile? profile, string[] activeRules)
     {
         captureInterruption = null;
         recognizing = profile is not null;
-        automaticCapture = scheduled;
         using var attempt = Recording.TryBegin(requiresRecording: recognizing);
         if (attempt is null)
         {
             recognizing = false;
-            automaticCapture = false;
             return;
         }
 
         var token = attempt.Token;
-        var status = scheduled ? AutomaticResult : CaptureStatus;
         ApplyExclusions.IsEnabled = false;
         ExcludedApplicationInput.IsEnabled = false;
-
         try
         {
-            token.ThrowIfCancellationRequested();
-            var results = new List<string>();
-            foreach (var target in targets)
+            EnsureEligible();
+            CaptureStatus.Text = "正在截取所选目标。";
+            using var privacy = new CapturePrivacyGuard(target, activeRules);
+            var image = await ScreenCapture.CaptureAsync(privacy, token);
+            try
             {
-                status.Text = scheduled ? $"正在采集 · {target.Label}" : "正在截取所选目标。";
-                var result = await CaptureTargetAsync(target);
-                if (scheduled)
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                ValidateFrame();
+                if (profile is null)
                 {
-                    results.Add($"{target.Label} · {result}");
+                    CaptureStatus.Text = $"截图完成 · {image.Width} × {image.Height} · JPEG {image.Jpeg.Length / 1024.0:0.0} KB";
                 }
                 else
                 {
-                    status.Text = result;
+                    CaptureStatus.Text = "正在识别所选目标。";
+                    var summary = await RecognizeScreenshotAsync(profile, image, ValidateFrame, token);
+                    token.ThrowIfCancellationRequested();
+                    CaptureStatus.Text = $"识别结果 · {summary}";
                 }
             }
-
-            token.ThrowIfCancellationRequested();
-            if (scheduled)
+            finally
             {
-                status.Text = $"最近采样 · {DateTime.Now:HH:mm:ss}\n{string.Join(Environment.NewLine, results)}";
+                Array.Clear(image.Jpeg);
+            }
+
+            void ValidateFrame()
+            {
+                EnsureEligible();
+                ScreenCapture.ValidateForDelivery(privacy, token);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException || token.IsCancellationRequested)
         {
-            status.Text = captureInterruption ?? "已取消截图。";
+            CaptureStatus.Text = captureInterruption ?? "已取消截图。";
+        }
+        catch (Exception error) when (IsCaptureFailure(error))
+        {
+            CaptureStatus.Text = DescribeCaptureFailure(error);
         }
         finally
         {
             recognizing = false;
-            automaticCapture = false;
             ApplyExclusions.IsEnabled = true;
             ExcludedApplicationInput.IsEnabled = true;
-        }
-
-        async Task<string> CaptureTargetAsync(CaptureTarget target)
-        {
-            try
-            {
-                EnsureEligible();
-                using var privacy = new CapturePrivacyGuard(target, activeRules);
-                var result = await ScreenCapture.CaptureAsync(privacy, token);
-                try
-                {
-                    // Give queued window-change notifications a chance to invalidate this frame.
-                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    ValidateBeforeDelivery();
-                    if (profile is null)
-                    {
-                        return $"截图完成 · {result.Width} × {result.Height} · JPEG {result.Jpeg.Length / 1024.0:0.0} KB";
-                    }
-
-                    status.Text = scheduled ? $"正在识别 · {target.Label}" : "正在识别所选目标。";
-                    var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
-                        ? new WindowsCredentialStore().Read(ModelSettingsWindow.CredentialName(id)) : null;
-                    using var models = new ModelConnectionTest();
-                    var summary = await models.DescribeScreenshotAsync(profile, result.Jpeg, key, ValidateBeforeDelivery, token);
-                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    ValidateBeforeDelivery();
-                    return $"识别结果 · {summary}";
-                }
-                finally
-                {
-                    Array.Clear(result.Jpeg);
-                }
-
-                void ValidateBeforeDelivery()
-                {
-                    EnsureEligible();
-                    ScreenCapture.ValidateForDelivery(privacy, token);
-                }
-            }
-            catch (Exception) when (token.IsCancellationRequested)
-            {
-                throw new OperationCanceledException(token);
-            }
-            catch (TimeoutException)
-            {
-                return "等待截图超时，请确认目标可见后重试。";
-            }
-            catch (ModelTestException error)
-            {
-                return error.Issue switch
-                {
-                    ModelTestIssue.Timeout => "识别超时。请检查模型响应后重试。",
-                    ModelTestIssue.InvalidKey => "识别失败。请在模型设置中检查密钥。",
-                    ModelTestIssue.NoVision => "模型不支持图片。请在模型设置中更换视觉模型。",
-                    ModelTestIssue.InvalidResponse => "模型没有返回可用的活动摘要。",
-                    _ => "识别失败。请在「设置 · AI 模型」中检查并测试当前模型。"
-                };
-            }
-            catch (Win32Exception)
-            {
-                return "识别失败。请在模型设置中检查 Windows 保存的密钥。";
-            }
-            catch (Exception error) when (error is NotSupportedException or InvalidOperationException
-                                          or IOException or COMException or UnauthorizedAccessException or ArgumentException)
-            {
-                Debug.WriteLine($"Screenshot failed: {error.GetType().Name} (0x{error.HResult:X8})");
-                return error is NotSupportedException or InvalidOperationException
-                    ? error.Message : "无法截取画面，请重新选择屏幕或窗口。";
-            }
         }
 
         void EnsureEligible()
         {
             RefreshDesktopStatus();
-            var reason = scheduled ? AutomaticBlockReason(modelSettings?.Vision) :
-                profile is not null ? IdleBlockReason() : null;
-            if (reason is not null)
+            if (profile is not null && IdleBlockReason() is { } reason)
             {
                 InterruptCapture(reason);
             }
 
             token.ThrowIfCancellationRequested();
         }
+    }
+
+    private static async Task<string> RecognizeScreenshotAsync(ModelProfile profile, Screenshot image,
+        Action validate, CancellationToken token)
+    {
+        var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
+            ? new WindowsCredentialStore().Read(ModelSettingsWindow.CredentialName(id)) : null;
+        using var models = new ModelConnectionTest();
+        var summary = await models.DescribeScreenshotAsync(profile, image.Jpeg, key, validate, token);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        validate();
+        return summary;
+    }
+
+    private static bool IsCaptureFailure(Exception error) => error is TimeoutException or ModelTestException or
+        Win32Exception or NotSupportedException or InvalidOperationException or IOException or COMException or
+        UnauthorizedAccessException or ArgumentException;
+
+    private static string DescribeCaptureFailure(Exception error)
+    {
+        Debug.WriteLine($"Capture failed: {error.GetType().Name} (0x{error.HResult:X8})");
+        return error switch
+        {
+            TimeoutException => "等待截图超时，请确认目标可见后重试。",
+            ModelTestException { Issue: ModelTestIssue.Timeout } => "识别超时。请检查模型响应后重试。",
+            ModelTestException { Issue: ModelTestIssue.InvalidKey } => "识别失败。请在模型设置中检查密钥。",
+            ModelTestException { Issue: ModelTestIssue.NoVision } => "模型不支持图片。请在模型设置中更换视觉模型。",
+            ModelTestException { Issue: ModelTestIssue.InvalidResponse } => "模型没有返回可用的活动摘要。",
+            ModelTestException => "识别失败。请在「设置 · AI 模型」中检查并测试当前模型。",
+            Win32Exception => "识别失败。请在模型设置中检查 Windows 保存的密钥。",
+            NotSupportedException or InvalidOperationException => error.Message,
+            _ => "无法截取画面，请重新选择屏幕或窗口。"
+        };
     }
 
     private bool ConfirmRecognition(ModelProfile profile, CaptureTarget target)

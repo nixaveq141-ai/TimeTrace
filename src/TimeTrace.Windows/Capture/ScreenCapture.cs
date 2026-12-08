@@ -7,7 +7,8 @@ namespace TimeTrace.Windows.Capture;
 
 public static class ScreenCapture
 {
-    public static async Task<Screenshot> CaptureAsync(CapturePrivacyGuard privacy, CancellationToken cancellation = default)
+    public static async Task<Screenshot> CaptureAsync(CapturePrivacyGuard privacy, CancellationToken cancellation = default,
+        bool scheduled = false)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureInputDesktopAvailable();
@@ -20,9 +21,9 @@ public static class ScreenCapture
         privacy.EnsureAllowed();
         var item = CaptureItemFactory.Create(privacy.Target);
         EnsureCurrentTarget(privacy.Target);
-        using var bitmap = await CaptureFrameAsync(item, privacy, cancellation);
+        using var bitmap = await CaptureFrameAsync(item, privacy, cancellation, scheduled);
         privacy.EnsureAllowed();
-        var result = await ScreenshotEncoder.EncodeAsync(bitmap, cancellation);
+        var result = await ScreenshotEncoder.EncodeAsync(bitmap, cancellation, includeFingerprint: scheduled);
         try
         {
             ValidateForDelivery(privacy, cancellation);
@@ -52,7 +53,7 @@ public static class ScreenCapture
     }
 
     internal static async Task<SoftwareBitmap> CaptureFrameAsync(
-        GraphicsCaptureItem item, CapturePrivacyGuard privacy, CancellationToken cancellation)
+        GraphicsCaptureItem item, CapturePrivacyGuard privacy, CancellationToken cancellation, bool withoutCursor = false)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureInputDesktopAvailable();
@@ -66,6 +67,10 @@ public static class ScreenCapture
         using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(
             device, DirectXPixelFormat.B8G8R8A8UIntNormalized, 1, size);
         using var session = pool.CreateCaptureSession(item);
+        if (withoutCursor)
+        {
+            session.IsCursorCaptureEnabled = false;
+        }
         var frameReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         pool.FrameArrived += OnFrameArrived;
         item.Closed += OnTargetClosed;

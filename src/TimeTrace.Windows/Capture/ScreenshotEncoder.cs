@@ -1,16 +1,21 @@
 using System.IO;
+using TimeTrace.Core;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
 namespace TimeTrace.Windows.Capture;
 
-public sealed record Screenshot(int Width, int Height, byte[] Jpeg);
+public sealed record Screenshot(int Width, int Height, byte[] Jpeg)
+{
+    public FrameFingerprint? Fingerprint { get; init; }
+}
 
 internal static class ScreenshotEncoder
 {
     private const int MaximumEdge = 1600;
 
-    internal static async Task<Screenshot> EncodeAsync(SoftwareBitmap bitmap, CancellationToken cancellation)
+    internal static async Task<Screenshot> EncodeAsync(SoftwareBitmap bitmap, CancellationToken cancellation,
+        bool includeFingerprint = false)
     {
         cancellation.ThrowIfCancellationRequested();
         var scale = Math.Min(1.0, MaximumEdge / (double)Math.Max(bitmap.PixelWidth, bitmap.PixelHeight));
@@ -25,6 +30,7 @@ internal static class ScreenshotEncoder
         encoder.BitmapTransform.ScaledHeight = (uint)height;
         encoder.BitmapTransform.InterpolationMode = BitmapInterpolationMode.Fant;
         await encoder.FlushAsync().AsTask(cancellation).ConfigureAwait(false);
+        var fingerprint = includeFingerprint ? await ReadFingerprintAsync(stream, cancellation).ConfigureAwait(false) : null;
 
         using var input = stream.GetInputStreamAt(0);
         using var reader = new DataReader(input);
@@ -36,6 +42,29 @@ internal static class ScreenshotEncoder
 
         var jpeg = new byte[length];
         reader.ReadBytes(jpeg);
-        return new Screenshot(width, height, jpeg);
+        return new Screenshot(width, height, jpeg) { Fingerprint = fingerprint };
+    }
+
+    private static async Task<FrameFingerprint> ReadFingerprintAsync(IRandomAccessStream stream, CancellationToken cancellation)
+    {
+        stream.Seek(0);
+        var decoder = await BitmapDecoder.CreateAsync(BitmapDecoder.JpegDecoderId, stream).AsTask(cancellation).ConfigureAwait(false);
+        var transform = new BitmapTransform
+        {
+            ScaledWidth = FrameFingerprint.Edge, ScaledHeight = FrameFingerprint.Edge,
+            InterpolationMode = BitmapInterpolationMode.Fant
+        };
+        var pixels = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, transform,
+            ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)
+            .AsTask(cancellation).ConfigureAwait(false);
+        var thumbnail = pixels.DetachPixelData();
+        try
+        {
+            return FrameFingerprint.FromBgra(thumbnail);
+        }
+        finally
+        {
+            Array.Clear(thumbnail);
+        }
     }
 }

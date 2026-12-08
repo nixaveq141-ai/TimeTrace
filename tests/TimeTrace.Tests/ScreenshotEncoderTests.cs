@@ -1,4 +1,5 @@
 using TimeTrace.Windows.Capture;
+using TimeTrace.Core;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 using Xunit;
@@ -31,6 +32,17 @@ public sealed class ScreenshotEncoderTests
         Assert.Equal((uint)expectedHeight, decoder.PixelHeight);
         Assert.Equal(expectedWidth, screenshot.Width);
         Assert.Equal(expectedHeight, screenshot.Height);
+    }
+
+    [Fact]
+    public async Task ScheduledEncodingProvidesAFingerprintFromTheActualThumbnail()
+    {
+        using var bitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, 64, 48, BitmapAlphaMode.Ignore);
+        var screenshot = await ScreenshotEncoder.EncodeAsync(bitmap, TestContext.Current.CancellationToken,
+            includeFingerprint: true);
+
+        var fingerprint = Assert.IsType<FrameFingerprint>(screenshot.Fingerprint);
+        Assert.True(fingerprint.IsSimilarTo(FrameFingerprint.FromBgra(new byte[FrameFingerprint.Edge * FrameFingerprint.Edge * 4])));
     }
 
     [Fact]

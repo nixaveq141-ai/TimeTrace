@@ -33,6 +33,7 @@ public sealed class WindowsDesktopMonitor : IDisposable
         state.GetAvailability(sessionNotificationsRegistered, CanReadInputDesktop);
 
     public int DisplayCount => GetSystemMetrics(MonitorCountMetric);
+    public nint ForegroundWindow => GetForegroundWindow();
 
     public TimeSpan? GetIdleDuration()
     {
