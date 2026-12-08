@@ -6,6 +6,8 @@ public sealed record TimelineSlice(DateTimeOffset Start, DateTimeOffset End, str
     string Category, string? Application, string? Summary, IReadOnlyList<ActivityTag> Tags,
     string? ObservationId, IReadOnlyList<string> ActivityIds);
 
+public sealed record ActivityDay(TimelineDay Day, IReadOnlyList<ActivityRecord> Activities, IReadOnlyList<TimelineSlice> IndividualSlices);
+
 public sealed record TimelineDay(DateOnly Date, IReadOnlyList<TimelineSlice> Slices)
 {
     public IReadOnlyDictionary<string, TimeSpan> ByCategory => Slices
@@ -29,7 +31,8 @@ public static class TimelineStatistics
         (Midnight(date, zone), Midnight(date.AddDays(1), zone));
 
     public static IReadOnlyList<TimelineSlice> Project(DateTimeOffset start, DateTimeOffset end,
-        IEnumerable<TimelineObservation> observations, IEnumerable<TimelineAnchor> anchors, IEnumerable<ActivityRecord> activities)
+        IEnumerable<TimelineObservation> observations, IEnumerable<TimelineAnchor> anchors, IEnumerable<ActivityRecord> activities,
+        bool mergeActivities = true)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(end, start);
         var byObservation = anchors.ToLookup(anchor => anchor.ObservationId, StringComparer.Ordinal);
@@ -88,10 +91,11 @@ public static class TimelineStatistics
             candidates.Add(new Candidate(ToSlice(left, right, GetStatus(activity), null, null, activity), rank, activity.Id));
         }
 
-        return ResolveOverlaps(start, end, candidates);
+        return ResolveOverlaps(start, end, candidates, mergeActivities);
     }
 
-    private static IReadOnlyList<TimelineSlice> ResolveOverlaps(DateTimeOffset start, DateTimeOffset end, List<Candidate> candidates)
+    private static IReadOnlyList<TimelineSlice> ResolveOverlaps(DateTimeOffset start, DateTimeOffset end, List<Candidate> candidates,
+        bool mergeActivities)
     {
         var ordered = candidates.OrderByDescending(candidate => candidate.Priority)
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal).ThenBy(candidate => candidate.Slice.Start).ToArray();
@@ -120,7 +124,8 @@ public static class TimelineStatistics
             if (from >= to) return;
             var slice = active.Count == 0 ? ToSlice(from, to, ActivityStatuses.Unobserved, null, null, null)
                 : ordered[active.Min].Slice with { Start = from, End = to };
-            if (result.Count > 0 && CanMerge(result[^1], slice))
+            if (result.Count > 0 && CanMerge(result[^1], slice) &&
+                (mergeActivities || result[^1].ActivityIds.SequenceEqual(slice.ActivityIds)))
             {
                 var previous = result[^1];
                 result[^1] = previous with { End = to, ActivityIds = previous.ActivityIds.Union(slice.ActivityIds).ToArray() };

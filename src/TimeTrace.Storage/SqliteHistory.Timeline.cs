@@ -21,7 +21,11 @@ public sealed partial class SqliteHistory
         transaction.Commit();
     }
 
-    public TimelineDay GetTimelineDay(DateOnly date, TimeZoneInfo zone)
+    public TimelineDay GetTimelineDay(DateOnly date, TimeZoneInfo zone) => ReadTimeline(date, zone, includeActivities: false).Day;
+
+    public ActivityDay GetActivityDay(DateOnly date, TimeZoneInfo zone) => ReadTimeline(date, zone, includeActivities: true);
+
+    private ActivityDay ReadTimeline(DateOnly date, TimeZoneInfo zone, bool includeActivities)
     {
         var (start, end) = TimelineStatistics.GetDayRange(date, zone);
         using var connection = Open();
@@ -43,17 +47,19 @@ public sealed partial class SqliteHistory
             FROM capture_events e JOIN timeline_observations o ON o.id = e.observation_id
             WHERE o.end_utc > $start AND o.start_utc < $end AND e.occurred_utc >= $since AND e.occurred_utc < $end
             """;
-        var anchorRange = range.Append(("$since", (object?)(start - TimelineStatistics.MaximumEvidenceAge).UtcTicks)).ToArray();
+        var since = new DateTimeOffset(Math.Max(0, start.UtcTicks - TimelineStatistics.MaximumEvidenceAge.Ticks), TimeSpan.Zero);
+        var anchorRange = range.Append(("$since", (object?)since.UtcTicks)).ToArray();
+        var pointFilter = includeActivities ? " OR (a.start_utc = a.end_utc AND a.start_utc >= $start AND a.start_utc < $end)" : "";
         var activities = ReadActivities(connection, read, """
             (a.end_utc > a.start_utc AND a.start_utc < $end AND a.end_utc > $start) OR
             a.id IN (SELECT e.activity_id
-            """ + "\n" + anchorFilter + ")", anchorRange);
+            """ + "\n" + anchorFilter + ")" + pointFilter, anchorRange);
         var byId = activities.ToDictionary(activity => activity.Id, StringComparer.Ordinal);
         var anchors = new List<TimelineAnchor>();
         using (var command = Command(connection, read,
-            "SELECT e.observation_id, MIN(e.occurred_utc), e.activity_id, e.reason_code\n" + anchorFilter + """
+            "SELECT e.observation_id, MIN(e.occurred_utc), e.activity_id, e.reason_code, e.suppress_coverage\n" + anchorFilter + """
 
-            AND (e.activity_id IS NOT NULL OR e.reason_code IN ('PrivacyBlocked', 'CaptureFailed'))
+            AND (e.activity_id IS NOT NULL OR e.suppress_coverage = 1 OR e.reason_code IN ('PrivacyBlocked', 'CaptureFailed'))
             GROUP BY e.observation_id, e.activity_id, CASE WHEN e.activity_id IS NULL THEN e.id END;
             """, anchorRange))
         using (var rows = command.ExecuteReader())
@@ -62,11 +68,15 @@ public sealed partial class SqliteHistory
             {
                 if (ReadOptionalText(rows, 2) is { } id && byId.TryGetValue(id, out var activity))
                     anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), activity.Status, activity));
+                else if (rows.GetBoolean(4))
+                    anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), ActivityStatuses.Unknown));
                 else if (ReadOptionalText(rows, 3) is ActivityStatuses.PrivacyBlocked or ActivityStatuses.CaptureFailed)
                     anchors.Add(new TimelineAnchor(rows.GetString(0), ReadUtc(rows, 1), rows.GetString(3)));
             }
         }
 
-        return new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
+        var day = new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
+        return new ActivityDay(day, activities, includeActivities
+            ? TimelineStatistics.Project(start, end, observations, anchors, activities, mergeActivities: false) : []);
     }
 }

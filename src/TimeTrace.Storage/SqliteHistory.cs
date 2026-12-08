@@ -53,7 +53,8 @@ public sealed partial class SqliteHistory
     {
         using var insert = Command(connection, transaction, """
             INSERT INTO activities (id, start_utc, end_utc, time_zone, origin, category, summary, status, revision, is_user_revised, evidence)
-            VALUES ($id, $start, $end, $zone, $origin, $category, $summary, $status, $revision, $userRevised, $evidence)
+            SELECT $id, $start, $end, $zone, $origin, $category, $summary, $status, $revision, $userRevised, $evidence
+            WHERE NOT EXISTS (SELECT 1 FROM deleted_activities WHERE id = $id)
             ON CONFLICT(id) DO NOTHING;
             """, ("$id", activity.Id), ("$start", activity.Start.UtcTicks), ("$end", activity.End.UtcTicks),
             ("$zone", activity.TimeZone), ("$origin", activity.Origin), ("$category", activity.Category),
@@ -64,7 +65,14 @@ public sealed partial class SqliteHistory
             return false;
         }
 
-        foreach (var tag in activity.Tags)
+        InsertActivityTags(connection, transaction, activity.Id, activity.Tags);
+        return true;
+    }
+
+    private static void InsertActivityTags(SqliteConnection connection, SqliteTransaction transaction,
+        string activityId, IReadOnlyList<ActivityTag> tags)
+    {
+        foreach (var tag in tags)
         {
             using var createTag = Command(connection, transaction, """
                 INSERT INTO tags (id, name, is_built_in) VALUES ($id, $name, $builtIn)
@@ -74,11 +82,10 @@ public sealed partial class SqliteHistory
             using var link = Command(connection, transaction, """
                 INSERT INTO activity_tags (activity_id, tag_id) VALUES ($activity, $tag)
                 ON CONFLICT(activity_id, tag_id) DO NOTHING;
-                """, ("$activity", activity.Id), ("$tag", tag.Id));
+                """, ("$activity", activityId), ("$tag", tag.Id));
             link.ExecuteNonQuery();
         }
 
-        return true;
     }
 
     public ActivityRecord? GetActivity(string id) =>

@@ -79,6 +79,7 @@ public partial class MainWindow : Window
                     InterruptCapture("本次截图已取消。");
                 }
                 modelWindow?.Close();
+                activityTimelineWindow?.Close();
             }
 
             RefreshDesktopStatus();

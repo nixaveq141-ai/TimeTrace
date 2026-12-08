@@ -13,6 +13,7 @@
             <Button x:Name="ToggleRecording" Padding="12,6" Click="ToggleRecordingClicked" />
             <Button x:Name="RecognizeNow" Content="立即识别" Margin="8,0,0,0" Padding="12,6"
                     IsEnabled="False" Click="RecognizeNowClicked" />
+            <Button Content="活动时间线" Margin="8,0,0,0" Padding="12,6" Click="OpenActivityTimeline" />
         </WrapPanel>
         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
                    Text="开始记录后可定时采集所选显示器，也可手动选择目标立即识别。暂停可停止采集。" />

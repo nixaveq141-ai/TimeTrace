@@ -1,0 +1,55 @@
+<Window x:Class="TimeTrace.Desktop.ActivityTimelineWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="活动时间线 · TimeTrace" Width="1000" Height="660" MinWidth="700" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" x:Name="AddButton" Content="补录活动" Padding="14,6" Click="AddClicked" />
+                <TextBlock Text="活动时间线" FontSize="24" FontWeight="SemiBold" />
+            </DockPanel>
+            <WrapPanel Margin="0,0,0,8">
+                <Label Target="{Binding ElementName=DayPicker}" Content="日期" />
+                <DatePicker x:Name="DayPicker" Width="130" SelectedDateChanged="DateChanged" />
+                <Button Content="刷新" Padding="10,3" Margin="6,0,10,0" Click="RefreshClicked" />
+                <Label Target="{Binding ElementName=SearchInput}" Content="摘要搜索" />
+                <TextBox x:Name="SearchInput" Width="210" Padding="5,3" TextChanged="FilterChanged" />
+            </WrapPanel>
+            <WrapPanel Margin="0,0,0,10">
+                <Label Target="{Binding ElementName=CategoryFilter}" Content="归属" />
+                <ComboBox x:Name="CategoryFilter" Width="116" SelectionChanged="FilterChanged" DisplayMemberPath="Label" />
+                <Label Target="{Binding ElementName=ActionFilter}" Content="动作" Margin="8,0,0,0" />
+                <ComboBox x:Name="ActionFilter" Width="116" SelectionChanged="FilterChanged" DisplayMemberPath="Label" />
+                <Label Target="{Binding ElementName=OriginFilter}" Content="来源" Margin="8,0,0,0" />
+                <ComboBox x:Name="OriginFilter" Width="116" SelectionChanged="FilterChanged" DisplayMemberPath="Label" />
+                <CheckBox x:Name="ReviewFilter" Content="待确认" VerticalAlignment="Center" Margin="10,0"
+                          Checked="FilterChanged" Unchecked="FilterChanged" />
+                <Button Content="清除筛选" Padding="8,3" Click="ClearFiltersClicked" />
+            </WrapPanel>
+            <TextBlock x:Name="DayTotals" TextWrapping="Wrap" Margin="0,0,0,7" />
+            <TextBlock x:Name="ListStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,0,0,9" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <TextBlock x:Name="SelectedSummary" TextWrapping="Wrap" MaxHeight="65" TextTrimming="CharacterEllipsis" />
+            <WrapPanel Margin="0,6,0,0">
+                <Label x:Name="RecordChoiceLabel" Target="{Binding ElementName=RecordChoice}" Content="合并时段中的原始记录" />
+                <ComboBox x:Name="RecordChoice" Width="260" DisplayMemberPath="Label" SelectionChanged="RecordChanged" />
+                <Button x:Name="EditButton" Content="编辑记录" Padding="10,4" Margin="8,0,0,0" Click="EditClicked" IsEnabled="False" />
+                <Button x:Name="DeleteButton" Content="删除记录" Padding="10,4" Margin="8,0,0,0" Click="DeleteClicked" IsEnabled="False" />
+            </WrapPanel>
+        </StackPanel>
+        <DataGrid x:Name="Rows" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal" SelectionChanged="RowChanged" RowHeaderWidth="0">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="时段" Binding="{Binding ClockRange}" Width="186" />
+                <DataGridTextColumn Header="归属" Binding="{Binding Category}" Width="86" />
+                <DataGridTextColumn Header="动作" Binding="{Binding Actions}" Width="128" />
+                <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*" MinWidth="160" />
+                <DataGridTextColumn Header="来源" Binding="{Binding Origin}" Width="90" />
+                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="108" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

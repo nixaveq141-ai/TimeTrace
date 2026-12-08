@@ -11,6 +11,31 @@ public partial class MainWindow
     private readonly TimelineObserver timelineObserver = new();
     private string? savedObservationId;
     private int timelineQueryVersion;
+    private ActivityTimelineWindow? activityTimelineWindow;
+
+    private void OpenActivityTimeline(object sender, RoutedEventArgs args)
+    {
+        if (activityTimelineWindow is { } existing)
+        {
+            existing.Activate();
+            return;
+        }
+
+        try
+        {
+            var date = DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
+            var window = new ActivityTimelineWindow(History, date, TimeZoneInfo.Local) { Owner = this };
+            activityTimelineWindow = window;
+            window.ActivitiesChanged += async () => await RefreshTimelineAsync();
+            window.Closed += (_, _) => activityTimelineWindow = null;
+            window.Show();
+        }
+        catch (Exception error) when (IsHistoryFailure(error))
+        {
+            System.Windows.MessageBox.Show(this, "暂时无法打开本地活动库，请重试。", "活动时间线",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
 
     private void ObserveTimeline(DesktopAvailability availability, TimeSpan? idle = null, bool foregroundBoundary = false)
     {
@@ -114,16 +139,7 @@ public partial class MainWindow
             var day = await Task.Run(() => store.GetTimelineDay(date, zone));
             if (query != timelineQueryVersion) return;
 
-            var category = day.ByCategory;
-            var totals = new[]
-            {
-                $"工作 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Work))}",
-                $"学习 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Study))}",
-                $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}"
-            };
-            var coverage = day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
-                .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}");
-            TimelineSummary.Text = $"{date:yyyy-MM-dd} · {zone.DisplayName}\n{string.Join(" · ", totals)}\n{string.Join(" · ", coverage)}";
+            TimelineSummary.Text = FormatTimelineTotals(day, zone);
         }
         catch (Exception error) when (IsHistoryFailure(error) || error is ArgumentException)
         {
@@ -131,9 +147,23 @@ public partial class MainWindow
         }
     }
 
+    internal static string FormatTimelineTotals(TimelineDay day, TimeZoneInfo zone)
+    {
+        var category = day.ByCategory;
+        var totals = new[]
+        {
+            $"工作 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Work))}",
+            $"学习 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Study))}",
+            $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}"
+        };
+        var coverage = day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
+            .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}");
+        return $"{day.Date:yyyy-MM-dd} · {zone.DisplayName}\n{string.Join(" · ", totals)}\n{string.Join(" · ", coverage)}";
+    }
+
     private static string FormatDuration(TimeSpan duration) => $"{(long)duration.TotalHours} 小时 {duration.Minutes} 分 {duration.Seconds} 秒";
 
-    private static string TimelineStatusLabel(string status) => status switch
+    internal static string TimelineStatusLabel(string status) => status switch
     {
         ActivityStatuses.NeedsReview => "待确认",
         ActivityStatuses.Idle => "闲置",
