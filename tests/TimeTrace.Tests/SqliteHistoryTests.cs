@@ -1,0 +1,156 @@
+using Microsoft.Data.Sqlite;
+using TimeTrace.Core;
+using TimeTrace.Storage;
+using Xunit;
+
+namespace TimeTrace.Tests;
+
+public sealed class SqliteHistoryTests : IDisposable
+{
+    private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"TimeTrace-p08-{Guid.NewGuid():N}.db");
+    private static readonly DateTimeOffset Start = new(2026, 12, 8, 9, 0, 0, TimeSpan.FromHours(8));
+
+    [Fact]
+    public void ReopenPreservesActivityTagsReportAndSources()
+    {
+        var history = new SqliteHistory(databasePath);
+        Assert.True(history.TryAddActivity(Activity()));
+        Assert.True(history.TryAddReport(Report(), ["A1", "A1"]));
+
+        var reopened = new SqliteHistory(databasePath);
+        var activity = Assert.IsType<ActivityRecord>(reopened.GetActivity("A1"));
+        Assert.Equal(Start.ToUniversalTime(), activity.Start);
+        Assert.Equal(TimeSpan.Zero, activity.Start.Offset);
+        Assert.Equal("Asia/Shanghai", activity.TimeZone);
+        Assert.Equal("编辑了一段代码", activity.Summary);
+        Assert.Equal(new ActivityTag("coding", "写代码", true), Assert.Single(activity.Tags));
+        Assert.Equal(Report(), reopened.GetReport("R1")!.Report);
+        Assert.Equal(new ReportSource("A1", "A1", 3), Assert.Single(reopened.GetReport("R1")!.Sources));
+    }
+
+    [Fact]
+    public async Task ConcurrentRetriesPreserveOneActivityAndDuplicateReportDoesNotOverwrite()
+    {
+        var history = new SqliteHistory(databasePath);
+        var cancellation = TestContext.Current.CancellationToken;
+        var writes = await Task.WhenAll(
+            Task.Run(() => history.TryAddActivity(Activity()), cancellation),
+            Task.Run(() => history.TryAddActivity(Activity()), cancellation));
+        Assert.Single(writes, result => result);
+        Assert.False(history.TryAddActivity(Activity() with { Summary = "不应覆盖", Tags = [] }));
+        Assert.Equal("编辑了一段代码", history.GetActivity("A1")!.Summary);
+        Assert.Single(history.GetActivity("A1")!.Tags);
+        Assert.True(history.TryAddReport(Report(), ["A1"]));
+        Assert.False(history.TryAddReport(Report() with { Body = "不应覆盖" }, ["missing"]));
+        Assert.Equal(Report().Body, history.GetReport("R1")!.Report.Body);
+    }
+
+    [Fact]
+    public void FailedMultirowWritesRollBackAllRows()
+    {
+        var history = new SqliteHistory(databasePath);
+        var invalid = Activity() with { Tags = [new("valid", "有效", true), new("invalid", null!, false)] };
+        Assert.Throws<SqliteException>(() => history.TryAddActivity(invalid));
+        Assert.Null(history.GetActivity("A1"));
+        using var connection = OpenRaw();
+        Assert.Equal(0L, ExecuteScalar(connection, "SELECT COUNT(*) FROM tags;"));
+
+        Assert.True(history.TryAddActivity(Activity()));
+        Assert.Throws<InvalidOperationException>(() => history.TryAddReport(Report(), ["A1", "missing"]));
+        Assert.Null(history.GetReport("R1"));
+        Assert.Equal(0L, ExecuteScalar(connection, "SELECT COUNT(*) FROM report_sources;"));
+    }
+
+    [Fact]
+    public void DeletingActivityKeepsReportAndAnInvalidatedHistoricalReference()
+    {
+        var history = new SqliteHistory(databasePath);
+        history.TryAddActivity(Activity());
+        history.TryAddReport(Report(), ["A1"]);
+        Assert.True(history.DeleteActivity("A1"));
+        Assert.False(history.DeleteActivity("A1"));
+        Assert.True(history.TryAddActivity(Activity() with { Revision = 4 }));
+        var report = Assert.IsType<StoredReport>(history.GetReport("R1"));
+        Assert.Equal(Report().Body, report.Report.Body);
+        Assert.Equal(new ReportSource("A1", null, 3), Assert.Single(report.Sources));
+    }
+
+    [Fact]
+    public void UpgradesPopulatedVersionOneExactlyOnce()
+    {
+        using (var connection = OpenRaw())
+        {
+            HistorySchema.Upgrade(connection, targetVersion: 1);
+            ExecuteScalar(connection, """
+                INSERT INTO activities VALUES ('old', 1, 2, 'UTC', 'Manual', 'Study', '旧记录', 'Completed');
+                INSERT INTO tags VALUES ('study', '学习', 1);
+                INSERT INTO activity_tags VALUES ('old', 'study');
+                INSERT INTO reports VALUES ('old-report', 1, 2, 'UTC', '{}', 'daily/1', '旧报告', 'Completed');
+                INSERT INTO report_sources VALUES ('old-report', 'old', 'old');
+                """);
+            Assert.Equal(1L, ExecuteScalar(connection, "PRAGMA user_version;"));
+        }
+
+        var upgraded = new SqliteHistory(databasePath);
+        var activity = upgraded.GetActivity("old")!;
+        Assert.Equal("旧记录", activity.Summary);
+        Assert.Equal(1, activity.Revision);
+        Assert.Equal("学习", Assert.Single(activity.Tags).Name);
+        var reopened = new SqliteHistory(databasePath);
+        var report = reopened.GetReport("old-report")!;
+        Assert.Equal("旧报告", report.Report.Body);
+        Assert.Equal(new ReportSource("old", "old", 1), Assert.Single(report.Sources));
+        using var inspection = OpenRaw();
+        Assert.Equal(2L, ExecuteScalar(inspection, "PRAGMA user_version;"));
+    }
+
+    [Fact]
+    public void FailedUpgradeKeepsOldSchemaVersionAndRollsBackEarlierAlter()
+    {
+        using var connection = OpenRaw();
+        HistorySchema.Upgrade(connection, targetVersion: 1);
+        using var damage = connection.CreateCommand();
+        damage.CommandText = "DROP TABLE report_sources;";
+        damage.ExecuteNonQuery();
+        Assert.Equal(0L, ExecuteScalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'report_sources';"));
+
+        Assert.Throws<SqliteException>(() => new SqliteHistory(databasePath));
+        Assert.Equal(1L, ExecuteScalar(connection, "PRAGMA user_version;"));
+        Assert.Equal(0L, ExecuteScalar(connection, "SELECT COUNT(*) FROM pragma_table_info('activities') WHERE name = 'revision';"));
+    }
+
+    [Fact]
+    public void FutureSchemaIsNotDowngraded()
+    {
+        using var connection = OpenRaw();
+        ExecuteScalar(connection, "PRAGMA user_version = 99;");
+        Assert.Throws<InvalidOperationException>(() => new SqliteHistory(databasePath));
+        Assert.Equal(99L, ExecuteScalar(connection, "PRAGMA user_version;"));
+    }
+
+    private static ActivityRecord Activity() => new(
+        "A1", Start, Start.AddMinutes(10), "Asia/Shanghai", "Screenshot", "Work",
+        "编辑了一段代码", "Completed", [new("coding", "写代码", true)], Revision: 3);
+
+    private static ReportRecord Report() => new(
+        "R1", Start, Start.AddHours(1), "Asia/Shanghai", """{"category":"Work"}""", "daily/1", "示例日报", "Completed");
+
+    private SqliteConnection OpenRaw()
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath, Pooling = false, ForeignKeys = true
+        }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static object? ExecuteScalar(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return command.ExecuteScalar();
+    }
+
+    public void Dispose() => File.Delete(databasePath);
+}
