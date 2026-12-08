@@ -97,6 +97,53 @@ public sealed class ModelConnectionTests
         await client.RunAsync(Cloud, ModelTask.Report, "synthetic-key", cancellation);
     }
 
+    [Fact]
+    public async Task PausingAtThePrivacyCheckPreventsTheImageRequest()
+    {
+        var session = new CaptureSession(RecordingState.Recording);
+        using var attempt = session.TryBegin(requiresRecording: true);
+        Assert.NotNull(attempt);
+        using var client = new ModelConnectionTest(UnusedHandler(), UnusedHandler());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.DescribeScreenshotAsync(
+            Cloud with { TestPassed = true }, [1, 2, 3], null, session.Toggle, attempt.Token));
+        Assert.Equal(RecordingState.Paused, session.State);
+    }
+
+    [Fact]
+    public async Task RealImageRequestUsesJpegAndACancelledResponseCannotBePublished()
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var respond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var session = new CaptureSession(RecordingState.Recording);
+        using var attempt = session.TryBegin(requiresRecording: true);
+        Assert.NotNull(attempt);
+        using var client = new ModelConnectionTest(UnusedHandler(), new TestHandler(async request =>
+        {
+            using var body = await ReadRequest(request);
+            var content = body.RootElement.GetProperty("messages")[0].GetProperty("content");
+            Assert.Equal("data:image/jpeg;base64,AQID", content[1].GetProperty("image_url").GetProperty("url").GetString());
+            sent.SetResult();
+            await respond.Task;
+            return Reply("""{"choices":[{"message":{"content":"编辑示例代码。"}}]}""");
+        }));
+        var result = client.DescribeScreenshotAsync(Cloud with { TestPassed = true }, [1, 2, 3], null,
+            () => Assert.False(attempt.Token.IsCancellationRequested), attempt.Token);
+        try
+        {
+            await Task.WhenAny(sent.Task, result).WaitAsync(TestContext.Current.CancellationToken);
+            Assert.True(sent.Task.IsCompletedSuccessfully);
+            session.Toggle();
+            session.Toggle();
+        }
+        finally
+        {
+            respond.TrySetResult();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => result);
+    }
+
     [Theory]
     [InlineData(401, "fake provider response", ModelTestIssue.InvalidKey)]
     [InlineData(400, "model does not support image input", ModelTestIssue.NoVision)]

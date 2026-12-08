@@ -7,12 +7,30 @@
         WindowStartupLocation="CenterScreen">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24">
+        <TextBlock x:Name="RecordingStatus" FontSize="20" FontWeight="SemiBold"
+                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+        <WrapPanel Margin="0,8,0,0">
+            <Button x:Name="ToggleRecording" Padding="12,6" Click="ToggleRecordingClicked" />
+            <Button x:Name="RecognizeNow" Content="立即识别" Margin="8,0,0,0" Padding="12,6"
+                    IsEnabled="False" Click="RecognizeNowClicked" />
+        </WrapPanel>
+        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
+                   Text="立即识别前需选择并确认一块屏幕或一个窗口。可随时通过主窗口或托盘暂停。原始截图在处理后释放。" />
+        <Expander Header="启动偏好" Margin="0,12,0,16">
+            <StackPanel Margin="0,8,0,0">
+                <CheckBox x:Name="StartWithWindows" Content="登录 Windows 时启动 TimeTrace" Click="StartWithWindowsChanged" />
+                <CheckBox x:Name="RestoreRecording" Content="启动 TimeTrace 时恢复上次记录状态" Margin="0,6,0,0"
+                          Click="RestoreRecordingChanged" />
+                <TextBlock x:Name="StartupStatus" Margin="0,6,0,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Expander>
         <Button Content="设置 · AI 模型" HorizontalAlignment="Left" Padding="12,6" Click="OpenModelSettings" />
         <TextBlock x:Name="ModelStatus" Margin="0,8,0,20" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="CaptureButton"
                 HorizontalAlignment="Left"
                 Padding="12,6"
-                Content="截取一帧"
+                Content="测试截图"
                 IsEnabled="False"
                 Click="OpenCaptureSelection" />
         <StackPanel x:Name="CaptureSelection" Visibility="Collapsed" Margin="0,12,0,0">

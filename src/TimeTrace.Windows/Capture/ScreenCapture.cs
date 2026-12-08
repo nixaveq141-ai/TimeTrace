@@ -25,10 +25,7 @@ public static class ScreenCapture
         var result = await ScreenshotEncoder.EncodeAsync(bitmap, cancellation);
         try
         {
-            cancellation.ThrowIfCancellationRequested();
-            EnsureInputDesktopAvailable();
-            EnsureCurrentTarget(privacy.Target);
-            privacy.EnsureAllowed();
+            ValidateForDelivery(privacy, cancellation);
             return result;
         }
         catch
@@ -36,6 +33,14 @@ public static class ScreenCapture
             Array.Clear(result.Jpeg);
             throw;
         }
+    }
+
+    public static void ValidateForDelivery(CapturePrivacyGuard privacy, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        EnsureInputDesktopAvailable();
+        EnsureCurrentTarget(privacy.Target);
+        privacy.EnsureAllowed();
     }
 
     internal static void EnsureCurrentTarget(CaptureTarget target)

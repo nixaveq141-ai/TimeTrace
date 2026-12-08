@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Windows;
+using TimeTrace.Core;
 using TimeTrace.Windows;
 using Forms = System.Windows.Forms;
 
@@ -34,14 +35,22 @@ public partial class App : System.Windows.Application
 
         var temporarySettingsPath = smokeTest
             ? Path.Combine(Path.GetTempPath(), $"TimeTrace-setup-{Guid.NewGuid():N}.json") : null;
-        var window = temporarySettingsPath is null ? new MainWindow() : new MainWindow(temporarySettingsPath);
+        var temporaryRecordingPath = temporarySettingsPath is null ? null : $"{temporarySettingsPath}.recording";
+        var window = temporarySettingsPath is null ? new MainWindow() : new MainWindow(temporarySettingsPath, temporaryRecordingPath!);
         MainWindow = window;
         window.Closing += HideOnClose;
 
         var openItem = new Forms.ToolStripMenuItem("打开 TimeTrace", null, (_, _) => ShowMainWindow());
+        var stateItem = new Forms.ToolStripMenuItem { Enabled = false };
+        var toggleItem = new Forms.ToolStripMenuItem("", null, (_, _) => window.ToggleRecordingState());
+        var recognizeItem = new Forms.ToolStripMenuItem("立即识别", null, (_, _) =>
+        {
+            ShowMainWindow();
+            window.RequestRecognition();
+        });
         var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication());
         trayMenu = new Forms.ContextMenuStrip();
-        trayMenu.Items.AddRange([openItem, exitItem]);
+        trayMenu.Items.AddRange([stateItem, openItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(), exitItem]);
         trayIcon = new Forms.NotifyIcon
         {
             Text = "TimeTrace",
@@ -49,6 +58,9 @@ public partial class App : System.Windows.Application
             ContextMenuStrip = trayMenu,
             Visible = true
         };
+        window.Recording.Changed += UpdateTray;
+        window.RecognizeNow.IsEnabledChanged += (_, _) => UpdateTray();
+        UpdateTray();
         trayIcon.MouseDoubleClick += (_, args) =>
         {
             if (args.Button == Forms.MouseButtons.Left)
@@ -109,6 +121,32 @@ public partial class App : System.Windows.Application
                     return;
                 }
 
+                toggleItem.PerformClick();
+                if (window.Recording.State != RecordingState.Recording || window.IsVisible ||
+                    !Equals(window.ToggleRecording.Content, toggleItem.Text))
+                {
+                    ExitApplication(1);
+                    return;
+                }
+
+                using (var pending = window.Recording.TryBegin(requiresRecording: true))
+                {
+                    toggleItem.PerformClick();
+                    if (pending is null || !pending.Token.IsCancellationRequested ||
+                        window.Recording.State != RecordingState.Paused || recognizeItem.Enabled || window.IsVisible)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
+
+                    toggleItem.PerformClick();
+                    if (window.Recording.State != RecordingState.Recording || !window.Recording.IsBusy)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
+                }
+
                 openItem.PerformClick();
                 window.WindowState = WindowState.Minimized;
                 openItem.PerformClick();
@@ -118,8 +156,23 @@ public partial class App : System.Windows.Application
                     return;
                 }
 
+                using var exitingAttempt = window.Recording.TryBegin(requiresRecording: true);
                 exitItem.PerformClick();
+                if (exitingAttempt?.Token.IsCancellationRequested != true || window.IsVisible == false ||
+                    window.Recording.State != RecordingState.Exiting)
+                {
+                    Shutdown(1);
+                }
             });
+        }
+
+        void UpdateTray()
+        {
+            stateItem.Text = window.RecordingDescription;
+            trayIcon.Text = $"TimeTrace · {window.RecordingDescription}";
+            toggleItem.Text = window.ToggleRecordingLabel;
+            toggleItem.Enabled = window.Recording.State != RecordingState.Exiting;
+            recognizeItem.Enabled = window.RecognizeNow.IsEnabled;
         }
     }
 
@@ -154,13 +207,26 @@ public partial class App : System.Windows.Application
         if (!e.Cancel)
         {
             exiting = true;
+            if (MainWindow is MainWindow window)
+            {
+                _ = window.StopRecording();
+            }
         }
     }
 
-    private void ExitApplication(int exitCode = 0)
+    private async void ExitApplication(int exitCode = 0)
     {
+        if (exiting)
+        {
+            return;
+        }
+
         exiting = true;
-        (MainWindow as MainWindow)?.CancelCapture();
+        if (MainWindow is MainWindow window)
+        {
+            await window.StopRecording();
+        }
+
         Shutdown(exitCode);
     }
 

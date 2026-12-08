@@ -39,7 +39,7 @@ public partial class ModelSettingsWindow : Window
 
     internal ModelSettings? SavedSettings { get; private set; }
 
-    private static string CredentialName(Guid id) => $"model-{id:N}";
+    internal static string CredentialName(Guid id) => $"model-{id:N}";
     private string? ReadKey(Guid id) => credentials.Read(CredentialName(id));
 
     private void UpdateButtons() => SaveButton.IsEnabled = SkipButton.IsEnabled = !Vision.IsBusy && !Report.IsBusy;
@@ -124,10 +124,15 @@ public partial class ModelSettingsWindow : Window
 
     private void CloseSettings(object sender, RoutedEventArgs args) => Close();
 
-    protected override void OnClosed(EventArgs e)
+    internal void CancelRequests()
     {
         Vision.Cancel();
         Report.Cancel();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        CancelRequests();
         connection.Dispose();
         base.OnClosed(e);
     }
