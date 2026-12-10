@@ -67,6 +67,7 @@ public sealed record ReportRecord(
     string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone, string FilterJson,
     string TemplateVersion, string Body, string Status)
 {
+    public string? Title { get; init; }
     public DateTimeOffset? CreatedAt { get; init; }
     public DateTimeOffset? GeneratedAt { get; init; }
     public string? AttemptId { get; init; }
@@ -82,7 +83,13 @@ public static class ReportStatuses
 public sealed record ReportSelection(ReportPeriod Period, string? Category, string? ActionId, string? ActionLabel, bool IncludePending);
 
 public sealed record ReportListItem(string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone,
-    string TemplateVersion, string Status, DateTimeOffset? CreatedAt, DateTimeOffset? GeneratedAt);
+    string TemplateVersion, string Status, DateTimeOffset? CreatedAt, DateTimeOffset? GeneratedAt)
+{
+    public string? Title { get; init; }
+}
+
+public sealed record ReportHistoryQuery(DateTimeOffset? Start = null, DateTimeOffset? End = null,
+    string? TemplateVersion = null, string? Keyword = null, string? Status = null);
 
 public sealed record ReportSource(string OriginalActivityId, string? ActivityId, int ActivityRevision)
 {

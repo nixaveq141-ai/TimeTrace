@@ -170,6 +170,39 @@ public sealed class SqliteHistoryTests : IDisposable
         Assert.Null(Assert.Single(completed.Sources).ActivityId);
     }
 
+    [Fact]
+    public void ReportManagementFiltersEditsAndDeletesWithoutChangingSources()
+    {
+        var store = new SqliteHistory(databasePath);
+        Assert.True(store.TryAddActivity(Activity()));
+        var original = Report();
+        Assert.True(store.TryAddReport(original, ["A1"]));
+        Assert.True(store.TryBeginReport(original with { Id = "pending", TemplateVersion = "Study/1", Title = "复盘任务" },
+            "pending-attempt", Start, []));
+        Assert.True(store.TryEditReport(original, "  ÉTUDE 复盘  ", "调整后的正文\n第二段"));
+        Assert.False(store.TryEditReport(original, "过期的修改", "不应覆盖"));
+        Assert.False(store.TryDeleteReport(original));
+
+        var reopened = new SqliteHistory(databasePath);
+        var query = new ReportHistoryQuery(Start, Start.AddMinutes(1), original.TemplateVersion, "étude", ReportStatuses.Completed);
+        Assert.Equal(original.Id, Assert.Single(reopened.ListReports(query)).Id);
+        Assert.Empty(reopened.ListReports(query with { Start = original.End, End = original.End.AddHours(1) }));
+        Assert.Empty(reopened.ListReports(query with { Start = null, End = original.Start }));
+        Assert.Empty(reopened.ListReports(query with { TemplateVersion = "Study/1" }));
+        Assert.Empty(reopened.ListReports(query with { Status = ReportStatuses.Failed }));
+        Assert.Single(reopened.ListReports(query with { Keyword = "调整后的正文" }));
+        Assert.Equal("pending", Assert.Single(reopened.ListReports(new(Status: ReportStatuses.Generating))).Id);
+
+        var saved = reopened.GetReport(original.Id)!;
+        Assert.Equal(original with { Title = "ÉTUDE 复盘", Body = "调整后的正文\n第二段" }, saved.Report);
+        Assert.Equal(new ReportSource("A1", "A1", 3), Assert.Single(saved.Sources));
+        Assert.True(reopened.TryDeleteReport(saved.Report));
+        Assert.Null(reopened.GetReport(original.Id));
+        Assert.NotNull(reopened.GetActivity("A1"));
+        using var inspection = OpenRaw();
+        Assert.Equal(0L, ExecuteScalar(inspection, "SELECT COUNT(*) FROM report_sources;"));
+    }
+
     private static ActivityRecord Activity() => new(
         "A1", Start, Start.AddMinutes(10), "Asia/Shanghai", "Screenshot", "Work",
         "编辑了一段代码", "Completed", [new("coding", "写代码", true)], Revision: 3);

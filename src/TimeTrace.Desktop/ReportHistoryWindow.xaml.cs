@@ -45,7 +45,7 @@ public partial class ReportHistoryWindow : Window
         ListStatus.Text = "正在读取报告…";
         try
         {
-            var reports = await Task.Run(history.ListReports);
+            var reports = await Task.Run(() => history.ListReports());
             if (closed || version != listRevision) return;
             var selectedId = (Reports.SelectedItem as HistoryRow)?.Item.Id;
             var active = activeReport();

@@ -4,7 +4,7 @@ namespace TimeTrace.Storage;
 
 internal static class HistorySchema
 {
-    internal const int LatestVersion = 7;
+    internal const int LatestVersion = 8;
 
     private static readonly string[][] Migrations =
     [
@@ -92,6 +92,9 @@ internal static class HistorySchema
             "ALTER TABLE reports ADD COLUMN attempt_id TEXT;",
             "ALTER TABLE report_sources ADD COLUMN source_number INTEGER CHECK (source_number > 0);",
             "CREATE UNIQUE INDEX report_sources_number ON report_sources(report_id, source_number);"
+        ],
+        [
+            "ALTER TABLE reports ADD COLUMN title TEXT;"
         ]
     ];
 
