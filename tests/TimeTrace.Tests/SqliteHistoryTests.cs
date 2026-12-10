@@ -128,6 +128,48 @@ public sealed class SqliteHistoryTests : IDisposable
         Assert.Equal(99L, ExecuteScalar(connection, "PRAGMA user_version;"));
     }
 
+    [Fact]
+    public void ReportAttemptsKeepFrozenNumbersAndVersionsAndIgnoreStaleCompletion()
+    {
+        var history = new SqliteHistory(databasePath);
+        var first = Activity();
+        var second = Activity() with { Id = "A0" };
+        Assert.True(history.TryAddActivity(first with { Revision = 4, Summary = "新版摘要" }));
+        Assert.True(history.TryAddActivity(second));
+        Assert.True(history.DeleteActivity(second.Id));
+        ReportEvidence[] snapshot = [new(first, Start, TimeSpan.Zero), new(second, Start, TimeSpan.Zero)];
+        var report = Report();
+        Assert.True(history.TryBeginReport(report, "attempt1", Start, snapshot));
+        Assert.False(history.TryBeginReport(report, "duplicate", Start, snapshot));
+
+        var reopened = new SqliteHistory(databasePath);
+        Assert.Equal(ReportStatuses.Generating, Assert.Single(reopened.ListReports()).Status);
+        var pending = reopened.GetReport(report.Id)!;
+        Assert.Equal("", pending.Report.Body);
+        Assert.Equal(1, pending.Sources[0].Number);
+        Assert.Equal(3, pending.Sources[0].ActivityRevision);
+        Assert.Equal(4, pending.Sources[0].CurrentRevision);
+        Assert.Equal("新版摘要", pending.Sources[0].CurrentSummary);
+        Assert.Equal(2, pending.Sources[1].Number);
+        Assert.Null(pending.Sources[1].ActivityId);
+
+        Assert.True(reopened.TryFinishReport(report.Id, "attempt1", null, Start.AddMinutes(1)));
+        Assert.Equal(ReportStatuses.Failed, Assert.Single(reopened.ListReports()).Status);
+        Assert.True(reopened.TryBeginReport(report, "attempt2", Start.AddMinutes(2), [snapshot[0]], "attempt1"));
+        Assert.False(history.TryFinishReport(report.Id, "attempt1", "迟到结果", Start.AddMinutes(3)));
+        Assert.True(reopened.TryFinishReport(report.Id, "attempt2", report.Body, Start.AddMinutes(4)));
+        Assert.False(reopened.TryBeginReport(report, "attempt3", Start, snapshot, "attempt2"));
+
+        var item = Assert.Single(reopened.ListReports());
+        Assert.Equal(ReportStatuses.Completed, item.Status);
+        Assert.Equal(Start, item.CreatedAt);
+        Assert.Equal(Start.AddMinutes(4), item.GeneratedAt);
+        Assert.True(reopened.DeleteActivity(first.Id));
+        var completed = reopened.GetReport(item.Id)!;
+        Assert.Equal(report.Body, completed.Report.Body);
+        Assert.Null(Assert.Single(completed.Sources).ActivityId);
+    }
+
     private static ActivityRecord Activity() => new(
         "A1", Start, Start.AddMinutes(10), "Asia/Shanghai", "Screenshot", "Work",
         "编辑了一段代码", "Completed", [new("coding", "写代码", true)], Revision: 3);

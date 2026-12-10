@@ -220,68 +220,6 @@ public sealed partial class SqliteHistory
         return command.ExecuteNonQuery() != 0;
     }
 
-    public bool TryAddReport(ReportRecord report, IEnumerable<string> activityIds)
-    {
-        using var connection = Open();
-        using var transaction = connection.BeginTransaction();
-        using var insert = Command(connection, transaction, """
-            INSERT INTO reports (id, start_utc, end_utc, time_zone, filter_json, template_version, body, status)
-            VALUES ($id, $start, $end, $zone, $filter, $template, $body, $status)
-            ON CONFLICT(id) DO NOTHING;
-            """, ("$id", report.Id), ("$start", report.Start.UtcTicks), ("$end", report.End.UtcTicks),
-            ("$zone", report.TimeZone), ("$filter", report.FilterJson), ("$template", report.TemplateVersion),
-            ("$body", report.Body), ("$status", report.Status));
-        if (insert.ExecuteNonQuery() == 0)
-        {
-            return false;
-        }
-
-        foreach (var activityId in activityIds.Distinct(StringComparer.Ordinal))
-        {
-            using var link = Command(connection, transaction, """
-                INSERT INTO report_sources (report_id, original_activity_id, activity_id, activity_revision)
-                SELECT $report, id, id, revision FROM activities WHERE id = $activity;
-                """, ("$report", report.Id), ("$activity", activityId));
-            if (link.ExecuteNonQuery() != 1)
-            {
-                throw new InvalidOperationException("A source activity no longer exists.");
-            }
-        }
-
-        transaction.Commit();
-        return true;
-    }
-
-    public StoredReport? GetReport(string id)
-    {
-        using var connection = Open();
-        using var transaction = connection.BeginTransaction(deferred: true);
-        using var select = Command(connection, transaction, """
-            SELECT start_utc, end_utc, time_zone, filter_json, template_version, body, status
-            FROM reports WHERE id = $id;
-            """, ("$id", id));
-        ReportRecord report;
-        using (var row = select.ExecuteReader())
-        {
-            if (!row.Read()) return null;
-            report = new ReportRecord(id, ReadUtc(row, 0), ReadUtc(row, 1), row.GetString(2),
-                row.GetString(3), row.GetString(4), row.GetString(5), row.GetString(6));
-        }
-
-        using var selectSources = Command(connection, transaction, """
-            SELECT original_activity_id, activity_id, activity_revision FROM report_sources
-            WHERE report_id = $id ORDER BY original_activity_id;
-            """, ("$id", id));
-        using var rows = selectSources.ExecuteReader();
-        var sources = new List<ReportSource>();
-        while (rows.Read())
-        {
-            sources.Add(new ReportSource(rows.GetString(0), rows.IsDBNull(1) ? null : rows.GetString(1), rows.GetInt32(2)));
-        }
-
-        return new StoredReport(report, sources);
-    }
-
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection(connectionString);

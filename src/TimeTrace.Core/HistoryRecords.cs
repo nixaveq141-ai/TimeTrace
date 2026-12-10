@@ -65,8 +65,30 @@ public sealed record ActivityRecord(
 
 public sealed record ReportRecord(
     string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone, string FilterJson,
-    string TemplateVersion, string Body, string Status);
+    string TemplateVersion, string Body, string Status)
+{
+    public DateTimeOffset? CreatedAt { get; init; }
+    public DateTimeOffset? GeneratedAt { get; init; }
+    public string? AttemptId { get; init; }
+}
 
-public sealed record ReportSource(string OriginalActivityId, string? ActivityId, int ActivityRevision);
+public static class ReportStatuses
+{
+    public const string Generating = "Generating";
+    public const string Completed = "Completed";
+    public const string Failed = "Failed";
+}
+
+public sealed record ReportSelection(ReportPeriod Period, string? Category, string? ActionId, string? ActionLabel, bool IncludePending);
+
+public sealed record ReportListItem(string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone,
+    string TemplateVersion, string Status, DateTimeOffset? CreatedAt, DateTimeOffset? GeneratedAt);
+
+public sealed record ReportSource(string OriginalActivityId, string? ActivityId, int ActivityRevision)
+{
+    public int? Number { get; init; }
+    public int? CurrentRevision { get; init; }
+    public string? CurrentSummary { get; init; }
+}
 
 public sealed record StoredReport(ReportRecord Report, IReadOnlyList<ReportSource> Sources);
