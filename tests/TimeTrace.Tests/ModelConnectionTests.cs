@@ -207,7 +207,8 @@ public sealed class ModelConnectionTests
             Assert.Null(file.Read());
             file.Save(ModelSettings.Empty);
             Assert.Equal(ModelSettings.Empty, file.Read());
-            var settings = new ModelSettings(Ollama with { TestPassed = true }, Cloud with { CredentialId = Guid.NewGuid() });
+            var settings = new ModelSettings(Ollama with { TestPassed = true, ManagedLocally = true },
+                Cloud with { CredentialId = Guid.NewGuid() });
             file.Save(settings);
             Assert.Equal(settings, file.Read());
             Assert.DoesNotContain("ApiKey", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);

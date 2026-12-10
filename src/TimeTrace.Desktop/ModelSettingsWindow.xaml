@@ -9,6 +9,13 @@
             <TextBlock x:Name="Heading" FontSize="25" FontWeight="SemiBold" Text="AI 模型" />
             <TextBlock x:Name="Introduction" TextWrapping="Wrap" Margin="0,6,0,0"
                        Text="分别选择截图识别和报告生成模型。测试仅使用示例数据。" />
+            <WrapPanel Margin="0,10,0,0">
+                <Button x:Name="QuickSetup" Content="一键配置当前页的本机 Ollama" Padding="12,6" Click="ConfigureOllama" />
+                <Button x:Name="CancelQuickSetup" Content="取消配置" Visibility="Collapsed" Padding="12,6"
+                        Margin="8,0,0,0" Click="CancelOllamaSetup" />
+            </WrapPanel>
+            <TextBlock Margin="0,5,0,0" TextWrapping="Wrap"
+                       Text="复用已有模型，缺失时联网下载。示例测试通过后保存当前页并关闭设置。" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <TextBlock x:Name="SaveStatus" TextWrapping="Wrap" Margin="0,0,0,6"
@@ -19,7 +26,7 @@
                 <Button x:Name="SaveButton" Content="保存设置" Padding="12,6" Margin="8,0,0,0" Click="Save" />
             </WrapPanel>
         </StackPanel>
-        <TabControl>
+        <TabControl x:Name="ModelTabs">
             <TabItem Header="截图识别">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <local:ModelProfileEditor x:Name="Vision" />

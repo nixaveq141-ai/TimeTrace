@@ -56,6 +56,7 @@ public partial class MainWindow
         string feedback;
         try
         {
+            await ollama.EnsureRunningAsync(profile, token);
             var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
                 ? new WindowsCredentialStore().Read(ModelSettingsWindow.CredentialName(id)) : null;
             using var models = new ModelConnectionTest();
@@ -70,12 +71,13 @@ public partial class MainWindow
             };
             feedback = $"识别结果 · {label} · {recognition.Summary}";
         }
-        catch (Exception error) when (error is ModelTestException or Win32Exception or ArgumentException)
+        catch (Exception error) when (error is ModelTestException or Win32Exception or ArgumentException or InvalidOperationException)
         {
             var issue = error is ModelTestException modelError ? modelError.Issue.ToString() :
-                error is Win32Exception ? "CredentialUnavailable" : "InvalidProfile";
+                error switch { Win32Exception => profile.ManagedLocally ? "LocalRuntimeUnavailable" : "CredentialUnavailable",
+                    InvalidOperationException => "LocalRuntimeUnavailable", _ => "InvalidProfile" };
             source = source with { Type = CaptureEventTypes.Failed, ReasonCode = $"{source.ReasonCode}/Model.{issue}" };
-            feedback = DescribeCaptureFailure(error);
+            feedback = error is InvalidOperationException ? error.Message : DescribeCaptureFailure(error);
         }
 
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);

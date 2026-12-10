@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.IO;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using TimeTrace.Core;
 using TimeTrace.Models;
@@ -14,11 +16,14 @@ public partial class ModelSettingsWindow : Window
     private readonly WindowsCredentialStore credentials = new();
     private readonly ModelSettingsFile file;
     private readonly ModelSettings previous;
+    private readonly ManagedOllama ollama;
+    private CancellationTokenSource? quickSetup;
 
-    internal ModelSettingsWindow(ModelSettingsFile file, ModelSettings? settings, bool readFailed)
+    internal ModelSettingsWindow(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama)
     {
         this.file = file;
         previous = settings ?? ModelSettings.Empty;
+        this.ollama = ollama;
         InitializeComponent();
         if (settings is null && !readFailed)
         {
@@ -31,8 +36,8 @@ public partial class ModelSettingsWindow : Window
             SaveStatus.Text = "无法读取已保存的模型设置。保存将用当前选择替换设置文件。";
         }
 
-        Vision.Initialize(ModelTask.Vision, previous.Vision, connection, ReadKey);
-        Report.Initialize(ModelTask.Report, previous.Report, connection, ReadKey);
+        Vision.Initialize(ModelTask.Vision, previous.Vision, connection, ReadKey, ollama);
+        Report.Initialize(ModelTask.Report, previous.Report, connection, ReadKey, ollama);
         Vision.BusyChanged += UpdateButtons;
         Report.BusyChanged += UpdateButtons;
     }
@@ -42,7 +47,57 @@ public partial class ModelSettingsWindow : Window
     internal static string CredentialName(Guid id) => $"model-{id:N}";
     private string? ReadKey(Guid id) => credentials.Read(CredentialName(id));
 
-    private void UpdateButtons() => SaveButton.IsEnabled = SkipButton.IsEnabled = !Vision.IsBusy && !Report.IsBusy;
+    private void UpdateButtons()
+    {
+        SaveButton.IsEnabled = SkipButton.IsEnabled = QuickSetup.IsEnabled =
+            quickSetup is null && !Vision.IsBusy && !Report.IsBusy;
+        ModelTabs.IsEnabled = quickSetup is null;
+        CancelQuickSetup.Visibility = quickSetup is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void ConfigureOllama(object sender, RoutedEventArgs args)
+    {
+        var task = ModelTabs.SelectedIndex == 0 ? ModelTask.Vision : ModelTask.Report;
+        using var attempt = new CancellationTokenSource();
+        quickSetup = attempt;
+        UpdateButtons();
+        var progress = new Progress<string>(message =>
+        {
+            if (quickSetup == attempt && !attempt.IsCancellationRequested) SaveStatus.Text = message;
+        });
+        try
+        {
+            var profile = await ollama.ConfigureAsync(task, progress, attempt.Token);
+            attempt.Token.ThrowIfCancellationRequested();
+            quickSetup = null;
+            SaveStatus.Text = "示例测试通过，正在保存设置…";
+            Persist(task == ModelTask.Vision ? previous with { Vision = profile } : previous with { Report = profile });
+        }
+        catch (OperationCanceledException) when (attempt.IsCancellationRequested)
+        {
+            SaveStatus.Text = "已取消配置。";
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or Win32Exception or
+            ModelTestException or HttpRequestException or JsonException or InvalidOperationException or PlatformNotSupportedException
+            or OperationCanceledException)
+        {
+            SaveStatus.Text = error switch
+            {
+                ModelTestException test => $"Ollama 示例测试未通过（{test.Issue}）。可以重试或手动选择模型。",
+                InvalidOperationException or PlatformNotSupportedException => error.Message,
+                InvalidDataException => error.Message,
+                OperationCanceledException => "下载连接超时，请检查网络后重试。",
+                _ => "Ollama 配置未完成。请检查网络、磁盘空间和本机访问权限后重试。"
+            };
+        }
+        finally
+        {
+            quickSetup = null;
+            UpdateButtons();
+        }
+    }
+
+    private void CancelOllamaSetup(object sender, RoutedEventArgs args) => quickSetup?.Cancel();
 
     private void Save(object sender, RoutedEventArgs args)
     {
@@ -126,6 +181,7 @@ public partial class ModelSettingsWindow : Window
 
     internal void CancelRequests()
     {
+        quickSetup?.Cancel();
         Vision.Cancel();
         Report.Cancel();
     }

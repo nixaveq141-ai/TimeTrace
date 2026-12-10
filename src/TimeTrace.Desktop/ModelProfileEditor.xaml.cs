@@ -13,6 +13,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private ModelTask task;
     private ModelProfile saved = ModelProfile.Unconfigured;
     private ModelConnectionTest connection = null!;
+    private ManagedOllama ollama = null!;
     private Func<Guid, string?> readKey = null!;
     private CancellationTokenSource? request;
     private bool updating;
@@ -26,11 +27,13 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     internal string NewKey => ApiKey.Password.Trim();
     private ModelProvider Provider => (ModelProvider)Math.Max(0, Source.SelectedIndex);
 
-    internal void Initialize(ModelTask modelTask, ModelProfile profile, ModelConnectionTest tester, Func<Guid, string?> lookup)
+    internal void Initialize(ModelTask modelTask, ModelProfile profile, ModelConnectionTest tester, Func<Guid, string?> lookup,
+        ManagedOllama managedOllama)
     {
         task = modelTask;
         saved = profile;
         connection = tester;
+        ollama = managedOllama;
         readKey = lookup;
         Purpose.Text = task == ModelTask.Vision ? "截图识别需要接受图片输入的模型。" : "报告生成使用用户选定的文字活动依据。";
         Unconfigured.Text = task == ModelTask.Vision ? "暂时无法自动识别截图。你可以随时返回此处配置。"
@@ -162,7 +165,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         }
 
         return new ModelProfile(Provider, Provider == ModelProvider.Ollama ? endpoint : parsed.AbsoluteUri, model,
-            Provider == ModelProvider.Ollama && LocalOnly.IsChecked == true, SavedKeyId(endpoint), passed);
+            Provider == ModelProvider.Ollama && LocalOnly.IsChecked == true, SavedKeyId(endpoint), passed,
+            saved.ManagedLocally && Provider == ModelProvider.Ollama && endpoint == saved.Endpoint);
     }
 
     private async void RefreshModels(object sender, RoutedEventArgs args)
@@ -170,6 +174,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         var address = Endpoint.Text.Trim();
         await RunRequestAsync(InstallStatus, "正在检查 Ollama 和本机模型…", async token =>
         {
+            if (saved.ManagedLocally && saved.Endpoint == address) await ollama.EnsureRunningAsync(saved, token);
             var models = await connection.ListInstalledAsync(address, token);
             token.ThrowIfCancellationRequested();
             var model = ModelName.Text;
@@ -217,6 +222,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
                 key = NewKey.Length != 0 ? NewKey : profile.CredentialId is { } id ? readKey(id) : null;
             }
 
+            await ollama.EnsureRunningAsync(profile, token);
             await connection.RunAsync(profile, task, key, token);
             token.ThrowIfCancellationRequested();
             passed = true;
@@ -260,13 +266,15 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
                 _ => "服务拒绝请求。请检查模型名称、接口版本及服务状态。"
             };
         }
-        catch (ArgumentException error)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         {
             status.Text = error.Message;
         }
         catch (Win32Exception)
         {
-            status.Text = "无法读取保存的密钥。请重新输入密钥或检查 Windows 凭据管理器。";
+            status.Text = Provider == ModelProvider.Ollama
+                ? "无法启动本机 Ollama。请检查 Windows 权限后重试。"
+                : "无法读取保存的密钥。请重新输入密钥或检查 Windows 凭据管理器。";
         }
         finally
         {

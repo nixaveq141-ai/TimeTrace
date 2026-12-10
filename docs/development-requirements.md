@@ -78,7 +78,7 @@ TimeTrace 是面向个人用户的 Windows 桌面活动记录与报告工具。�
 
 本机指引按以下顺序呈现，每一步显示完成状态：
 
-1. **安装并启动 Ollama。** 提供「打开 Windows 官方下载页」按钮。安装与模型下载由用户主动触发，TimeTrace 不在后台静默安装。 [Ollama Windows 下载](https://ollama.com/download/windows)
+1. **安装并启动 Ollama。** 提供「一键配置当前页的本机 Ollama」和「打开 Windows 官方下载页」。一键配置优先复用已有文件，缺失时在用户点击后下载所需运行时和模型，测试通过后保存当前任务。已保存的一键配置可按需启动本机服务。 [Ollama Windows 下载](https://ollama.com/download/windows)
 2. **下载推荐模型或选择已有模型。** 提供可复制的命令 `ollama pull gemma3:4b`，下载完成后刷新本机模型列表。已安装兼容模型时可跳过下载。 [Ollama CLI 文档](https://docs.ollama.com/cli)
 3. **分别测试截图识别与报告生成。** 本机地址预填 `http://localhost:11434`。图片测试使用合成样图，文本测试使用示例活动。两项独立显示测试结果，视觉测试失败时显示如何修复或更换视觉模型。
 

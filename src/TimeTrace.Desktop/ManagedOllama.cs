@@ -1,0 +1,275 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using TimeTrace.Core;
+using TimeTrace.Models;
+
+namespace TimeTrace.Desktop;
+
+internal sealed class ManagedOllama : IDisposable
+{
+    private const int Port = 11439;
+    private const string Address = "http://127.0.0.1:11439";
+    private const string Model = ModelEndpoint.SuggestedOllamaModel;
+    private const string Version = "0.40.21";
+    private readonly string root = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TimeTrace", "Ollama");
+    private readonly HttpClient client = new(new HttpClientHandler
+    {
+        UseProxy = false, AllowAutoRedirect = false, UseCookies = false
+    });
+    private readonly SemaphoreSlim gate = new(1);
+    private Process? server;
+    private bool disposed;
+
+    internal async Task<ModelProfile> ConfigureAsync(ModelTask task, IProgress<string> progress, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        var alreadyRunning = server is { HasExited: false };
+        try
+        {
+            progress.Report("正在检查本机 Ollama…");
+            var runtime = FindRuntime() ?? await DownloadRuntimeAsync(progress, token);
+            await StartAsync(runtime, token);
+            using var connection = new ModelConnectionTest();
+            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal))
+            {
+                progress.Report($"正在下载 {Model}（约 3.35 GB）…");
+                await PullModelAsync(progress, token);
+            }
+
+            progress.Report("正在用示例数据测试模型…");
+            var profile = new ModelProfile(ModelProvider.Ollama, Address, Model,
+                LocalOnlyConfirmed: true, ManagedLocally: true);
+            await connection.RunAsync(profile, task, cancellation: token);
+            return profile with { TestPassed = true };
+        }
+        catch
+        {
+            if (!alreadyRunning) Stop();
+            throw;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    internal async Task EnsureRunningAsync(ModelProfile profile, CancellationToken token)
+    {
+        if (!profile.ManagedLocally || profile.Provider != ModelProvider.Ollama) return;
+        if (profile.Endpoint != Address) throw new InvalidOperationException("请重新运行 Ollama 一键配置。");
+        await gate.WaitAsync(token);
+        try
+        {
+            if (server is { HasExited: false }) return;
+            var runtime = FindRuntime() ?? throw new InvalidOperationException("本机 Ollama 文件已移动或删除，请重新运行一键配置。");
+            await StartAsync(runtime, token);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private Runtime? FindRuntime()
+    {
+        var bundled = Path.Combine(root, $"runtime-{Version}", "ollama.exe");
+        if (File.Exists(bundled)) return new Runtime(bundled, UserModels());
+
+        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs", "Ollama", "ollama.exe");
+        if (File.Exists(installed)) return new Runtime(installed, UserModels());
+
+        // Source builds can reuse the runtime and model downloaded by the project validation.
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (!File.Exists(Path.Combine(directory.FullName, "TimeTrace.slnx"))) continue;
+            var cache = Path.Combine(directory.FullName, ".dotnet-local", "p06-ollama");
+            var executable = Path.Combine(cache, "minimal", "ollama.exe");
+            if (File.Exists(executable)) return new Runtime(executable, Path.Combine(cache, "models"));
+            break;
+        }
+        return null;
+    }
+
+    private static string UserModels()
+    {
+        var configured = Environment.GetEnvironmentVariable("OLLAMA_MODELS");
+        return !string.IsNullOrWhiteSpace(configured) && Path.IsPathFullyQualified(configured)
+            ? configured : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ollama", "models");
+    }
+
+    private async Task<Runtime> DownloadRuntimeAsync(IProgress<string> progress, CancellationToken token)
+    {
+        var (arch, checksum) = RuntimeInformation.OSArchitecture switch
+        {
+            Architecture.X64 => ("amd64", "fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130"),
+            Architecture.Arm64 => ("arm64", "6cd6e85c7a18a6d18bd16e0396bb920c8edadbdeda35b8cb021b8c4eb05a5d66"),
+            _ => throw new PlatformNotSupportedException("此 Windows 架构没有可自动安装的 Ollama。")
+        };
+        Directory.CreateDirectory(root);
+        var destination = Path.Combine(root, $"runtime-{Version}");
+        var staging = Path.Combine(root, $"setup-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(staging);
+        try
+        {
+            using var download = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            var url = $"https://github.com/ollama/ollama/releases/download/v{Version}/ollama-windows-{arch}.zip";
+            using var response = await download.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+            response.EnsureSuccessStatusCode();
+            var length = response.Content.Headers.ContentLength;
+            var archive = Path.Combine(staging, "ollama.zip");
+            await using (var input = await response.Content.ReadAsStreamAsync(token))
+            await using (var output = File.Create(archive))
+            {
+                var buffer = new byte[128 * 1024];
+                int count;
+                long received = 0;
+                var lastUpdate = Stopwatch.StartNew();
+                progress.Report(length is > 0 ? $"正在下载 Ollama（{length.Value / 1e9:F2} GB）…" : "正在下载 Ollama…");
+                while ((count = await input.ReadAsync(buffer, token)) != 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, count), token);
+                    received += count;
+                    if (length is > 0 && lastUpdate.ElapsedMilliseconds >= 250)
+                    {
+                        progress.Report($"正在下载 Ollama… {received / (double)length.Value:P0}");
+                        lastUpdate.Restart();
+                    }
+                }
+            }
+
+            progress.Report("正在验证并解压 Ollama…");
+            var extracted = Path.Combine(staging, "runtime");
+            await using (var stream = File.OpenRead(archive))
+            {
+                var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, token));
+                if (!actual.Equals(checksum, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Ollama 下载校验失败，请重试。");
+            }
+            await Task.Run(() => ZipFile.ExtractToDirectory(archive, extracted), token);
+            token.ThrowIfCancellationRequested();
+            if (!File.Exists(Path.Combine(extracted, "ollama.exe")))
+                throw new InvalidDataException("Ollama 安装包缺少可执行文件。");
+            Directory.Move(extracted, destination);
+            return new Runtime(Path.Combine(destination, "ollama.exe"), UserModels());
+        }
+        finally
+        {
+            Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    private async Task StartAsync(Runtime runtime, CancellationToken token)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        token.ThrowIfCancellationRequested();
+        if (server is { HasExited: false }) return;
+        Stop();
+        if (System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+            .Any(endpoint => endpoint.Port == Port))
+            throw new InvalidOperationException($"本机端口 {Port} 已被占用，无法启动 TimeTrace 管理的 Ollama。");
+
+        var info = new ProcessStartInfo(runtime.Executable, "serve")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true,
+            WorkingDirectory = Path.GetDirectoryName(runtime.Executable)!
+        };
+        info.Environment["OLLAMA_HOST"] = $"127.0.0.1:{Port}";
+        info.Environment["OLLAMA_NO_CLOUD"] = "1";
+        info.Environment["OLLAMA_MODELS"] = runtime.Models;
+        info.Environment["OLLAMA_NOPRUNE"] = "true";
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var localOnly = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(25));
+        var process = new Process { StartInfo = info, EnableRaisingEvents = true };
+        process.ErrorDataReceived += ReadStatus;
+        process.OutputDataReceived += ReadStatus;
+        process.Exited += (_, _) => { ready.TrySetCanceled(); localOnly.TrySetCanceled(); };
+        try
+        {
+            process.Start();
+            server = process;
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            await Task.WhenAll(ready.Task.WaitAsync(deadline.Token), localOnly.Task.WaitAsync(deadline.Token));
+            deadline.Token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            Stop();
+            throw new InvalidOperationException("Ollama 启动失败，或无法确认本机模式。请检查端口和 Ollama 版本后重试。");
+        }
+        catch
+        {
+            Stop();
+            throw;
+        }
+
+        void ReadStatus(object sender, DataReceivedEventArgs args)
+        {
+            if (args.Data?.Contains($"Listening on 127.0.0.1:{Port}", StringComparison.OrdinalIgnoreCase) == true)
+                ready.TrySetResult();
+            if (args.Data?.Contains("Ollama cloud disabled: true", StringComparison.OrdinalIgnoreCase) == true)
+                localOnly.TrySetResult();
+        }
+    }
+
+    private async Task PullModelAsync(IProgress<string> progress, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Address}/api/pull")
+        {
+            Content = JsonContent.Create(new { model = Model, stream = true })
+        };
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        await using var body = await response.Content.ReadAsStreamAsync(token);
+        using var reader = new StreamReader(body);
+        var lastUpdate = Stopwatch.StartNew();
+        while (await reader.ReadLineAsync(token) is { } line)
+        {
+            using var message = JsonDocument.Parse(line);
+            var state = message.RootElement;
+            if (state.TryGetProperty("error", out _)) break;
+            if (state.TryGetProperty("status", out var status) && status.GetString() == "success") return;
+            if (lastUpdate.ElapsedMilliseconds >= 250 && state.TryGetProperty("completed", out var complete) &&
+                state.TryGetProperty("total", out var total) && total.GetInt64() > 0)
+            {
+                progress.Report($"正在下载 {Model}… {complete.GetInt64() / (double)total.GetInt64():P0}");
+                lastUpdate.Restart();
+            }
+        }
+        throw new IOException("模型未下载完成，请检查网络和磁盘空间后重试。");
+    }
+
+    private void Stop()
+    {
+        if (server is not { } process) return;
+        server = null;
+        using (process)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+            {
+                Debug.WriteLine(error.Message);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        Stop();
+        client.Dispose();
+    }
+
+    private sealed record Runtime(string Executable, string Models);
+}

@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private string[]? excludedApplications;
     private bool exclusionsDirty;
     private readonly ModelSettingsFile modelSettingsFile;
+    private readonly ManagedOllama ollama = new();
     private ModelSettings? modelSettings;
     private ModelSettingsWindow? modelWindow;
     private bool modelSettingsReadFailed;
@@ -267,7 +268,7 @@ public partial class MainWindow : Window
             return existing;
         }
 
-        var window = new ModelSettingsWindow(modelSettingsFile, modelSettings, modelSettingsReadFailed) { Owner = this };
+        var window = new ModelSettingsWindow(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama) { Owner = this };
         modelWindow = window;
         window.Closed += (_, _) =>
         {
@@ -301,6 +302,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        ollama.Dispose();
         desktopRefresh.Stop();
         windowSource?.RemoveHook(ObserveWindowMessage);
         desktopMonitor?.Dispose();
