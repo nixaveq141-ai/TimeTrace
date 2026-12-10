@@ -189,7 +189,7 @@ P1.1 的字段、状态和 SQLite 迁移结果见 [P1.1 活动数据模型](p11-
 
 今日活动和时长、待确认入口以及主窗口与托盘的状态同步见 [P1.9 验证记录](p19-today-overview.md)。
 
-报告周期取数、归属和动作筛选及证据预览见 [P2.1 验证记录](p21-report-preview.md)。内置模板、AI 主题编排和本地事实汇总见 [P2.2 验证记录](p22-report-generation.md)。成稿持久化、历史详情、来源跳转与中断重试见 [P2.3 验证记录](p23-report-history.md)。
+报告周期取数、归属和动作筛选及证据预览见 [P2.1 验证记录](p21-report-preview.md)。内置模板、AI 主题编排和本地事实汇总见 [P2.2 验证记录](p22-report-generation.md)。成稿持久化、历史详情、来源跳转与中断重试见 [P2.3 验证记录](p23-report-history.md)。编辑、另存、复制、导出和历史管理见 [P2.4 验证记录](p24-report-management.md)。
 
 ## 对标验收
 

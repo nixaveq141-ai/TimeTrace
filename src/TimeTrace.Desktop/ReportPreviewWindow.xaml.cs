@@ -24,7 +24,7 @@ public partial class ReportPreviewWindow : Window
         this.zone = zone;
         this.generateReport = generateReport;
         this.retry = retry;
-        unfinished = retry?.Report;
+        unfinished = retry is { AsNew: false } ? retry.Report : null;
         InitializeComponent();
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
         ReferenceDate.SelectedDate = StartDate.SelectedDate = today;

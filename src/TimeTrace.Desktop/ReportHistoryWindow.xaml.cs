@@ -28,6 +28,7 @@ public partial class ReportHistoryWindow : Window
         this.retryReport = retryReport;
         this.showSource = showSource;
         InitializeComponent();
+        InitializeFilters();
         Activated += (_, _) => Refresh();
         Closed += (_, _) => closed = true;
     }
@@ -45,11 +46,14 @@ public partial class ReportHistoryWindow : Window
         ListStatus.Text = "正在读取报告…";
         try
         {
-            var reports = await Task.Run(() => history.ListReports());
+            var requested = filter;
+            var reports = await Task.Run(() => history.ListReports(requested.Query));
             if (closed || version != listRevision) return;
+            if (requested == DefaultFilter) SetTemplateOptions(reports.Select(item => item.TemplateVersion));
             var selectedId = (Reports.SelectedItem as HistoryRow)?.Item.Id;
             var active = activeReport();
-            var rows = reports.Select(item => new HistoryRow(item, TemplateLabel(item.TemplateVersion),
+            var rows = reports.Where(item => requested.Active is null || (item.Id == active) == requested.Active)
+                .Select(item => new HistoryRow(item, item.Title ?? TemplateLabel(item.TemplateVersion), TemplateLabel(item.TemplateVersion),
                 FormatRange(item.Start, item.End, StoredZone(item.TimeZone)),
                 item.GeneratedAt is { } generated ? Clock(generated, TimeZoneInfo.Local) : "—",
                 StatusLabel(item.Status, active == item.Id))).ToArray();
@@ -57,7 +61,8 @@ public partial class ReportHistoryWindow : Window
             Reports.ItemsSource = rows;
             Reports.SelectedItem = rows.FirstOrDefault(row => row.Item.Id == selectedId) ?? rows.FirstOrDefault();
             updatingList = false;
-            ListStatus.Text = rows.Length == 0 ? "还没有报告。请从「今日概览」生成一份报告。" : $"共 {rows.Length} 份报告或生成任务。";
+            ListStatus.Text = rows.Length > 0 ? $"共 {rows.Length} 份报告或生成任务。" :
+                requested == DefaultFilter ? "还没有报告。请从「今日概览」生成一份报告。" : "没有符合筛选条件的报告。";
             await ReloadDetailAsync();
         }
         catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
@@ -74,8 +79,9 @@ public partial class ReportHistoryWindow : Window
     private async Task ReloadDetailAsync()
     {
         var version = ++detailRevision;
-        retry = null;
-        RetryButton.IsEnabled = false;
+        retry = regenerate = null;
+        selectedReport = null;
+        UpdateReportActions();
         ReportMetadata.Text = DetailStatus.Text = "";
         Body.Clear();
         Sources.ItemsSource = null;
@@ -103,6 +109,7 @@ public partial class ReportHistoryWindow : Window
     private void Display(StoredReport stored)
     {
         var report = stored.Report;
+        selectedReport = report;
         var selection = ReadSelection(report.FilterJson);
         var isActive = activeReport() == report.Id;
         var status = StatusLabel(report.Status, isActive);
@@ -118,21 +125,23 @@ public partial class ReportHistoryWindow : Window
             ?? selection?.Category ?? "全部";
         var action = selection?.ActionLabel ?? selection?.ActionId ?? "全部";
         var pending = selection is null ? "—" : selection.IncludePending ? "纳入" : "排除";
-        ReportMetadata.Text = $"{period} · {TemplateLabel(report.TemplateVersion)} · {status} · {report.TimeZone}\n" +
+        ReportMetadata.Text = $"{DisplayTitle(report)} · {period} · {status} · {report.TimeZone}\n" +
             $"{FormatRange(report.Start, report.End, StoredZone(report.TimeZone))}（结束时间不含）\n" +
             $"归属 {category} · 动作 {action} · 待确认 {pending}";
-        Body.Text = report.Body.Length > 0 ? report.Body : "此任务还没有保存成稿。";
+        Body.Text = report.Status == ReportStatuses.Completed || report.Body.Length > 0 ? report.Body : "此任务还没有保存成稿。";
         Sources.ItemsSource = stored.Sources.Select(source => new SourceRow(
             source.ActivityId, source.Number?.ToString(CultureInfo.InvariantCulture) ?? "—",
             source.CurrentSummary ?? source.ActivityId ?? "—", source.ActivityRevision,
             source.ActivityId is null ? "已删除" : source.CurrentRevision > source.ActivityRevision ? "已修订" : "可查看")).ToArray();
         DetailTabs.IsEnabled = true;
-        if (!isActive && report.AttemptId is not null && (report.Status is ReportStatuses.Failed or ReportStatuses.Generating) &&
-            selection is not null && ReadTemplate(report.TemplateVersion) is { } template)
+        if (!isActive && selection is not null && ReadTemplate(report.TemplateVersion) is { } template)
         {
-            retry = new ReportRetry(report, selection, template);
-            RetryButton.IsEnabled = true;
+            if (report.Status == ReportStatuses.Completed)
+                regenerate = new ReportRetry(report, selection, template, AsNew: true);
+            else if (report.AttemptId is not null && report.Status is ReportStatuses.Failed or ReportStatuses.Generating)
+                retry = new ReportRetry(report, selection, template);
         }
+        UpdateReportActions();
     }
 
     private void SourceChanged(object sender, RoutedEventArgs args) =>
@@ -211,6 +220,6 @@ public partial class ReportHistoryWindow : Window
     private static string Clock(DateTimeOffset time, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(time, zone).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
 
-    private sealed record HistoryRow(ReportListItem Item, string Template, string Range, string Generated, string Status);
+    private sealed record HistoryRow(ReportListItem Item, string Title, string Template, string Range, string Generated, string Status);
     private sealed record SourceRow(string? ActivityId, string Number, string Summary, int Revision, string Status);
 }

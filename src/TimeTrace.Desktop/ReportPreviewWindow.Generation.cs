@@ -5,7 +5,7 @@ using FilterOption = TimeTrace.Desktop.ActivityTimelineWindow.FilterOption;
 
 namespace TimeTrace.Desktop;
 
-internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template);
+internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template, bool AsNew = false);
 
 public partial class ReportPreviewWindow
 {
@@ -41,8 +41,12 @@ public partial class ReportPreviewWindow
         var action = (FilterOption)Action.SelectedItem;
         var selection = retry?.Selection ?? new ReportSelection(((PeriodOption)Period.SelectedItem).Value,
             Selected(Category.SelectedItem), action.Value, action.Value is null ? null : action.Label, IncludePending.IsChecked == true);
-        var report = new ReportRecord(Guid.NewGuid().ToString("N"), preview.Range.Start, preview.Range.End, zone.Id,
-            JsonSerializer.Serialize(selection), TemplateVersion(template), "", ReportStatuses.Generating);
+        var localStart = TimeZoneInfo.ConvertTime(preview.Range.Start, zone);
+        var report = new ReportRecord(Guid.NewGuid().ToString("N"), preview.Range.Start, preview.Range.End,
+            retry?.Report.TimeZone ?? zone.Id, JsonSerializer.Serialize(selection), TemplateVersion(template), "", ReportStatuses.Generating)
+        {
+            Title = $"{ReportDraft.TemplateLabel(template)} · {localStart:yyyy-MM-dd}"
+        };
         if (unfinished is { } prior && prior.Start == report.Start && prior.End == report.End &&
             prior.FilterJson == report.FilterJson && prior.TemplateVersion == report.TemplateVersion)
             report = report with { Id = prior.Id, AttemptId = prior.AttemptId };
@@ -158,7 +162,7 @@ public partial class ReportPreviewWindow
         }
         IncludePending.IsChecked = item.Selection.IncludePending;
         TemplatePicker.SelectedIndex = (int)item.Template;
-        Title = "重试报告 · TimeTrace";
+        Title = item.AsNew ? "重新生成并另存 · TimeTrace" : "重试报告 · TimeTrace";
         SetGenerating(false);
     }
 

@@ -115,7 +115,7 @@ public sealed partial class SqliteHistory
     {
         if (string.IsNullOrWhiteSpace(title) || title.Length > 120 || title.Contains('\r') || title.Contains('\n'))
             throw new ArgumentException("请输入 1 至 120 个字符的单行标题。", nameof(title));
-        ArgumentException.ThrowIfNullOrWhiteSpace(body);
+        ArgumentNullException.ThrowIfNull(body);
 
         using var connection = Open();
         using var command = Command(connection, null, """
