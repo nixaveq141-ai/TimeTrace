@@ -44,10 +44,11 @@ public sealed class TodayOverviewTests : IDisposable
         Assert.Equal(1, before.NeedsReviewCount);
         Assert.Equal(2, before.Timeline.Slices.Count(slice => slice.Status == ActivityStatuses.NeedsReview));
 
-        Assert.True(history.TryReviseActivity("review", 1, Changes(2, 12, ActivityCategories.Study)));
+        Assert.True(history.TryReviseActivity("review", 1, Changes(2, 12, ActivityCategories.Other)));
         var edited = history.GetTodayOverview(now, Zone);
         Assert.Equal(0, edited.NeedsReviewCount);
-        Assert.True(edited.Timeline.ByCategory.ContainsKey(ActivityCategories.Study));
+        Assert.Equal(TimeSpan.FromMinutes(10), edited.Timeline.ByCategory[ActivityCategories.Other]);
+        Assert.Single(history.QueryActivities(category: ActivityCategories.Other));
 
         Assert.True(history.TryDeleteActivity("review", 2));
         Assert.Equal(1, history.GetTodayOverview(now, Zone).ActivityCount);

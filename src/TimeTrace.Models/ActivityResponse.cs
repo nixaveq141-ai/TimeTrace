@@ -7,7 +7,8 @@ internal static class ActivityResponse
 {
     private static readonly Dictionary<string, ActivityTag> Tags = BuiltInActivityTags.All
         .Where(tag => tag.Id != "taking-a-break").ToDictionary(tag => tag.Id, StringComparer.Ordinal);
-    private static readonly string[] Categories = [ActivityCategories.Work, ActivityCategories.Study, ActivityCategories.Life, "Unknown"];
+    private static readonly string[] Categories =
+        [ActivityCategories.Work, ActivityCategories.Study, ActivityCategories.Life, ActivityCategories.Other, "Unknown"];
     private static readonly string[] Fields = ["category", "actions", "summary", "evidence", "needsReview"];
 
     internal static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new
@@ -32,9 +33,10 @@ internal static class ActivityResponse
         或正在学习的讲义时归 Study，即使当前在编辑代码。明确显示客户任务、团队项目或办公任务时归 Work。
         游戏对局、操作游戏角色、观看明显的娱乐视频或购物归 Life。并排出现不同内容时，以主要任务的证据判断。
         不能仅凭编辑器或浏览器界面归为 Work；同一个应用里的上一条归属不能覆盖当前画面的任务线索。
-        分类示例：在编辑器中修复客户报表筛选代码 → Work。在同一编辑器中实现数据结构课程作业 → Study。
-        主要任务有明确证据时用 needsReview=false。只有加载、空白、通用标题或无法分辨主要任务时，
-        用 Unknown、空 actions 和 needsReview=true。
+        分类示例：修复客户报表筛选代码 → Work；实现数据结构课程作业、阅读并理解正态分布的数学公式 → Study。
+        能看到有活动，但用途无法判定（如只看到打开多个标签页、用途不明的聊天或音乐制作）时，用 Other 和 needsReview=false。
+        只有黑屏、空白画面、锁屏或仅有加载提示等缺少可见活动时，用 Unknown、空 actions 和 needsReview=true。
+        主要任务有明确证据时用 needsReview=false。
         summary 用一句简体中文概括可见操作，evidence 写支持该归属的画面线索。省略姓名、账号、密钥、完整标题及逐字引用，
         不推断完成、交付或成果。actions 最多四项，只使用允许的 ID，没有明确动作就用空数组。
         输出格式：
@@ -79,9 +81,15 @@ internal static class ActivityResponse
 
             // A small model can describe an explicit task correctly while selecting an inconsistent label.
             var visiblePurpose = ExplicitPurpose(evidence);
-            var needsReview = review.GetBoolean() || category == "Unknown" || visiblePurpose == ActivityCategories.Unclassified;
-            category = visiblePurpose ?? category;
-            return new ActivityRecognition(needsReview ? ActivityCategories.Unclassified : category,
+            if (visiblePurpose == ActivityCategories.Unclassified)
+                return new ActivityRecognition(ActivityCategories.Other, tags, summary, evidence, false);
+            if (visiblePurpose is not null || IsStudyingFormula(summary + " " + evidence))
+                return new ActivityRecognition(visiblePurpose ?? ActivityCategories.Study, tags, summary, evidence, false);
+
+            var uncertain = review.GetBoolean() || category == "Unknown";
+            var needsReview = (uncertain || category == ActivityCategories.Other) && NoActivityTerms.Any(term =>
+                summary.Contains(term, StringComparison.Ordinal) || evidence.Contains(term, StringComparison.Ordinal));
+            return new ActivityRecognition(needsReview ? ActivityCategories.Unclassified : uncertain ? ActivityCategories.Other : category,
                 needsReview ? [] : tags, summary, evidence, needsReview);
         }
         catch (JsonException)
@@ -109,6 +117,14 @@ internal static class ActivityResponse
         (ActivityCategories.Study, ["课程作业", "课后习题", "课堂练习", "课后作业"]),
         (ActivityCategories.Life, ["游戏对局", "休闲对局", "操控游戏角色"])
     ];
+
+    private static readonly string[] NoActivityTerms =
+        ["黑屏", "黑色画面", "空白画面", "空白屏幕", "锁屏", "正在加载", "加载提示", "没有可见内容", "无可见活动"];
+    private static readonly string[] FormulaStudyActions = ["阅读", "理解", "学习", "推导", "复习"];
+
+    private static bool IsStudyingFormula(string description) =>
+        (description.Contains("数学公式", StringComparison.Ordinal) || description.Contains("正态分布", StringComparison.Ordinal)) &&
+        FormulaStudyActions.Any(action => description.Contains(action, StringComparison.Ordinal));
 
     private static string Text(JsonElement field, int limit) =>
         field.ValueKind == JsonValueKind.String && field.GetString()?.Trim() is { Length: > 0 } text &&

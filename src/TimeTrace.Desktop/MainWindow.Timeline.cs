@@ -163,7 +163,8 @@ public partial class MainWindow
             $"活动观察时长 {FormatDuration(day.ActiveObservationDuration)}",
             $"工作 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Work))}",
             $"学习 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Study))}",
-            $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}"
+            $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}",
+            $"其他 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Other))}"
         };
         var coverage = day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
             .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}");

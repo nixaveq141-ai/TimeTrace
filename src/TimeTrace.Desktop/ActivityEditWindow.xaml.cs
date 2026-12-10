@@ -37,8 +37,8 @@ public partial class ActivityEditWindow : Window
         if (allowPoint) TimeHelp.Text += " 本条为采样点，可保留原时间或填写明确的起止时间。";
         CategoryInput.ItemsSource = ActivityTimelineWindow.CategoryOptions;
         CategoryInput.SelectedValuePath = nameof(ActivityTimelineWindow.FilterOption.Value);
-        CategoryInput.SelectedValue = activity?.Category is ActivityCategories.Work or ActivityCategories.Study or ActivityCategories.Life
-            ? activity.Category : ActivityCategories.Unclassified;
+        CategoryInput.SelectedValue = ActivityCategories.IsClassified(activity?.Category)
+            ? activity!.Category : ActivityCategories.Unclassified;
 
         var tags = (activity?.Tags ?? []).Concat(BuiltInActivityTags.All).DistinctBy(tag => tag.Id).ToArray();
         TagsInput.ItemsSource = tags;

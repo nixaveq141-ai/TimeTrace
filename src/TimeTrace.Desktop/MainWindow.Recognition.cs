@@ -67,6 +67,7 @@ public partial class MainWindow
                 ActivityCategories.Work => "工作",
                 ActivityCategories.Study => "学习",
                 ActivityCategories.Life => "娱乐／生活",
+                ActivityCategories.Other => "其他",
                 _ => "待确认"
             };
             feedback = $"识别结果 · {label} · {recognition.Summary}";

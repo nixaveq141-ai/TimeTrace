@@ -13,7 +13,8 @@ public partial class ActivityTimelineWindow : Window
     internal static readonly FilterOption[] CategoryOptions =
     [
         new(ActivityCategories.Work, "工作"), new(ActivityCategories.Study, "学习"),
-        new(ActivityCategories.Life, "娱乐／生活"), new(ActivityCategories.Unclassified, "未归类")
+        new(ActivityCategories.Life, "娱乐／生活"), new(ActivityCategories.Other, "其他"),
+        new(ActivityCategories.Unclassified, "未归类")
     ];
 
     private static readonly FilterOption All = new(null, "全部");

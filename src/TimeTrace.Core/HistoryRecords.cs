@@ -7,7 +7,10 @@ public static class ActivityCategories
     public const string Work = "Work";
     public const string Study = "Study";
     public const string Life = "Life";
+    public const string Other = "Other";
     public const string Unclassified = "Unclassified";
+
+    public static bool IsClassified(string? category) => category is Work or Study or Life or Other;
 }
 
 public static class ActivityStatuses

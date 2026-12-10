@@ -45,9 +45,10 @@ public sealed class StructuredRecognitionTests
     [InlineData("Work", false, "Work")]
     [InlineData("Study", false, "Study")]
     [InlineData("Life", false, "Life")]
-    [InlineData("Unknown", false, "Unclassified")]
-    [InlineData("Work", true, "Unclassified")]
-    public void ReadsValidatedCategoriesAndDowngradesUncertainEvidence(string category, bool review, string expected)
+    [InlineData("Other", false, "Other")]
+    [InlineData("Unknown", false, "Other")]
+    [InlineData("Work", true, "Other")]
+    public void ReadsValidatedCategoriesAndGroupsUncertainVisibleActivityAsOther(string category, bool review, string expected)
     {
         var result = ActivityResponse.Parse($$"""
             {"category":"{{category}}","actions":["coding","coding"],"summary":"编辑代码。","evidence":"编辑器显示具体任务。","needsReview":{{(review ? "true" : "false")}}}
@@ -71,13 +72,26 @@ public sealed class StructuredRecognitionTests
     [Theory]
     [InlineData("Work", "编辑器中有数据结构课程作业。", "Study")]
     [InlineData("Study", "画面显示客户报表的筛选任务。", "Work")]
-    [InlineData("Work", "同时可见客户报表和课堂练习。", "Unclassified")]
+    [InlineData("Work", "同时可见客户报表和课堂练习。", "Other")]
     public void CrossChecksExplicitPurposeAgainstTheSelectedLabel(string category, string evidence, string expected)
     {
         var result = ActivityResponse.Parse($$"""
             {"category":"{{category}}","actions":[],"summary":"编辑代码。","evidence":"{{evidence}}","needsReview":false}
             """);
         Assert.Equal(expected, result.Category);
+    }
+
+    [Theory]
+    [InlineData("阅读和理解正态分布的数学公式。", "页面上显示了公式。", "Study", false)]
+    [InlineData("正在进行音乐制作。", "打开音乐编辑器，无法确定用途。", "Other", false)]
+    [InlineData("黑屏，无法判断当前任务。", "没有可见内容。", "Unclassified", true)]
+    public void RoutesAmbiguousModelAnswersUsingTheirVisibleEvidence(string summary, string evidence, string category, bool review)
+    {
+        var result = ActivityResponse.Parse($$"""
+            {"category":"Unknown","actions":[],"summary":"{{summary}}","evidence":"{{evidence}}","needsReview":true}
+            """);
+        Assert.Equal(category, result.Category);
+        Assert.Equal(review, result.NeedsReview);
     }
 
     [Fact]

@@ -161,7 +161,7 @@ public static class TimelineStatistics
 
     private static string GetStatus(ActivityRecord activity) =>
         activity.Status == ActivityStatuses.Completed &&
-        activity.Category is not (ActivityCategories.Work or ActivityCategories.Study or ActivityCategories.Life)
+        !ActivityCategories.IsClassified(activity.Category)
             ? ActivityStatuses.Unknown : activity.Status;
 
     private static TimelineSlice ToSlice(DateTimeOffset from, DateTimeOffset to, string status, string? application,

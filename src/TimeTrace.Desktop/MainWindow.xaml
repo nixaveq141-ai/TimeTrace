@@ -46,9 +46,13 @@
                         <TextBlock Text="学习" />
                         <TextBlock x:Name="OverviewStudy" Style="{StaticResource OverviewDuration}" Text="—" />
                     </StackPanel>
-                    <StackPanel MinWidth="145" Margin="0,0,0,6">
+                    <StackPanel MinWidth="145" Margin="0,0,12,6">
                         <TextBlock Text="娱乐／生活" />
                         <TextBlock x:Name="OverviewLife" Style="{StaticResource OverviewDuration}" Text="—" />
+                    </StackPanel>
+                    <StackPanel MinWidth="145" Margin="0,0,0,6">
+                        <TextBlock Text="其他" />
+                        <TextBlock x:Name="OverviewOther" Style="{StaticResource OverviewDuration}" Text="—" />
                     </StackPanel>
                 </WrapPanel>
                 <WrapPanel>

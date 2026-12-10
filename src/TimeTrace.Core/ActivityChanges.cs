@@ -9,7 +9,7 @@ public sealed record ActivityChanges(DateTimeOffset Start, DateTimeOffset End, s
     {
         if (End < Start || (!allowPoint && End == Start))
             throw new ArgumentException("结束时间应晚于开始时间。");
-        if (Category is not (ActivityCategories.Work or ActivityCategories.Study or ActivityCategories.Life or ActivityCategories.Unclassified))
+        if (!ActivityCategories.IsClassified(Category) && Category != ActivityCategories.Unclassified)
             throw new ArgumentException("请选择有效的活动归属。");
         if (Summary.Trim().Length is < 1 or > 500)
             throw new ArgumentException("请填写 1–500 字的活动摘要。");

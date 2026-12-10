@@ -108,6 +108,7 @@ public partial class MainWindow
         OverviewWork.Text = OverviewDuration(categories.GetValueOrDefault(ActivityCategories.Work));
         OverviewStudy.Text = OverviewDuration(categories.GetValueOrDefault(ActivityCategories.Study));
         OverviewLife.Text = OverviewDuration(categories.GetValueOrDefault(ActivityCategories.Life));
+        OverviewOther.Text = OverviewDuration(categories.GetValueOrDefault(ActivityCategories.Other));
         OverviewActivityCount.Text = $"今日活动 {overview.ActivityCount} 条";
         OverviewReviewButton.Content = $"待确认 {overview.NeedsReviewCount} 条";
         OverviewReviewButton.IsEnabled = overview.NeedsReviewCount > 0;
@@ -129,7 +130,7 @@ public partial class MainWindow
 
     private void ClearOverview(string message)
     {
-        OverviewWork.Text = OverviewStudy.Text = OverviewLife.Text = "—";
+        OverviewWork.Text = OverviewStudy.Text = OverviewLife.Text = OverviewOther.Text = "—";
         OverviewActivityCount.Text = OverviewCoverage.Text = "";
         OverviewReviewButton.Content = "待确认活动";
         OverviewReviewButton.IsEnabled = false;
