@@ -120,14 +120,13 @@ public sealed class ModelConnectionTest : IDisposable
         }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         if (prompt.Length > 12000) throw new ModelTestException(ModelTestIssue.ReportInputTooLarge);
         var answer = await SendChatAsync(profile, prompt, null, "", apiKey, beforeSend, cancellation,
-            systemInstructions: ReportOrganization.Instructions, outputTokens: 4096, localFormat: ReportOrganization.Schema);
+            report: true);
         cancellation.ThrowIfCancellationRequested();
         return draft.Render(ReportOrganization.Parse(answer, draft.Topics));
     }
 
     private async Task<string?> SendChatAsync(ModelProfile profile, string prompt, string? image, string mediaType,
-        string? apiKey, Action? beforeSend, CancellationToken cancellation, bool structured = false,
-        string? systemInstructions = null, int? outputTokens = null, object? localFormat = null)
+        string? apiKey, Action? beforeSend, CancellationToken cancellation, bool structured = false, bool report = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profile.Model);
         var endpoint = ModelEndpoint.Parse(profile.Provider, profile.Endpoint);
@@ -157,7 +156,7 @@ public sealed class ModelConnectionTest : IDisposable
             message = new { role = "user", content };
         }
 
-        systemInstructions = structured ? ActivityResponse.Instructions : systemInstructions;
+        var systemInstructions = structured ? ActivityResponse.Instructions : report ? ReportOrganization.Instructions : null;
         var payload = new Dictionary<string, object>
         {
             ["model"] = profile.Model,
@@ -167,13 +166,15 @@ public sealed class ModelConnectionTest : IDisposable
         };
         if (isLocal)
         {
-            payload["options"] = new { num_predict = outputTokens ?? (structured ? 384 : 96), temperature = 0 };
+            payload["options"] = new { num_predict = report ? 4096 : structured ? 384 : 96, temperature = 0 };
             if (structured) payload["format"] = ActivityResponse.Schema;
-            else if (localFormat is not null) payload["format"] = localFormat;
+            else if (report) payload["format"] = ReportOrganization.Schema;
         }
         else
         {
-            payload["max_tokens"] = outputTokens ?? 512;
+            payload["max_tokens"] = report ? 4096 : 512;
+            if (report && endpoint.IdnHost == "api.siliconflow.cn" && profile.Model == "deepseek-ai/DeepSeek-V4.1-Flash")
+                payload["enable_thinking"] = false;
         }
         beforeSend?.Invoke();
         var response = await SendAsync(isLocal ? local : cloud, ModelEndpoint.Chat(profile.Provider, endpoint),

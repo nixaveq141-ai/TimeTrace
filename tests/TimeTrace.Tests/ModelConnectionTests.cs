@@ -20,6 +20,40 @@ public sealed class ModelConnectionTests
         ]}
         """;
 
+    [Theory]
+    [InlineData("https://api.siliconflow.cn/v1", "deepseek-ai/DeepSeek-V4.1-Flash", true, true)]
+    [InlineData("https://api.siliconflow.cn/v1", "another-model", true, false)]
+    [InlineData("https://example.com/v1", "deepseek-ai/DeepSeek-V4.1-Flash", true, false)]
+    [InlineData("https://api.siliconflow.cn/v1", "deepseek-ai/DeepSeek-V4.1-Flash", false, false)]
+    public async Task ThinkingIsDisabledOnlyForTheVerifiedCloudReportModel(string endpoint, string model,
+        bool report, bool disabled)
+    {
+        using var client = new ModelConnectionTest(UnusedHandler(), new TestHandler(async request =>
+        {
+            using var json = await ReadRequest(request);
+            Assert.Equal(disabled, json.RootElement.TryGetProperty("enable_thinking", out var value));
+            if (disabled) Assert.False(value.GetBoolean());
+            Assert.Equal(report ? 4096 : 512, json.RootElement.GetProperty("max_tokens").GetInt32());
+            return Reply(report ? """{"choices":[{"message":{"content":"[[1]]"}}]}""" :
+                """{"choices":[{"message":{"content":"阅读了队列课程资料。"}}]}""");
+        }));
+        var profile = new ModelProfile(ModelProvider.Cloud, endpoint, model, TestPassed: true);
+        var token = TestContext.Current.CancellationToken;
+        if (!report)
+        {
+            await client.RunAsync(profile, ModelTask.Report, cancellation: token);
+            return;
+        }
+
+        var at = DateTimeOffset.UnixEpoch;
+        var row = new ActivityRecord("sample", at, at.AddMinutes(1), "UTC", ActivityOrigins.Screenshot,
+            ActivityCategories.Study, "阅读队列课程资料", ActivityStatuses.Completed, []);
+        var preview = ReportPreview.Create(new ReportRange(at, at.AddHours(1)), [row], [], null, null, true);
+        var body = await client.GenerateReportAsync(profile, new ReportDraft(preview, ReportTemplate.Study, TimeZoneInfo.Utc),
+            "", null, () => { }, token);
+        Assert.Contains("阅读队列课程资料  [依据 1]", body);
+    }
+
     [Fact]
     public async Task LocalListAndTestsUseLoopbackAndOnlySendInstalledLocalModels()
     {
