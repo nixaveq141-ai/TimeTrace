@@ -23,6 +23,7 @@
             <Button x:Name="RecognizeNow" Content="立即识别" Margin="8,0,0,0" Padding="12,6"
                     IsEnabled="False" Click="RecognizeNowClicked" />
             <Button x:Name="TodayTimelineButton" Content="今日时间线" Margin="8,0,0,0" Padding="12,6" Click="OpenActivityTimeline" />
+            <Button x:Name="ReportPreviewButton" Content="生成报告" Margin="8,0,0,0" Padding="12,6" Click="OpenReportPreview" />
         </WrapPanel>
         <StackPanel x:Name="CaptureSelection" Visibility="Collapsed" Margin="0,12,0,0">
             <ListBox x:Name="CaptureTargetList" MaxHeight="180" DisplayMemberPath="Label"

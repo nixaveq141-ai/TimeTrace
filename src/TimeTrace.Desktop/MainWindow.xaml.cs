@@ -82,6 +82,7 @@ public partial class MainWindow : Window
                 }
                 modelWindow?.Close();
                 activityTimelineWindow?.Close();
+                reportPreviewWindow?.Close();
             }
 
             RefreshDesktopStatus();

@@ -36,6 +36,22 @@ public sealed partial class SqliteHistory
     {
         var (start, end) = TimelineStatistics.GetDayRange(date, zone);
         if (cutoff is { } limit && limit < end) end = limit < start ? start : limit;
+        var (observations, anchors, activities) = ReadTimelineEvidence(start, end, includeActivities, allowLeading: cutoff is null);
+        var day = new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
+        return new ActivityDay(day, activities, includeActivities && cutoff is null
+            ? TimelineStatistics.Project(start, end, observations, anchors, activities, mergeActivities: false) : []);
+    }
+
+    public ReportPreview GetReportPreview(ReportRange range, string? category = null, string? tagId = null, bool? includePending = null)
+    {
+        var (observations, anchors, activities) = ReadTimelineEvidence(range.Start, range.End, includePoints: true, allowLeading: true);
+        var slices = TimelineStatistics.Project(range.Start, range.End, observations, anchors, activities, mergeActivities: false);
+        return ReportPreview.Create(range, activities, slices, category, tagId, includePending ?? category is null);
+    }
+
+    private (List<TimelineObservation> Observations, List<TimelineAnchor> Anchors, IReadOnlyList<ActivityRecord> Activities)
+        ReadTimelineEvidence(DateTimeOffset start, DateTimeOffset end, bool includePoints, bool allowLeading)
+    {
         using var connection = Open();
         using var read = connection.BeginTransaction(deferred: true);
         (string Name, object? Value)[] range = [("$start", start.UtcTicks), ("$end", end.UtcTicks)];
@@ -56,10 +72,12 @@ public sealed partial class SqliteHistory
             WHERE o.end_utc > $start AND o.start_utc < $end AND e.occurred_utc >= $since AND e.occurred_utc < $anchorEnd
             """;
         var since = new DateTimeOffset(Math.Max(0, start.UtcTicks - TimelineStatistics.MaximumEvidenceAge.Ticks), TimeSpan.Zero);
-        var anchorEnd = cutoff is null ? end + TimelineStatistics.MaximumLeadingEstimate : end;
+        var anchorEnd = allowLeading
+            ? Math.Min(DateTimeOffset.MaxValue.UtcTicks, end.UtcTicks + TimelineStatistics.MaximumLeadingEstimate.Ticks)
+            : end.UtcTicks;
         var anchorRange = range.Append(("$since", (object?)since.UtcTicks))
-            .Append(("$anchorEnd", anchorEnd.UtcTicks)).ToArray();
-        var pointFilter = includeActivities ? " OR (a.start_utc = a.end_utc AND a.start_utc >= $start AND a.start_utc < $end)" : "";
+            .Append(("$anchorEnd", anchorEnd)).ToArray();
+        var pointFilter = includePoints ? " OR (a.start_utc = a.end_utc AND a.start_utc >= $start AND a.start_utc < $end)" : "";
         var activities = ReadActivities(connection, read, """
             (a.end_utc > a.start_utc AND a.start_utc < $end AND a.end_utc > $start) OR
             a.id IN (SELECT e.activity_id
@@ -86,8 +104,6 @@ public sealed partial class SqliteHistory
             }
         }
 
-        var day = new TimelineDay(date, TimelineStatistics.Project(start, end, observations, anchors, activities));
-        return new ActivityDay(day, activities, includeActivities && cutoff is null
-            ? TimelineStatistics.Project(start, end, observations, anchors, activities, mergeActivities: false) : []);
+        return (observations, anchors, activities);
     }
 }

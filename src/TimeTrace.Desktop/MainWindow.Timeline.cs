@@ -171,7 +171,7 @@ public partial class MainWindow
         return $"{day.Date:yyyy-MM-dd} · {zone.DisplayName}\n{string.Join(" · ", totals)}\n{string.Join(" · ", coverage)}";
     }
 
-    private static string FormatDuration(TimeSpan duration) => $"{(long)duration.TotalHours} 小时 {duration.Minutes} 分 {duration.Seconds} 秒";
+    internal static string FormatDuration(TimeSpan duration) => $"{(long)duration.TotalHours} 小时 {duration.Minutes} 分 {duration.Seconds} 秒";
 
     internal static string TimelineStatusLabel(string status) => status switch
     {
