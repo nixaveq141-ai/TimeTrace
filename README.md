@@ -30,6 +30,8 @@ TimeTrace 是 Windows 桌面活动记录与报告工具。产品范围、标签�
 
 点击「报告历史」查看本机保存的成稿、生成状态和活动依据。可定位原活动，在同一任务中重试失败或中断的生成。历史报告支持编辑标题和正文、复制、导出 Markdown／TXT、查找和删除。重新生成可另存一份。 [P2.3 报告历史](docs/p23-report-history.md) · [P2.4 报告管理](docs/p24-report-management.md)
 
+P2 四种周期、本地与本机 AI 生成、引用和失败恢复已使用同一套合成活动验收。真实外部云端仍待使用已授权的报告模型复测。 [P2 报告闭环验收](docs/p2-report-acceptance.md)
+
 ## 排除应用
 
 展开主窗口的「排除应用」，每行填写一个可执行文件名，例如 `notepad.exe`，再点「保存排除规则」。名称忽略大小写，`.exe` 后缀可省略。保存空列表可清除规则。规则保存在当前 Windows 用户的 `%LOCALAPPDATA%\TimeTrace\excluded-applications.txt`，重启后重新加载。规则无法读取或最近修改尚未保存时，截图入口会禁用。

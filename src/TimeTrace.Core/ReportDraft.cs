@@ -5,8 +5,8 @@ namespace TimeTrace.Core;
 
 public enum ReportTemplate { Work, Study, TimeDistribution }
 
-public sealed record ReportTopic(int Number, string Section, string Category, DateOnly Day, string Summary,
-    IReadOnlyList<string> Actions, IReadOnlyList<int> Sources);
+public sealed record ReportTopic(int Number, string Section, string Category, IReadOnlyList<DateOnly> Days, string Summary,
+    IReadOnlyList<string> Actions, IReadOnlyList<int> Sources, bool HasUserRecord);
 
 public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, TimeZoneInfo zone)
 {
@@ -22,14 +22,16 @@ public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, 
     public IReadOnlyList<ReportTopic> Topics { get; } = preview.Evidence
         .Select((row, index) => (row, Source: index + 1))
         .GroupBy(item => (
-            Day: DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.row.FirstInRange, zone).DateTime),
             Section: SectionFor(template, item.row.Activity),
             item.row.Activity.Category,
             Summary: OneLine(item.row.Activity.Summary)))
-        .Select((group, index) => new ReportTopic(index + 1, group.Key.Section, group.Key.Category, group.Key.Day,
+        .Select((group, index) => new ReportTopic(index + 1, group.Key.Section, group.Key.Category,
+            group.Select(item => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(item.row.FirstInRange, zone).DateTime))
+                .Distinct().Order().ToArray(),
             group.Key.Summary, group.SelectMany(item => item.row.Activity.Tags).Select(tag => OneLine(tag.Name))
                 .Distinct(StringComparer.Ordinal).ToArray(),
-            group.Select(item => item.Source).ToArray())).ToArray();
+            group.Select(item => item.Source).ToArray(),
+            group.Any(item => item.row.Activity.Origin == ActivityOrigins.Manual || item.row.Activity.IsUserRevised))).ToArray();
 
     public string Render(IReadOnlyList<IReadOnlyList<ReportTopic>>? organized = null)
     {
@@ -66,19 +68,19 @@ public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, 
             }
         }
 
-        var groups = organized ?? GroupRepeatedTopics(Topics);
+        var groups = organized ?? SeparateTopics(Topics).ToArray();
         foreach (var section in groups.GroupBy(group => group[0].Section)
                      .OrderBy(group => group.Key == "待确认记录"))
         {
             output.AppendLine().AppendLine(section.Key);
             foreach (var group in section)
             {
-                var activities = string.Join("；", group.Select(topic => topic.Summary).Distinct(StringComparer.Ordinal));
+                var activities = string.Join("；", group.Select(topic => topic.HasUserRecord ? $"〔含人工记录〕{topic.Summary}" : topic.Summary));
                 var actions = string.Join("、", group.SelectMany(topic => topic.Actions).Distinct(StringComparer.Ordinal));
                 var sources = string.Join("、", group.SelectMany(topic => topic.Sources).Order());
                 var actionText = actions.Length == 0 ? "" : $"（{actions}）";
                 var dates = Template == ReportTemplate.TimeDistribution
-                    ? string.Join("、", group.Select(topic => topic.Day).Distinct().Order()
+                    ? string.Join("、", group.SelectMany(topic => topic.Days).Distinct().Order()
                         .Select(day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))) + " · "
                     : "";
                 output.AppendLine($"• {dates}{activities}{actionText}  [依据 {sources}]");
@@ -87,9 +89,8 @@ public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, 
         return output.ToString();
     }
 
-    public static IReadOnlyList<IReadOnlyList<ReportTopic>> GroupRepeatedTopics(IEnumerable<ReportTopic> topics) =>
-        topics.GroupBy(topic => (topic.Section, topic.Category, topic.Summary))
-            .Select(group => (IReadOnlyList<ReportTopic>)group.ToArray()).ToArray();
+    public static IEnumerable<IReadOnlyList<ReportTopic>> SeparateTopics(IEnumerable<ReportTopic> topics) =>
+        topics.Select(topic => (IReadOnlyList<ReportTopic>)[topic]);
 
     private string Clock(DateTimeOffset instant) =>
         TimeZoneInfo.ConvertTime(instant, zone).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);

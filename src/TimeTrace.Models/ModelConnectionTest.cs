@@ -116,7 +116,7 @@ public sealed class ModelConnectionTest : IDisposable
         {
             template = ReportDraft.TemplateLabel(draft.Template),
             requirements,
-            topics = draft.Topics.Select(topic => new { topic.Number, topic.Section, topic.Category, topic.Day, topic.Summary, topic.Actions })
+            topics = draft.Topics.Select(topic => new { topic.Number, topic.Section, topic.Category, topic.Days, topic.Summary, topic.Actions })
         }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         if (prompt.Length > 12000) throw new ModelTestException(ModelTestIssue.ReportInputTooLarge);
         var answer = await SendChatAsync(profile, prompt, null, "", apiKey, beforeSend, cancellation,

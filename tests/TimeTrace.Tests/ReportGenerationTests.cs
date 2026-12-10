@@ -55,6 +55,33 @@ public sealed class ReportGenerationTests
         Assert.DoesNotContain("[依据 1、2、3]", text);
     }
 
+    [Fact]
+    public void LongReportsCollapseIdenticalTopicsAndCheckModelGroupings()
+    {
+        var range = new ReportRange(Start, Start.AddDays(3));
+        ActivityRecord[] activities =
+        [
+            Record("a", 0, ActivityCategories.Work, "查看部署文档修订"),
+            Record("b", 5, ActivityCategories.Work, "记录客户发票的核对问题"),
+            Record("c", 1440, ActivityCategories.Work, "查看部署文档修订"),
+            Record("d", 1460, ActivityCategories.Work, "核对部署文档中的回滚步骤"),
+            Record("e", 1480, ActivityCategories.Work, "人工补录：已提交回滚说明") with { Origin = ActivityOrigins.Manual }
+        ];
+        var preview = ReportPreview.Create(range, activities, [], null, null, true);
+        var draft = new ReportDraft(preview, ReportTemplate.TimeDistribution, TimeZoneInfo.Utc);
+        var deployment = draft.Topics[0];
+        Assert.Equal([1, 3], deployment.Sources);
+        Assert.Equal([new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8)], deployment.Days);
+
+        var organization = ReportOrganization.Parse("[[1,2,3],[4]]", draft.Topics);
+        Assert.Equal([1, 3], organization[0].Select(topic => topic.Number));
+        Assert.Equal(2, Assert.Single(organization[1]).Number);
+        var body = draft.Render(organization);
+        Assert.Contains("2026-12-07、2026-12-08 · 查看部署文档修订；核对部署文档中的回滚步骤  [依据 1、3、4]", body);
+        Assert.Contains("记录客户发票的核对问题  [依据 2]", body);
+        Assert.Contains("〔含人工记录〕人工补录：已提交回滚说明  [依据 5]", body);
+    }
+
     private static ReportPreview Preview()
     {
         var range = new ReportRange(Start, Start.AddHours(1));
@@ -71,6 +98,6 @@ public sealed class ReportGenerationTests
 
     private static ActivityRecord Record(string id, int minute, string category, string summary,
         ActivityTag[]? tags = null) => new(id, Start.AddMinutes(minute), Start.AddMinutes(minute + 10),
-        "UTC", ActivityOrigins.Manual, category, summary,
+        "UTC", ActivityOrigins.Screenshot, category, summary,
         category == ActivityCategories.Unclassified ? ActivityStatuses.NeedsReview : ActivityStatuses.Completed, tags ?? []);
 }
