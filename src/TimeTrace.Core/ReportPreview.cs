@@ -52,12 +52,15 @@ public sealed record ReportEvidence(ActivityRecord Activity, DateTimeOffset Firs
 public sealed record ReportPreview(ReportRange Range, IReadOnlyList<ReportEvidence> Evidence, int PendingCount,
     IReadOnlyDictionary<string, TimeSpan> ByCategory, IReadOnlyList<ActivityTag> ActionTags)
 {
+    public IReadOnlyDictionary<string, TimeSpan> ByStatus { get; private init; } = new Dictionary<string, TimeSpan>();
+
     public int IncludedPendingCount => Evidence.Count(item => item.Activity.Status == ActivityStatuses.NeedsReview);
 
     public static ReportPreview Create(ReportRange range, IEnumerable<ActivityRecord> activities,
         IEnumerable<TimelineSlice> individualSlices, string? category, string? tagId, bool includePending)
     {
-        var coverage = individualSlices.Where(slice => slice.Status is ActivityStatuses.Completed or ActivityStatuses.NeedsReview)
+        var slices = individualSlices.ToArray();
+        var coverage = slices.Where(slice => slice.Status is ActivityStatuses.Completed or ActivityStatuses.NeedsReview)
             .SelectMany(slice => slice.ActivityIds.Select(id => (id, slice)))
             .GroupBy(item => item.id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => (
@@ -97,6 +100,9 @@ public sealed record ReportPreview(ReportRange Range, IReadOnlyList<ReportEviden
             .ToDictionary(group => group.Key, group => TimeSpan.FromTicks(group.Sum(row => row.EstimatedDuration.Ticks)),
                 StringComparer.Ordinal);
         return new(range, evidence.OrderBy(row => row.FirstInRange).ThenBy(row => row.Activity.Id, StringComparer.Ordinal).ToArray(),
-            pendingCount, totals, actionTags.Values.OrderBy(tag => tag.Name, StringComparer.CurrentCulture).ToArray());
+            pendingCount, totals, actionTags.Values.OrderBy(tag => tag.Name, StringComparer.CurrentCulture).ToArray())
+        {
+            ByStatus = new TimelineDay(default, slices).ByStatus
+        };
     }
 }

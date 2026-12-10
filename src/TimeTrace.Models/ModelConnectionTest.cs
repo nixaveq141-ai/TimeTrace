@@ -9,7 +9,7 @@ namespace TimeTrace.Models;
 public enum ModelTestIssue
 {
     CannotConnect, MissingModel, NoVision, LocalUnverified, InvalidKey, Timeout, RateLimited,
-    Rejected, InvalidResponse, Redirect
+    Rejected, InvalidResponse, Redirect, ReportInputTooLarge
 }
 
 public sealed class ModelTestException(ModelTestIssue issue) : Exception(issue.ToString())
@@ -106,8 +106,28 @@ public sealed class ModelConnectionTest : IDisposable
         return ActivityResponse.Parse(answer);
     }
 
+    public async Task<string> GenerateReportAsync(ModelProfile profile, ReportDraft draft,
+        string requirements, string? apiKey, Action beforeSend, CancellationToken cancellation)
+    {
+        if (!profile.TestPassed || profile.Provider == ModelProvider.None)
+            throw new ArgumentException("请先保存已通过测试的报告模型。");
+
+        var prompt = JsonSerializer.Serialize(new
+        {
+            template = ReportDraft.TemplateLabel(draft.Template),
+            requirements,
+            topics = draft.Topics.Select(topic => new { topic.Number, topic.Section, topic.Category, topic.Day, topic.Summary, topic.Actions })
+        }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        if (prompt.Length > 12000) throw new ModelTestException(ModelTestIssue.ReportInputTooLarge);
+        var answer = await SendChatAsync(profile, prompt, null, "", apiKey, beforeSend, cancellation,
+            systemInstructions: ReportOrganization.Instructions, outputTokens: 4096, localFormat: ReportOrganization.Schema);
+        cancellation.ThrowIfCancellationRequested();
+        return draft.Render(ReportOrganization.Parse(answer, draft.Topics));
+    }
+
     private async Task<string?> SendChatAsync(ModelProfile profile, string prompt, string? image, string mediaType,
-        string? apiKey, Action? beforeSend, CancellationToken cancellation, bool structured = false)
+        string? apiKey, Action? beforeSend, CancellationToken cancellation, bool structured = false,
+        string? systemInstructions = null, int? outputTokens = null, object? localFormat = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profile.Model);
         var endpoint = ModelEndpoint.Parse(profile.Provider, profile.Endpoint);
@@ -137,21 +157,23 @@ public sealed class ModelConnectionTest : IDisposable
             message = new { role = "user", content };
         }
 
+        systemInstructions = structured ? ActivityResponse.Instructions : systemInstructions;
         var payload = new Dictionary<string, object>
         {
             ["model"] = profile.Model,
             ["stream"] = false,
-            ["messages"] = structured
-                ? new[] { new { role = "system", content = ActivityResponse.Instructions }, message } : new[] { message }
+            ["messages"] = systemInstructions is not null
+                ? new[] { new { role = "system", content = systemInstructions }, message } : new[] { message }
         };
         if (isLocal)
         {
-            payload["options"] = new { num_predict = structured ? 384 : 96, temperature = 0 };
+            payload["options"] = new { num_predict = outputTokens ?? (structured ? 384 : 96), temperature = 0 };
             if (structured) payload["format"] = ActivityResponse.Schema;
+            else if (localFormat is not null) payload["format"] = localFormat;
         }
         else
         {
-            payload["max_tokens"] = 512;
+            payload["max_tokens"] = outputTokens ?? 512;
         }
         beforeSend?.Invoke();
         var response = await SendAsync(isLocal ? local : cloud, ModelEndpoint.Chat(profile.Provider, endpoint),

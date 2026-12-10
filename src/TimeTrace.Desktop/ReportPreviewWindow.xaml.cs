@@ -18,10 +18,11 @@ public partial class ReportPreviewWindow : Window
     private bool updating = true;
     private int revision;
 
-    internal ReportPreviewWindow(SqliteHistory history, TimeZoneInfo zone)
+    internal ReportPreviewWindow(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport)
     {
         this.history = history;
         this.zone = zone;
+        this.generateReport = generateReport;
         InitializeComponent();
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
         ReferenceDate.SelectedDate = StartDate.SelectedDate = today;
@@ -31,13 +32,20 @@ public partial class ReportPreviewWindow : Window
             new(ReportPeriod.Day, "日报"), new(ReportPeriod.Week, "周报"),
             new(ReportPeriod.Month, "月报"), new(ReportPeriod.Custom, "自定义")
         };
+        TemplatePicker.ItemsSource = Enum.GetValues<ReportTemplate>()
+            .Select(template => new TemplateOption(template, ReportDraft.TemplateLabel(template))).ToArray();
+        TemplatePicker.SelectedIndex = 0;
         Category.ItemsSource = new[] { All }.Concat(Categories);
         SetActionOptions([], null);
         Period.SelectedIndex = Category.SelectedIndex = 0;
         IncludePending.IsChecked = true;
         updating = false;
         Loaded += async (_, _) => await RefreshAsync();
-        Closed += (_, _) => revision++;
+        Closed += (_, _) =>
+        {
+            revision++;
+            generation?.Cancel();
+        };
     }
 
     private void PeriodChanged(object sender, RoutedEventArgs args)
@@ -153,12 +161,14 @@ public partial class ReportPreviewWindow : Window
 
     private void Display(ReportPreview preview)
     {
+        currentPreview = preview;
+        AiButton.IsEnabled = LocalButton.IsEnabled = preview.Evidence.Count > 0;
         RangeText.Text = $"{LocalClock(preview.Range.Start)} 至 {LocalClock(preview.Range.End)}（结束时间不含）";
         Totals.Text = string.Join(" · ", Categories.Select(option =>
             $"{option.Label} {MainWindow.FormatDuration(preview.ByCategory.GetValueOrDefault(option.Value!))}"));
         var count = $"纳入 {preview.Evidence.Count} 条 · 待确认 {preview.PendingCount} 条（纳入 {preview.IncludedPendingCount} 条）";
         PreviewStatus.Text = preview.Evidence.Count == 0 ? $"没有符合条件的活动。{count}" : count;
-        EvidenceRows.ItemsSource = preview.Evidence.Select(row => new PreviewRow(LocalClock(row.FirstInRange),
+        EvidenceRows.ItemsSource = preview.Evidence.Select((row, index) => new PreviewRow(index + 1, LocalClock(row.FirstInRange),
             Categories.FirstOrDefault(option => option.Value == row.Activity.Category)?.Label ?? "未归类",
             row.Activity.Summary, row.EstimatedDuration == TimeSpan.Zero ? "—" : MainWindow.FormatDuration(row.EstimatedDuration),
             row.Activity.Status == ActivityStatuses.NeedsReview ? "待确认" : "已记录", row.Activity)).ToArray();
@@ -166,6 +176,9 @@ public partial class ReportPreviewWindow : Window
 
     private void ClearResults()
     {
+        currentPreview = null;
+        AiButton.IsEnabled = LocalButton.IsEnabled = false;
+        ClearDraft();
         RangeText.Text = Totals.Text = SelectedEvidence.Text = "";
         EvidenceRows.ItemsSource = null;
     }
@@ -191,5 +204,5 @@ public partial class ReportPreviewWindow : Window
     }
 
     private sealed record PeriodOption(ReportPeriod Value, string Label);
-    private sealed record PreviewRow(string Start, string Category, string Summary, string Duration, string Status, ActivityRecord Activity);
+    private sealed record PreviewRow(int Number, string Start, string Category, string Summary, string Duration, string Status, ActivityRecord Activity);
 }

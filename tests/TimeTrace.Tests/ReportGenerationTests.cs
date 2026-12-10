@@ -1,0 +1,76 @@
+using TimeTrace.Core;
+using TimeTrace.Models;
+using Xunit;
+
+namespace TimeTrace.Tests;
+
+public sealed class ReportGenerationTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
+    private static readonly ActivityTag Practice = BuiltInActivityTags.All.Single(tag => tag.Id == "practice");
+
+    [Fact]
+    public void LocalReportsKeepDeduplicatedFactsAndStableSourceNumbers()
+    {
+        var preview = Preview();
+        var work = new ReportDraft(preview, ReportTemplate.Work, TimeZoneInfo.Utc).Render();
+        Assert.Contains("观察到的工作事项", work);
+        Assert.Contains("修订文档  [依据 1、2]", work);
+        Assert.Contains("待确认记录", work);
+        Assert.DoesNotContain("已完成", work);
+
+        var study = new ReportDraft(preview, ReportTemplate.Study, TimeZoneInfo.Utc).Render();
+        Assert.Contains("观察到的练习", study);
+        Assert.Contains("练习正态分布（做练习／刷题）  [依据 3]", study);
+
+        var time = new ReportDraft(preview, ReportTemplate.TimeDistribution, TimeZoneInfo.Utc).Render();
+        Assert.Contains("纳入活动 0 小时 30 分 0 秒", time);
+        Assert.Contains("未观察 0 小时 20 分 0 秒", time);
+        Assert.Contains("做练习／刷题  0 小时 10 分 0 秒", time);
+        Assert.Contains("2026-12-07 · 修订文档", time);
+    }
+
+    [Theory]
+    [InlineData("[[2],[1],[3]]", true)]
+    [InlineData("[[3],[1],[1]]", false)]
+    [InlineData("[[2],[1],[9]]", false)]
+    [InlineData("[[2],[1]]", true)]
+    [InlineData("[[2,1]]", true)]
+    [InlineData("[]", false)]
+    [InlineData("[[1],[2],[3],[]]", false)]
+    [InlineData("已交付文档", false)]
+    public void ModelCanOrderTopicsButMustUseOnlyTheFixedSources(string reply, bool valid)
+    {
+        var draft = new ReportDraft(Preview(), ReportTemplate.Work, TimeZoneInfo.Utc);
+        if (!valid)
+        {
+            var error = Assert.Throws<ModelTestException>(() => ReportOrganization.Parse(reply, draft.Topics));
+            Assert.Equal(ModelTestIssue.InvalidResponse, error.Issue);
+            return;
+        }
+
+        var text = draft.Render(ReportOrganization.Parse(reply, draft.Topics));
+        Assert.True(text.IndexOf("[依据 3]", StringComparison.Ordinal) < text.IndexOf("[依据 1、2]", StringComparison.Ordinal));
+        Assert.Contains("[依据 4]", text);
+        Assert.DoesNotContain("[依据 1、2、3]", text);
+    }
+
+    private static ReportPreview Preview()
+    {
+        var range = new ReportRange(Start, Start.AddHours(1));
+        ActivityRecord[] activities =
+        [
+            Record("a", 0, ActivityCategories.Work, "修订文档"),
+            Record("b", 10, ActivityCategories.Work, "修订文档"),
+            Record("c", 20, ActivityCategories.Study, "练习正态分布", [Practice]),
+            Record("d", 30, ActivityCategories.Unclassified, "内容待核对")
+        ];
+        var slices = TimelineStatistics.Project(range.Start, range.End, [], [], activities, mergeActivities: false);
+        return ReportPreview.Create(range, activities, slices, null, null, includePending: true);
+    }
+
+    private static ActivityRecord Record(string id, int minute, string category, string summary,
+        ActivityTag[]? tags = null) => new(id, Start.AddMinutes(minute), Start.AddMinutes(minute + 10),
+        "UTC", ActivityOrigins.Manual, category, summary,
+        category == ActivityCategories.Unclassified ? ActivityStatuses.NeedsReview : ActivityStatuses.Completed, tags ?? []);
+}
