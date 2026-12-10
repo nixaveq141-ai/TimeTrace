@@ -82,6 +82,7 @@ public partial class MainWindow : Window
                 }
                 modelWindow?.Close();
                 activityTimelineWindow?.Close();
+                reportHistoryWindow?.Close();
                 reportPreviewWindow?.Close();
             }
 

@@ -10,29 +10,83 @@ namespace TimeTrace.Desktop;
 public partial class MainWindow
 {
     private ReportPreviewWindow? reportPreviewWindow;
+    private ReportHistoryWindow? reportHistoryWindow;
 
-    private void OpenReportPreview(object sender, RoutedEventArgs args)
+    private void OpenReportPreview(object sender, RoutedEventArgs args) => ShowReportPreview();
+
+    private bool ShowReportPreview(ReportRetry? retry = null)
     {
         if (reportPreviewWindow is { } existing)
         {
-            if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
-            existing.Activate();
-            return;
+            if (retry is null || existing.IsGenerating)
+            {
+                BringForward(existing);
+                return retry is null;
+            }
+            existing.Close();
         }
 
         try
         {
             RefreshDesktopStatus();
-            var window = new ReportPreviewWindow(History, TimeZoneInfo.Local, GenerateAiReportAsync) { Owner = this };
+            var zone = retry is null ? TimeZoneInfo.Local : ReportHistoryWindow.StoredZone(retry.Report.TimeZone);
+            var window = new ReportPreviewWindow(History, zone, GenerateAiReportAsync, retry) { Owner = this };
             reportPreviewWindow = window;
-            window.Closed += (_, _) => reportPreviewWindow = null;
+            window.ReportHistoryChanged += () => reportHistoryWindow?.Refresh();
+            window.Closed += (_, _) =>
+            {
+                reportPreviewWindow = null;
+                reportHistoryWindow?.Refresh();
+            };
+            window.Show();
+            return true;
+        }
+        catch (Exception error) when (IsHistoryFailure(error))
+        {
+            System.Windows.MessageBox.Show(this, "暂时无法打开本地活动库，请重试。", "生成报告",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return false;
+        }
+    }
+
+    private void OpenReportHistory(object sender, RoutedEventArgs args)
+    {
+        if (reportHistoryWindow is { } existing)
+        {
+            BringForward(existing);
+            return;
+        }
+
+        try
+        {
+            var window = new ReportHistoryWindow(History, () => reportPreviewWindow?.ActiveReportId,
+                item => ShowReportPreview(item), ShowReportSourceAsync) { Owner = this };
+            reportHistoryWindow = window;
+            window.Closed += (_, _) => reportHistoryWindow = null;
             window.Show();
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
-            System.Windows.MessageBox.Show(this, "暂时无法打开本地活动库，请重试。", "报告依据预览",
+            System.Windows.MessageBox.Show(this, "暂时无法打开本地报告库，请重试。", "报告历史",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
+    }
+
+    private async Task<bool> ShowReportSourceAsync(string id)
+    {
+        var store = History;
+        if (await Task.Run(() => store.GetActivity(id)) is not { } activity) return false;
+
+        var zone = TimeZoneInfo.Local;
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(activity.Start, zone).DateTime);
+        ShowTimeline(date, zone, reviewOnly: false, activityId: id);
+        return true;
+    }
+
+    private static void BringForward(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
     }
 
     private async Task<(string? Body, string Status)> GenerateAiReportAsync(ReportPreviewWindow owner, ReportDraft draft,

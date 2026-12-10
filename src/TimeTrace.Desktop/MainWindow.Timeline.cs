@@ -20,19 +20,26 @@ public partial class MainWindow
     {
         var zone = TimeZoneInfo.Local;
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
+        ShowTimeline(today, zone, reviewOnly);
+    }
+
+    private void ShowTimeline(DateOnly date, TimeZoneInfo zone, bool reviewOnly, string? activityId = null)
+    {
         if (activityTimelineWindow is { } existing)
         {
-            existing.ShowToday(today, reviewOnly);
+            BringForward(existing);
+            existing.ShowToday(date, reviewOnly, activityId);
             return;
         }
 
         try
         {
-            var window = new ActivityTimelineWindow(History, today, zone, reviewOnly) { Owner = this };
+            var window = new ActivityTimelineWindow(History, date, zone, reviewOnly, activityId) { Owner = this };
             activityTimelineWindow = window;
             window.ActivitiesChanged += async () =>
             {
                 RequestOverviewRefresh(force: true);
+                reportHistoryWindow?.Refresh();
                 await RefreshTimelineAsync();
             };
             window.Closed += (_, _) => activityTimelineWindow = null;

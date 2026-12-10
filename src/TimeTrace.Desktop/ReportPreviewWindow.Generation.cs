@@ -1,7 +1,11 @@
+using System.Text.Json;
 using System.Windows;
 using TimeTrace.Core;
+using FilterOption = TimeTrace.Desktop.ActivityTimelineWindow.FilterOption;
 
 namespace TimeTrace.Desktop;
+
+internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template);
 
 public partial class ReportPreviewWindow
 {
@@ -9,8 +13,15 @@ public partial class ReportPreviewWindow
         string requirements, CancellationToken token);
 
     private readonly ReportGenerator generateReport;
+    private readonly ReportRetry? retry;
     private ReportPreview? currentPreview;
     private CancellationTokenSource? generation;
+    private ReportRecord? unfinished;
+    private bool retryCompleted;
+
+    internal bool IsGenerating => generation is not null;
+    internal string? ActiveReportId { get; private set; }
+    internal event Action? ReportHistoryChanged;
 
     private async void GenerateAiClicked(object sender, RoutedEventArgs args) => await GenerateAsync(useAi: true);
 
@@ -18,40 +29,137 @@ public partial class ReportPreviewWindow
 
     private async Task GenerateAsync(bool useAi)
     {
-        if (generation is not null || currentPreview is not { Evidence.Count: > 0 } preview) return;
+        if (generation is not null || retryCompleted || currentPreview is not { Evidence.Count: > 0 } preview) return;
 
         using var request = new CancellationTokenSource();
         generation = request;
-        PeriodFields.IsEnabled = CustomFields.IsEnabled = FilterFields.IsEnabled =
-            GenerationFields.IsEnabled = Requirements.IsEnabled = false;
+        SetGenerating(true);
         ClearDraft();
         GenerationStatus.Text = "正在生成报告…";
+
+        var template = ((TemplateOption)TemplatePicker.SelectedItem).Value;
+        var action = (FilterOption)Action.SelectedItem;
+        var selection = retry?.Selection ?? new ReportSelection(((PeriodOption)Period.SelectedItem).Value,
+            Selected(Category.SelectedItem), action.Value, action.Value is null ? null : action.Label, IncludePending.IsChecked == true);
+        var report = new ReportRecord(Guid.NewGuid().ToString("N"), preview.Range.Start, preview.Range.End, zone.Id,
+            JsonSerializer.Serialize(selection), TemplateVersion(template), "", ReportStatuses.Generating);
+        if (unfinished is { } prior && prior.Start == report.Start && prior.End == report.End &&
+            prior.FilterJson == report.FilterJson && prior.TemplateVersion == report.TemplateVersion)
+            report = report with { Id = prior.Id, AttemptId = prior.AttemptId };
+        if (retry is not null && unfinished is { } resumed)
+            report = resumed;
+
+        var attempt = Guid.NewGuid().ToString("N");
+        var requirements = Requirements.Text.Trim();
+        string? body = null;
+        var began = false;
         try
         {
-            var template = ((TemplateOption)TemplatePicker.SelectedItem).Value;
-            var requirements = Requirements.Text.Trim();
-            var draft = await Task.Run(() => new ReportDraft(preview, template, zone), request.Token);
-            request.Token.ThrowIfCancellationRequested();
+            ActiveReportId = report.Id;
+            began = await Task.Run(() => history.TryBeginReport(report, attempt, DateTimeOffset.UtcNow, preview.Evidence,
+                report.AttemptId), request.Token);
+            if (!began)
+            {
+                if (!request.IsCancellationRequested) GenerationStatus.Text = "报告任务已变化，请从报告历史重新打开。";
+                return;
+            }
 
-            var (body, status) = useAi
+            unfinished = report with { AttemptId = attempt };
+            ReportHistoryChanged?.Invoke();
+            request.Token.ThrowIfCancellationRequested();
+            var draft = await Task.Run(() => new ReportDraft(preview, template, zone), request.Token);
+            var result = useAi
                 ? await generateReport(this, draft, requirements, request.Token)
                 : (await Task.Run(() => draft.Render(), request.Token), "已生成本地事实汇总。");
             request.Token.ThrowIfCancellationRequested();
-            GenerationStatus.Text = status;
-            if (body is null) return;
 
-            ReportText.Text = body;
-            ResultTab.IsEnabled = true;
-            ReportTabs.SelectedItem = ResultTab;
+            body = result.Item1;
+            var saved = await Task.Run(() => history.TryFinishReport(report.Id, attempt, body, DateTimeOffset.UtcNow), request.Token);
+            if (!saved)
+            {
+                if (!request.IsCancellationRequested) GenerationStatus.Text = "本次任务已更新，请在报告历史查看最新状态。";
+                return;
+            }
+
+            if (body is not null)
+            {
+                unfinished = null;
+                retryCompleted = retry is not null;
+            }
+
+            if (!request.IsCancellationRequested)
+            {
+                GenerationStatus.Text = result.Item2;
+                if (body is not null)
+                {
+                    GenerationStatus.Text += " 已保存到报告历史。";
+                    DisplayBody(body);
+                }
+            }
         }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            if (began)
+            {
+                try { await Task.Run(() => history.TryFinishReport(report.Id, attempt, null, DateTimeOffset.UtcNow)); }
+                catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error)) { }
+            }
+        }
+        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        {
+            if (!request.IsCancellationRequested)
+            {
+                GenerationStatus.Text = body is null ? "报告任务保存失败，请重试。" : "成稿暂未保存。可重试生成并保存到同一任务。";
+                if (body is not null) DisplayBody(body);
+            }
+        }
         finally
         {
+            ActiveReportId = null;
             generation = null;
-            if (!request.IsCancellationRequested)
-                PeriodFields.IsEnabled = CustomFields.IsEnabled = FilterFields.IsEnabled =
-                    GenerationFields.IsEnabled = Requirements.IsEnabled = true;
+            ReportHistoryChanged?.Invoke();
+            if (!request.IsCancellationRequested) SetGenerating(false);
         }
+    }
+
+    private void DisplayBody(string body)
+    {
+        ReportText.Text = body;
+        ResultTab.IsEnabled = true;
+        ReportTabs.SelectedItem = ResultTab;
+    }
+
+    private void SetGenerating(bool active)
+    {
+        PeriodFields.IsEnabled = CustomFields.IsEnabled = Category.IsEnabled = Action.IsEnabled =
+            IncludePending.IsEnabled = TemplatePicker.IsEnabled = !active && retry is null;
+        PreviewButton.IsEnabled = !active;
+        Requirements.IsEnabled = !active && !retryCompleted;
+        AiButton.IsEnabled = LocalButton.IsEnabled = !active && !retryCompleted && currentPreview?.Evidence.Count > 0;
+    }
+
+    private void ConfigureRetry(ReportRetry item)
+    {
+        var start = TimeZoneInfo.ConvertTime(item.Report.Start, zone);
+        var end = TimeZoneInfo.ConvertTime(item.Report.End, zone);
+        Period.SelectedIndex = (int)ReportPeriod.Custom;
+        ReferenceDateFields.Visibility = Visibility.Collapsed;
+        CustomFields.Visibility = Visibility.Visible;
+        StartDate.SelectedDate = start.Date;
+        EndDate.SelectedDate = end.Date;
+        StartClock.Text = start.ToString("HH:mm:ss zzz", System.Globalization.CultureInfo.InvariantCulture);
+        EndClock.Text = end.ToString("HH:mm:ss zzz", System.Globalization.CultureInfo.InvariantCulture);
+        Category.SelectedItem = new[] { All }.Concat(Categories).FirstOrDefault(option => option.Value == item.Selection.Category) ?? All;
+        if (item.Selection.ActionId is { } action)
+        {
+            var option = new FilterOption(action, item.Selection.ActionLabel ?? action);
+            Action.ItemsSource = new[] { All, option };
+            Action.SelectedItem = option;
+        }
+        IncludePending.IsChecked = item.Selection.IncludePending;
+        TemplatePicker.SelectedIndex = (int)item.Template;
+        Title = "重试报告 · TimeTrace";
+        SetGenerating(false);
     }
 
     private void ClearDraft()
@@ -61,6 +169,8 @@ public partial class ReportPreviewWindow
         ReportText.Clear();
         GenerationStatus.Text = "";
     }
+
+    internal static string TemplateVersion(ReportTemplate template) => $"{template}/1";
 
     private sealed record TemplateOption(ReportTemplate Value, string Label);
 }

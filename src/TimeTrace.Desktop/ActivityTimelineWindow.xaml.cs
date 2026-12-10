@@ -25,7 +25,7 @@ public partial class ActivityTimelineWindow : Window
     private bool updating = true;
     private bool closed;
 
-    internal ActivityTimelineWindow(SqliteHistory history, DateOnly date, TimeZoneInfo zone, bool reviewOnly = false)
+    internal ActivityTimelineWindow(SqliteHistory history, DateOnly date, TimeZoneInfo zone, bool reviewOnly = false, string? activityId = null)
     {
         this.history = history;
         this.zone = zone;
@@ -42,13 +42,13 @@ public partial class ActivityTimelineWindow : Window
         DayPicker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
         UpdateActions();
         updating = false;
-        Loaded += async (_, _) => await ReloadAsync();
+        Loaded += async (_, _) => await ReloadAsync(activityId);
         Closed += (_, _) => closed = true;
     }
 
     internal event Action? ActivitiesChanged;
 
-    internal void ShowToday(DateOnly date, bool reviewOnly)
+    internal void ShowToday(DateOnly date, bool reviewOnly, string? activityId = null)
     {
         updating = true;
         CategoryFilter.SelectedIndex = OriginFilter.SelectedIndex = ActionFilter.SelectedIndex = 0;
@@ -56,7 +56,7 @@ public partial class ActivityTimelineWindow : Window
         ReviewFilter.IsChecked = reviewOnly;
         DayPicker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
         updating = false;
-        _ = ReloadAsync();
+        _ = ReloadAsync(activityId);
         Activate();
     }
     private DateOnly SelectedDay => DateOnly.FromDateTime(DayPicker.SelectedDate ?? DateTime.Today);
@@ -65,7 +65,7 @@ public partial class ActivityTimelineWindow : Window
     internal static bool IsStoreFailure(Exception error) =>
         error is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException;
 
-    private async Task ReloadAsync()
+    private async Task ReloadAsync(string? activityId = null)
     {
         var version = ++requestVersion;
         var date = SelectedDay;
@@ -89,11 +89,26 @@ public partial class ActivityTimelineWindow : Window
             updating = false;
             DayTotals.Text = MainWindow.FormatTimelineTotals(day.Day, zone);
             ApplyFilter();
+            if (activityId is not null) SelectActivity(activityId);
         }
         catch (Exception error) when (IsStoreFailure(error) || error is ArgumentException)
         {
             if (!closed && version == requestVersion) ListStatus.Text = "暂时无法读取活动，请重试。";
         }
+    }
+
+    private void SelectActivity(string id)
+    {
+        var entry = Rows.Items.OfType<GridEntry>().FirstOrDefault(row => row.Entry.Records.Any(record => record.Id == id));
+        if (entry is null)
+        {
+            ListStatus.Text = "这条报告依据已移走或删除。";
+            return;
+        }
+
+        Rows.SelectedItem = entry;
+        Rows.ScrollIntoView(entry);
+        RecordChoice.SelectedItem = RecordChoice.Items.OfType<RecordOption>().FirstOrDefault(option => option.Record.Id == id);
     }
 
     private void ApplyFilter()

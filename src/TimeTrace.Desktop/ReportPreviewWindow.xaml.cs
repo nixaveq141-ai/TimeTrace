@@ -18,11 +18,13 @@ public partial class ReportPreviewWindow : Window
     private bool updating = true;
     private int revision;
 
-    internal ReportPreviewWindow(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport)
+    internal ReportPreviewWindow(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport, ReportRetry? retry = null)
     {
         this.history = history;
         this.zone = zone;
         this.generateReport = generateReport;
+        this.retry = retry;
+        unfinished = retry?.Report;
         InitializeComponent();
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
         ReferenceDate.SelectedDate = StartDate.SelectedDate = today;
@@ -39,6 +41,7 @@ public partial class ReportPreviewWindow : Window
         SetActionOptions([], null);
         Period.SelectedIndex = Category.SelectedIndex = 0;
         IncludePending.IsChecked = true;
+        if (retry is not null) ConfigureRetry(retry);
         updating = false;
         Loaded += async (_, _) => await RefreshAsync();
         Closed += (_, _) =>
@@ -123,6 +126,7 @@ public partial class ReportPreviewWindow : Window
 
     private ReportRange ReadRange()
     {
+        if (retry is not null) return new ReportRange(retry.Report.Start, retry.Report.End);
         var period = ((PeriodOption)Period.SelectedItem).Value;
         if (period != ReportPeriod.Custom)
         {
@@ -162,7 +166,7 @@ public partial class ReportPreviewWindow : Window
     private void Display(ReportPreview preview)
     {
         currentPreview = preview;
-        AiButton.IsEnabled = LocalButton.IsEnabled = preview.Evidence.Count > 0;
+        AiButton.IsEnabled = LocalButton.IsEnabled = preview.Evidence.Count > 0 && !retryCompleted;
         RangeText.Text = $"{LocalClock(preview.Range.Start)} 至 {LocalClock(preview.Range.End)}（结束时间不含）";
         Totals.Text = string.Join(" · ", Categories.Select(option =>
             $"{option.Label} {MainWindow.FormatDuration(preview.ByCategory.GetValueOrDefault(option.Value!))}"));
