@@ -83,7 +83,11 @@ public sealed class StructuredRecognitionTests
 
     [Theory]
     [InlineData("阅读和理解正态分布的数学公式。", "页面上显示了公式。", "Study", false)]
-    [InlineData("正在进行音乐制作。", "打开音乐编辑器，无法确定用途。", "Other", false)]
+    [InlineData("正在进行音乐制作。", "打开音乐编辑器，无法确定用途。", "Life", false)]
+    [InlineData("用户在听音乐。", "界面显示歌曲的播放进度。", "Life", false)]
+    [InlineData("用户在浏览器里看剧。", "视频正在播放。", "Life", false)]
+    [InlineData("用户在打游戏。", "屏幕中有游戏角色。", "Life", false)]
+    [InlineData("用户打开多个浏览器标签页。", "看不出具体用途。", "Other", false)]
     [InlineData("黑屏，无法判断当前任务。", "没有可见内容。", "Unclassified", true)]
     public void RoutesAmbiguousModelAnswersUsingTheirVisibleEvidence(string summary, string evidence, string category, bool review)
     {
@@ -92,6 +96,21 @@ public sealed class StructuredRecognitionTests
             """);
         Assert.Equal(category, result.Category);
         Assert.Equal(review, result.NeedsReview);
+    }
+
+    [Theory]
+    [InlineData("浏览器打开了多个标签页。", "页面未显示具体任务。", "Other")]
+    [InlineData("打开了多个 Chrome 标签页。", "用途不明确。", "Other")]
+    [InlineData("用浏览器查看客户项目。", "打开客户项目文档。", "Work")]
+    [InlineData("编辑客户项目时后台播放音乐。", "客户项目文档在前台，后台播放音乐。", "Work")]
+    [InlineData("正在看音乐课。", "屏幕显示课堂练习。", "Study")]
+    public void UsesVisiblePurposeInsteadOfTreatingAllBrowserOrMusicActivityAlike(string summary, string evidence, string expected)
+    {
+        var result = ActivityResponse.Parse($$"""
+            {"category":"Work","actions":[],"summary":"{{summary}}","evidence":"{{evidence}}","needsReview":false}
+            """);
+        Assert.Equal(expected, result.Category);
+        Assert.False(result.NeedsReview);
     }
 
     [Fact]
