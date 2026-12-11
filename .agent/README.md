@@ -65,6 +65,7 @@
 - 2026-12-11 接入 GitHub Releases 正式版更新提醒。已配置仓库的版本启动时检查，今日概览显示可用更新，设置提供手动检查和官方 Release 下载页入口。模拟响应验证稳定版、版本比较和安装包匹配。Release 构建、153 项 xUnit 及 WPF 冒烟通过。实际仓库地址和公开发布待确认。 [P3 发布验收](../docs/p3-release-acceptance.md#github-更新提醒)
 - 2026-12-11 按用户确认添加 [MIT 许可证](../LICENSE)，使用仓库提交署名 nixaveq141-ai，README 已链接许可证。
 - 2026-12-11 用户提供正式发布仓库 nixaveq141-ai/TimeTrace。已打包 0.1.2，确认隔离升级、正式仓库元数据、随包 MIT 许可证、WPF 冒烟及卸载。仓库公开，最新正式 Release 尚未发布。 [P3 发布验收](../docs/p3-release-acceptance.md#github-更新提醒)
+- 2026-12-11 已发布 GitHub 正式版 v0.1.2，标签对应源码 cfe3fbb。匿名验证最新正式版本、Windows 安装包下载及附件 SHA-256 一致。 [P3 发布验收](../docs/p3-release-acceptance.md#github-更新提醒)
 - 每完成一个独立开发步骤，检查所有项目文档，更新受影响的内容和接续记录，运行适用的验证，并及时将改动一并提交到本地 Git。
 
 后续根据已确认的需求和实际验证结果更新本记录，并链接相关项目文档。
