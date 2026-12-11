@@ -12,6 +12,7 @@ public partial class App : System.Windows.Application
 {
     private SingleInstance? instance;
     private Forms.NotifyIcon? trayIcon;
+    private Icon? trayApplicationIcon;
     private TrayContextMenu? trayMenu;
     private string? smokeHistoryPath;
     private bool exiting;
@@ -67,10 +68,14 @@ public partial class App : System.Windows.Application
             openItem, new Forms.ToolStripSeparator(), exitItem]);
         trayMenu.Opening += (_, _) => SizeTrayMenu();
         ApplyTrayStyle();
+        using (var iconStream = GetResourceStream(new Uri("Assets/TimeTrace.ico", UriKind.Relative)).Stream)
+        {
+            trayApplicationIcon = new Icon(iconStream, Forms.SystemInformation.SmallIconSize);
+        }
         trayIcon = new Forms.NotifyIcon
         {
             Text = "TimeTrace",
-            Icon = SystemIcons.Application,
+            Icon = trayApplicationIcon,
             ContextMenuStrip = trayMenu,
             Visible = true
         };
@@ -318,6 +323,7 @@ public partial class App : System.Windows.Application
     {
         SystemParameters.StaticPropertyChanged -= SystemParametersChanged;
         trayIcon?.Dispose();
+        trayApplicationIcon?.Dispose();
         trayMenu?.Dispose();
         instance?.Dispose();
         if (smokeHistoryPath is not null) File.Delete(smokeHistoryPath);

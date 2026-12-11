@@ -1,7 +1,8 @@
 <Window x:Class="TimeTrace.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="TimeTrace" Width="1060" Height="730" MinWidth="592" MinHeight="470"
+        Title="TimeTrace" Icon="Assets/TimeTrace.ico"
+        Width="1060" Height="730" MinWidth="592" MinHeight="470"
         WindowStartupLocation="CenterScreen" Style="{StaticResource WorkspaceWindow}">
     <Window.Resources>
         <Style x:Key="DurationCards" TargetType="WrapPanel">

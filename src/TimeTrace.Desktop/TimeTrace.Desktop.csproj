@@ -5,7 +5,12 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/TimeTrace.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="$(ApplicationIcon)" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../TimeTrace.Core/TimeTrace.Core.csproj" />
