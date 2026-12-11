@@ -1,8 +1,8 @@
 <Window x:Class="TimeTrace.Desktop.ReportHistoryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="报告历史 · TimeTrace" Width="1030" Height="780" MinWidth="720" MinHeight="620"
-        WindowStartupLocation="CenterOwner">
+        Title="报告历史 · TimeTrace" Width="1100" Height="790" MinWidth="740" MinHeight="640"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,24 +15,38 @@
         <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <DockPanel Margin="0,0,0,8">
                 <Button x:Name="RefreshButton" Content="刷新" DockPanel.Dock="Right" Click="RefreshClicked" Padding="12,4" />
-                <TextBlock Text="报告历史" FontWeight="SemiBold" FontSize="24" />
+                <TextBlock Text="报告历史" Style="{StaticResource PageHeading}" />
             </DockPanel>
-            <WrapPanel Margin="0,0,0,4">
-                <Label Content="起始日期" Target="{Binding ElementName=FromDate}" />
-                <DatePicker x:Name="FromDate" Width="127" DateValidationError="FilterDateInvalid" />
-                <Label Content="结束日期" Target="{Binding ElementName=ThroughDate}" Margin="8,0,0,0" />
-                <DatePicker x:Name="ThroughDate" Width="127" DateValidationError="FilterDateInvalid" />
-                <Label Content="模板" Target="{Binding ElementName=TemplateFilter}" Margin="8,0,0,0" />
-                <ComboBox x:Name="TemplateFilter" Width="100" DisplayMemberPath="Label" />
-                <Label Content="状态" Target="{Binding ElementName=StateFilter}" Margin="8,0,0,0" />
-                <ComboBox x:Name="StateFilter" Width="88" DisplayMemberPath="Label" />
-            </WrapPanel>
-            <WrapPanel>
-                <Label Content="关键词" Target="{Binding ElementName=KeywordFilter}" />
-                <TextBox x:Name="KeywordFilter" Width="210" Padding="4,2" ToolTip="在报告标题和正文中查找" />
-                <Button x:Name="ApplyFiltersButton" Content="筛选" Click="ApplyFiltersClicked" Padding="10,3" Margin="8,0,0,0" />
-                <Button x:Name="ClearFiltersButton" Content="清除筛选" Click="ClearFiltersClicked" Padding="10,3" Margin="8,0,0,0" />
-            </WrapPanel>
+            <Border Style="{StaticResource Surface}" Padding="12,8">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                            <Label Content="起始日期" Target="{Binding ElementName=FromDate}" />
+                            <DatePicker x:Name="FromDate" Width="127" DateValidationError="FilterDateInvalid" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                            <Label Content="结束日期" Target="{Binding ElementName=ThroughDate}" />
+                            <DatePicker x:Name="ThroughDate" Width="127" DateValidationError="FilterDateInvalid" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                            <Label Content="模板" Target="{Binding ElementName=TemplateFilter}" />
+                            <ComboBox x:Name="TemplateFilter" Width="100" DisplayMemberPath="Label" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                            <Label Content="状态" Target="{Binding ElementName=StateFilter}" />
+                            <ComboBox x:Name="StateFilter" Width="88" DisplayMemberPath="Label" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                            <Label Content="关键词" Target="{Binding ElementName=KeywordFilter}" />
+                            <TextBox x:Name="KeywordFilter" Width="210" Padding="4,2" ToolTip="在报告标题和正文中查找" />
+                        </StackPanel>
+                        <Button x:Name="ApplyFiltersButton" Style="{StaticResource PrimaryButton}" Content="筛选" Click="ApplyFiltersClicked" Padding="10,3" Margin="8,0,0,0" />
+                        <Button x:Name="ClearFiltersButton" Content="清除筛选" Click="ClearFiltersClicked" Padding="10,3" Margin="8,0,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
         <DataGrid x:Name="Reports" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
                   IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column"
@@ -47,34 +61,40 @@
         </DataGrid>
         <TextBlock x:Name="ListStatus" Grid.Row="2" Margin="0,6" TextWrapping="Wrap"
                    AutomationProperties.LiveSetting="Polite" />
-        <TextBlock x:Name="ReportMetadata" Grid.Row="3" Margin="0,0,0,6" TextWrapping="Wrap" />
-        <TabControl x:Name="DetailTabs" Grid.Row="4" IsEnabled="False">
+        <Border Grid.Row="3" Style="{StaticResource Surface}" Padding="12,8" Margin="0,0,0,8">
+            <TextBlock x:Name="ReportMetadata" TextWrapping="Wrap" />
+        </Border>
+        <TabControl x:Name="DetailTabs" Grid.Row="4" IsEnabled="False" Background="{DynamicResource SurfaceBrush}">
             <TabItem Header="正文">
                 <TextBox x:Name="Body" IsReadOnly="True" Padding="8" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                          AutomationProperties.Name="已保存的报告正文" />
             </TabItem>
             <TabItem Header="活动依据">
-                <DataGrid x:Name="Sources" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
-                          HeadersVisibility="Column" SelectionMode="Single" SelectionChanged="SourceChanged"
-                          MouseDoubleClick="SourceDoubleClicked" AutomationProperties.Name="历史报告活动依据">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
-                        <DataGridTextColumn Header="当前活动摘要" Binding="{Binding Summary}" Width="*" MinWidth="160" />
-                        <DataGridTextColumn Header="引用版本" Binding="{Binding Revision}" Width="82" />
-                        <DataGridTextColumn Header="来源状态" Binding="{Binding Status}" Width="95" />
-                    </DataGrid.Columns>
-                </DataGrid>
+                <DockPanel>
+                    <Button x:Name="JumpButton" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="8" Content="在时间线打开所选依据" Click="JumpClicked" Padding="10,4" IsEnabled="False" />
+                    <DataGrid x:Name="Sources" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" SelectionMode="Single" SelectionChanged="SourceChanged"
+                              MouseDoubleClick="SourceDoubleClicked" AutomationProperties.Name="历史报告活动依据">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
+                            <DataGridTextColumn Header="当前活动摘要" Binding="{Binding Summary}" Width="*" MinWidth="160" />
+                            <DataGridTextColumn Header="引用版本" Binding="{Binding Revision}" Width="82" />
+                            <DataGridTextColumn Header="来源状态" Binding="{Binding Status}" Width="95" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
         </TabControl>
-        <WrapPanel Grid.Row="5" Margin="0,8,0,0">
-            <Button x:Name="JumpButton" Content="在时间线打开所选依据" Click="JumpClicked" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="EditButton" Content="编辑" Click="EditClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="CopyButton" Content="复制" Click="CopyClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="ExportButton" Content="导出…" Click="ExportClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="RegenerateButton" Content="重新生成并另存" Click="RegenerateClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="DeleteButton" Content="删除" Click="DeleteClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <Button x:Name="RetryButton" Content="重试所选任务" Click="RetryClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-            <TextBlock x:Name="DetailStatus" Margin="12,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        </WrapPanel>
+        <StackPanel Grid.Row="5" Margin="0,8,0,0">
+            <WrapPanel>
+                <Button x:Name="EditButton" Content="编辑" Click="EditClicked" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="CopyButton" Content="复制" Click="CopyClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="ExportButton" Style="{StaticResource PrimaryButton}" Content="导出…" Click="ExportClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="RegenerateButton" Content="重新生成并另存" Click="RegenerateClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Content="删除" Click="DeleteClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="RetryButton" Content="重试所选任务" Click="RetryClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
     </Grid>
 </Window>
