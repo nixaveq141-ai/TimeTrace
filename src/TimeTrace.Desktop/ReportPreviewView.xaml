@@ -73,7 +73,7 @@
                     <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="8,0,0,0"
                             Visibility="Collapsed" Click="CancelGenerationClicked" />
                 </WrapPanel>
-                <Expander Header="本次 AI 补充要求（选填）">
+                <Expander Header="本次 AI 补充要求（选填）" Margin="0,4,0,0">
                     <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap"
                              MaxHeight="72" VerticalScrollBarVisibility="Auto"
                              AutomationProperties.Name="本次 AI 补充要求"
