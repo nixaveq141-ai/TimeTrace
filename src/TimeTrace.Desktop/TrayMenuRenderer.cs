@@ -6,6 +6,36 @@ namespace TimeTrace.Desktop;
 
 internal enum TrayItemRole { Status, Recording, Start, Pause, Recognize, Open, Exit }
 
+internal sealed class TrayContextMenu : Forms.ContextMenuStrip
+{
+    internal void UpdateOutline()
+    {
+        var previous = Region;
+        if (Renderer is TrayMenuRenderer && ClientSize.Width > 0 && ClientSize.Height > 0)
+        {
+            using var outline = TrayMenuRenderer.MenuOutline(ClientSize, DeviceDpi);
+            Region = new Region(outline);
+        }
+        else
+        {
+            Region = null;
+        }
+        previous?.Dispose();
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        UpdateOutline();
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        UpdateOutline();
+    }
+}
+
 internal sealed class TrayMenuRenderer : Forms.ToolStripProfessionalRenderer
 {
     private static readonly Color Surface = Color.FromArgb(250, 252, 251);
@@ -16,6 +46,23 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripProfessionalRenderer
     private static readonly Color Divider = Color.FromArgb(207, 219, 216);
 
     internal TrayMenuRenderer() : base(new MenuColors()) => RoundedEdges = false;
+
+    internal static GraphicsPath MenuOutline(Size size, int dpi, float inset = 0)
+    {
+        var bounds = new RectangleF(inset, inset, size.Width - 2 * inset, size.Height - 2 * inset);
+        return RoundedRectangle(bounds, Math.Min(20 * dpi / 96f, Math.Min(bounds.Width, bounds.Height)));
+    }
+
+    protected override void OnRenderToolStripBorder(Forms.ToolStripRenderEventArgs e)
+    {
+        if (e.ToolStrip is not TrayContextMenu menu || menu.ClientSize.Width <= 1 || menu.ClientSize.Height <= 1) return;
+        using var outline = MenuOutline(menu.ClientSize, menu.DeviceDpi, inset: .5f);
+        using var pen = new Pen(Divider);
+        var oldMode = e.Graphics.SmoothingMode;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        e.Graphics.DrawPath(pen, outline);
+        e.Graphics.SmoothingMode = oldMode;
+    }
 
     protected override void OnRenderMenuItemBackground(Forms.ToolStripItemRenderEventArgs e)
     {
@@ -37,7 +84,7 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripProfessionalRenderer
             if (status || (e.Item.Selected && e.Item.Enabled))
             {
                 var bounds = new RectangleF(1.5f, 2, width - 3, height - 4);
-                using var shape = RoundedRectangle(bounds);
+                using var shape = RoundedRectangle(bounds, 12);
                 using var background = new SolidBrush(status ? Color.FromArgb(234, 241, 239) :
                     role == TrayItemRole.Exit ? Color.FromArgb(250, 239, 236) : Color.FromArgb(229, 241, 238));
                 graphics.FillPath(background, shape);
@@ -123,9 +170,8 @@ internal sealed class TrayMenuRenderer : Forms.ToolStripProfessionalRenderer
         }
     }
 
-    private static GraphicsPath RoundedRectangle(RectangleF bounds)
+    private static GraphicsPath RoundedRectangle(RectangleF bounds, float diameter)
     {
-        const float diameter = 12;
         var path = new GraphicsPath();
         path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
         path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);

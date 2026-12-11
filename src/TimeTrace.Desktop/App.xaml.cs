@@ -12,7 +12,7 @@ public partial class App : System.Windows.Application
 {
     private SingleInstance? instance;
     private Forms.NotifyIcon? trayIcon;
-    private Forms.ContextMenuStrip? trayMenu;
+    private TrayContextMenu? trayMenu;
     private string? smokeHistoryPath;
     private bool exiting;
     private ResourceDictionary? highContrastTheme;
@@ -58,7 +58,7 @@ public partial class App : System.Windows.Application
         }) { Tag = TrayItemRole.Recognize };
         var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication())
         { Tag = TrayItemRole.Exit };
-        trayMenu = new Forms.ContextMenuStrip
+        trayMenu = new TrayContextMenu
         {
             ShowImageMargin = false,
             Padding = new Forms.Padding(4)
@@ -293,6 +293,7 @@ public partial class App : System.Windows.Application
     private void ApplyTrayStyle()
     {
         if (trayMenu is null) return;
+        trayMenu.DropShadowEnabled = SystemParameters.HighContrast;
         if (SystemParameters.HighContrast)
             trayMenu.RenderMode = Forms.ToolStripRenderMode.System;
         else
@@ -310,6 +311,7 @@ public partial class App : System.Windows.Application
         trayMenu.MinimumSize = new System.Drawing.Size(Scale(192), 0);
         foreach (var item in trayMenu.Items.OfType<Forms.ToolStripMenuItem>())
             item.Padding = new Forms.Padding(Scale(styled ? 34 : 8), Scale(8), Scale(12), Scale(8));
+        trayMenu.UpdateOutline();
     }
 
     protected override void OnExit(ExitEventArgs e)
