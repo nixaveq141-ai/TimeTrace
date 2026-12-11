@@ -46,7 +46,7 @@ public partial class ReportEditWindow : Window
             saved = await Task.Run(() => history.TryEditReport(report, title, body));
             if (!saved) SaveStatus.Text = "报告已被更改或删除。当前输入仍可复制。";
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             SaveStatus.Text = "暂时无法保存报告，请重试。";
             saved = false;

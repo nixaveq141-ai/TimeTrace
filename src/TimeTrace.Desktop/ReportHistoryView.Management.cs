@@ -7,7 +7,7 @@ using TimeTrace.Core;
 
 namespace TimeTrace.Desktop;
 
-public partial class ReportHistoryWindow
+public partial class ReportHistoryView
 {
     private static readonly HistoryFilter DefaultFilter = new(new ReportHistoryQuery(), null);
     private HistoryFilter filter = DefaultFilter;
@@ -30,7 +30,7 @@ public partial class ReportHistoryWindow
     private void SetTemplateOptions(IEnumerable<string> existing)
     {
         var selected = (TemplateFilter.SelectedItem as FilterOption)?.Value;
-        var versions = Enum.GetValues<ReportTemplate>().Select(ReportPreviewWindow.TemplateVersion).Concat(existing).Distinct();
+        var versions = Enum.GetValues<ReportTemplate>().Select(ReportPreviewView.TemplateVersion).Concat(existing).Distinct();
         var options = new[] { new FilterOption(null, "全部") }.Concat(versions.Select(version =>
             new FilterOption(version, TemplateLabel(version)))).ToArray();
         TemplateFilter.ItemsSource = options;
@@ -92,7 +92,7 @@ public partial class ReportHistoryWindow
     private async void EditClicked(object sender, RoutedEventArgs args)
     {
         if (deleting || selectedReport is not { Status: ReportStatuses.Completed } report) return;
-        var editor = new ReportEditWindow(history, report, DisplayTitle(report)) { Owner = this };
+        var editor = new ReportEditWindow(history, report, DisplayTitle(report)) { Owner = Window.GetWindow(this) };
         if (editor.ShowDialog() != true || closed) return;
         selectedReport = null;
         UpdateReportActions();
@@ -133,7 +133,7 @@ public partial class ReportHistoryWindow
             AddExtension = true,
             OverwritePrompt = true
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
 
         exporting = true;
         UpdateReportActions();
@@ -159,7 +159,7 @@ public partial class ReportHistoryWindow
     private async void DeleteClicked(object sender, RoutedEventArgs args)
     {
         if (deleting || selectedReport is not { } report || report.Id == activeReport()) return;
-        var confirmed = NoticeWindow.Confirm(this, "删除报告",
+        var confirmed = NoticeWindow.Confirm(Window.GetWindow(this), "删除报告",
             $"删除「{DisplayTitle(report)}」及其报告引用？原活动仍可在时间线查看。",
             "删除", destructive: true);
         if (!confirmed || report.Id == activeReport()) return;
@@ -173,7 +173,7 @@ public partial class ReportHistoryWindow
             await RefreshAsync();
             if (!closed) DetailStatus.Text = deleted ? "报告已删除。" : "报告已变化，请核对最新内容后重试。";
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             if (!closed) DetailStatus.Text = "暂时无法删除报告，请重试。";
         }

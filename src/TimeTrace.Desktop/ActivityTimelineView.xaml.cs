@@ -7,7 +7,7 @@ using Visibility = System.Windows.Visibility;
 
 namespace TimeTrace.Desktop;
 
-public partial class ActivityTimelineWindow : Window
+public partial class ActivityTimelineView : System.Windows.Controls.UserControl
 {
     internal sealed record FilterOption(string? Value, string Label);
     internal static readonly FilterOption[] CategoryOptions =
@@ -25,7 +25,7 @@ public partial class ActivityTimelineWindow : Window
     private bool updating = true;
     private bool closed;
 
-    internal ActivityTimelineWindow(SqliteHistory history, DateOnly date, TimeZoneInfo zone, bool reviewOnly = false, string? activityId = null)
+    internal ActivityTimelineView(SqliteHistory history, DateOnly date, TimeZoneInfo zone, bool reviewOnly = false, string? activityId = null)
     {
         this.history = history;
         this.zone = zone;
@@ -43,10 +43,10 @@ public partial class ActivityTimelineWindow : Window
         UpdateActions();
         updating = false;
         Loaded += async (_, _) => await ReloadAsync(activityId);
-        Closed += (_, _) => closed = true;
     }
 
     internal event Action? ActivitiesChanged;
+    internal void CloseView() => closed = true;
 
     internal void ShowToday(DateOnly date, bool reviewOnly, string? activityId = null)
     {
@@ -57,7 +57,6 @@ public partial class ActivityTimelineWindow : Window
         DayPicker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
         updating = false;
         _ = ReloadAsync(activityId);
-        Activate();
     }
     private DateOnly SelectedDay => DateOnly.FromDateTime(DayPicker.SelectedDate ?? DateTime.Today);
     private ActivityRecord? SelectedRecord => (RecordChoice.SelectedItem as RecordOption)?.Record;
@@ -162,7 +161,7 @@ public partial class ActivityTimelineWindow : Window
     private async void AddClicked(object sender, RoutedEventArgs args)
     {
         var id = Guid.NewGuid().ToString("N");
-        var dialog = new ActivityEditWindow(null, SelectedDay, zone, changes => history.TryAddManualActivity(id, changes)) { Owner = this };
+        var dialog = new ActivityEditWindow(null, SelectedDay, zone, changes => history.TryAddManualActivity(id, changes)) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true) await AfterWriteAsync();
     }
 
@@ -173,14 +172,14 @@ public partial class ActivityTimelineWindow : Window
             other.Id != activity.Id && other.End > other.Start &&
             other.Start < activity.End && other.End > activity.Start) == true;
         var dialog = new ActivityEditWindow(activity, SelectedDay, zone,
-            changes => history.TryReviseActivity(activity.Id, activity.Revision, changes), overlaps) { Owner = this };
+            changes => history.TryReviseActivity(activity.Id, activity.Revision, changes), overlaps) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true) await AfterWriteAsync();
     }
 
     private async void DeleteClicked(object sender, RoutedEventArgs args)
     {
         if (SelectedRecord is not { } activity) return;
-        if (!NoticeWindow.Confirm(this, "删除活动",
+        if (!NoticeWindow.Confirm(Window.GetWindow(this), "删除活动",
                 "删除这条活动？已保存或已导出的报告可能仍含有该活动文字。", "删除", destructive: true))
             return;
 

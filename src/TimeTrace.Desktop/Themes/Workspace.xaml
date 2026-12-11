@@ -120,14 +120,6 @@
     <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     </Style>
-    <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Margin" Value="0,2" />
-        <Setter Property="MinHeight" Value="39" />
-        <Setter Property="FontWeight" Value="Normal" />
-    </Style>
     <Style x:Key="NavigationPage" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}" />
         <Setter Property="Padding" Value="12,6" />

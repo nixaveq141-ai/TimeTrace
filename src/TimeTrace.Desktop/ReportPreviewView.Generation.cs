@@ -1,15 +1,15 @@
 using System.Text.Json;
 using System.Windows;
 using TimeTrace.Core;
-using FilterOption = TimeTrace.Desktop.ActivityTimelineWindow.FilterOption;
+using FilterOption = TimeTrace.Desktop.ActivityTimelineView.FilterOption;
 
 namespace TimeTrace.Desktop;
 
 internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template, bool AsNew = false);
 
-public partial class ReportPreviewWindow
+public partial class ReportPreviewView
 {
-    internal delegate Task<(string? Body, string Status)> ReportGenerator(ReportPreviewWindow owner, ReportDraft draft,
+    internal delegate Task<(string? Body, string Status)> ReportGenerator(ReportDraft draft,
         string requirements, CancellationToken token);
 
     private readonly ReportGenerator generateReport;
@@ -22,10 +22,13 @@ public partial class ReportPreviewWindow
     internal bool IsGenerating => generation is not null;
     internal string? ActiveReportId { get; private set; }
     internal event Action? ReportHistoryChanged;
+    internal event Action? NewReportRequested;
 
+    private void NewReportClicked(object sender, RoutedEventArgs args) => NewReportRequested?.Invoke();
     private async void GenerateAiClicked(object sender, RoutedEventArgs args) => await GenerateAsync(useAi: true);
 
     private async void GenerateLocalClicked(object sender, RoutedEventArgs args) => await GenerateAsync(useAi: false);
+    private void CancelGenerationClicked(object sender, RoutedEventArgs args) => generation?.Cancel();
 
     private async Task GenerateAsync(bool useAi)
     {
@@ -73,7 +76,7 @@ public partial class ReportPreviewWindow
             request.Token.ThrowIfCancellationRequested();
             var draft = await Task.Run(() => new ReportDraft(preview, template, zone), request.Token);
             var result = useAi
-                ? await generateReport(this, draft, requirements, request.Token)
+                ? await generateReport(draft, requirements, request.Token)
                 : (await Task.Run(() => draft.Render(), request.Token), "已生成本地事实汇总。");
             request.Token.ThrowIfCancellationRequested();
 
@@ -106,10 +109,11 @@ public partial class ReportPreviewWindow
             if (began)
             {
                 try { await Task.Run(() => history.TryFinishReport(report.Id, attempt, null, DateTimeOffset.UtcNow)); }
-                catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error)) { }
+                catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error)) { }
             }
+            GenerationStatus.Text = "已取消生成。";
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             if (!request.IsCancellationRequested)
             {
@@ -122,7 +126,7 @@ public partial class ReportPreviewWindow
             ActiveReportId = null;
             generation = null;
             ReportHistoryChanged?.Invoke();
-            if (!request.IsCancellationRequested) SetGenerating(false);
+            SetGenerating(false);
         }
     }
 
@@ -139,6 +143,8 @@ public partial class ReportPreviewWindow
             IncludePending.IsEnabled = TemplatePicker.IsEnabled = !active && retry is null;
         PreviewButton.IsEnabled = !active;
         Requirements.IsEnabled = !active && !retryCompleted;
+        CancelGeneration.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        NewReport.IsEnabled = !active;
         AiButton.IsEnabled = LocalButton.IsEnabled = !active && !retryCompleted && currentPreview?.Evidence.Count > 0;
     }
 
@@ -162,7 +168,8 @@ public partial class ReportPreviewWindow
         }
         IncludePending.IsChecked = item.Selection.IncludePending;
         TemplatePicker.SelectedIndex = (int)item.Template;
-        Title = item.AsNew ? "重新生成并另存 · TimeTrace" : "重试报告 · TimeTrace";
+        Heading.Text = item.AsNew ? "重新生成并另存" : "重试报告";
+        NewReport.Visibility = Visibility.Visible;
         SetGenerating(false);
     }
 

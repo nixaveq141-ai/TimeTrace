@@ -33,12 +33,12 @@
                 <TextBlock Text="TimeTrace" Margin="10,0,0,24" FontSize="21" FontWeight="SemiBold" />
                 <RadioButton x:Name="OverviewNavigation" Content="今日概览" IsChecked="True"
                              GroupName="Workspace" Style="{StaticResource NavigationPage}" />
-                <Button x:Name="TodayTimelineButton" Content="活动时间线" Click="OpenActivityTimeline"
-                        Style="{StaticResource NavigationButton}" />
-                <Button x:Name="ReportPreviewButton" Content="生成报告" Click="OpenReportPreview"
-                        Style="{StaticResource NavigationButton}" />
-                <Button x:Name="ReportHistoryButton" Content="报告历史" Click="OpenReportHistory"
-                        Style="{StaticResource NavigationButton}" />
+                <RadioButton x:Name="TodayTimelineButton" Content="活动时间线" Checked="OpenActivityTimeline"
+                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                <RadioButton x:Name="ReportPreviewButton" Content="生成报告" Checked="OpenReportPreview"
+                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                <RadioButton x:Name="ReportHistoryButton" Content="报告历史" Checked="OpenReportHistory"
+                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
                 <Separator Margin="8,12" />
                 <RadioButton x:Name="SettingsNavigation" Content="设置" GroupName="Workspace"
                              Style="{StaticResource NavigationPage}" />
@@ -225,6 +225,22 @@
                     </StackPanel>
                 </Expander>
             </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="TimelineHost" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding IsChecked, ElementName=TodayTimelineButton, Converter={StaticResource PageVisibility}}">
+            <ContentControl x:Name="TimelinePage" Height="{Binding ViewportHeight, ElementName=TimelineHost}" MinHeight="620"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </ScrollViewer>
+        <ScrollViewer x:Name="ReportPreviewHost" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      SizeChanged="ReportPreviewHostResized"
+                      Visibility="{Binding IsChecked, ElementName=ReportPreviewButton, Converter={StaticResource PageVisibility}}">
+            <ContentControl x:Name="ReportPreviewPage" Height="{Binding ViewportHeight, ElementName=ReportPreviewHost}" MinHeight="690"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        </ScrollViewer>
+        <ScrollViewer x:Name="ReportHistoryHost" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding IsChecked, ElementName=ReportHistoryButton, Converter={StaticResource PageVisibility}}">
+            <ContentControl x:Name="ReportHistoryPage" Height="{Binding ViewportHeight, ElementName=ReportHistoryHost}" MinHeight="700"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </ScrollViewer>
     </Grid>
 </Window>

@@ -7,7 +7,7 @@ using TimeTrace.Storage;
 
 namespace TimeTrace.Desktop;
 
-public partial class ReportHistoryWindow : Window
+public partial class ReportHistoryView : System.Windows.Controls.UserControl
 {
     private readonly SqliteHistory history;
     private readonly Func<string?> activeReport;
@@ -20,7 +20,7 @@ public partial class ReportHistoryWindow : Window
     private bool openingSource;
     private ReportRetry? retry;
 
-    internal ReportHistoryWindow(SqliteHistory history, Func<string?> activeReport,
+    internal ReportHistoryView(SqliteHistory history, Func<string?> activeReport,
         Func<ReportRetry, bool> retryReport, Func<string, Task<bool>> showSource)
     {
         this.history = history;
@@ -29,9 +29,9 @@ public partial class ReportHistoryWindow : Window
         this.showSource = showSource;
         InitializeComponent();
         InitializeFilters();
-        Activated += (_, _) => Refresh();
-        Closed += (_, _) => closed = true;
     }
+
+    internal void CloseView() => closed = true;
 
     internal void Refresh()
     {
@@ -62,10 +62,10 @@ public partial class ReportHistoryWindow : Window
             Reports.SelectedItem = rows.FirstOrDefault(row => row.Item.Id == selectedId) ?? rows.FirstOrDefault();
             updatingList = false;
             ListStatus.Text = rows.Length > 0 ? $"共 {rows.Length} 份报告或生成任务。" :
-                requested == DefaultFilter ? "还没有报告。请从「今日概览」生成一份报告。" : "没有符合筛选条件的报告。";
+                requested == DefaultFilter ? "还没有报告。请从侧栏进入「生成报告」。" : "没有符合筛选条件的报告。";
             await ReloadDetailAsync();
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             if (!closed && version == listRevision) ListStatus.Text = "暂时无法读取报告历史，请刷新重试。";
         }
@@ -100,7 +100,7 @@ public partial class ReportHistoryWindow : Window
 
             Display(stored);
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             if (!closed && version == detailRevision) DetailStatus.Text = "暂时无法读取报告详情，请刷新重试。";
         }
@@ -121,7 +121,7 @@ public partial class ReportHistoryWindow : Window
             ReportPeriod.Custom => "自定义",
             _ => "旧版报告"
         };
-        var category = ActivityTimelineWindow.CategoryOptions.FirstOrDefault(option => option.Value == selection?.Category)?.Label
+        var category = ActivityTimelineView.CategoryOptions.FirstOrDefault(option => option.Value == selection?.Category)?.Label
             ?? selection?.Category ?? "全部";
         var action = selection?.ActionLabel ?? selection?.ActionId ?? "全部";
         var pending = selection is null ? "—" : selection.IncludePending ? "纳入" : "排除";
@@ -165,7 +165,7 @@ public partial class ReportHistoryWindow : Window
         {
             if (!await showSource(id) && !closed) await RefreshAsync();
         }
-        catch (Exception error) when (ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error))
         {
             if (!closed) DetailStatus.Text = "暂时无法打开这条活动。";
         }
@@ -201,7 +201,7 @@ public partial class ReportHistoryWindow : Window
     };
 
     private static ReportTemplate? ReadTemplate(string version) =>
-        Enum.GetValues<ReportTemplate>().Where(template => ReportPreviewWindow.TemplateVersion(template) == version)
+        Enum.GetValues<ReportTemplate>().Where(template => ReportPreviewView.TemplateVersion(template) == version)
             .Select(template => (ReportTemplate?)template).FirstOrDefault();
 
     private static string TemplateLabel(string version) =>

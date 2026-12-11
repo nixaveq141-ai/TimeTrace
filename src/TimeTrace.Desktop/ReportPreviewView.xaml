@@ -1,11 +1,14 @@
-<Window x:Class="TimeTrace.Desktop.ReportPreviewWindow"
+<UserControl x:Class="TimeTrace.Desktop.ReportPreviewView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="生成报告 · TimeTrace" Width="1000" Height="760" MinWidth="680" MinHeight="620"
-        WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
+        Focusable="False">
     <DockPanel Margin="20">
         <StackPanel DockPanel.Dock="Top" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local">
-            <TextBlock Text="生成报告" Style="{StaticResource PageHeading}" Margin="0,0,0,14" />
+            <DockPanel Margin="0,0,0,14">
+                <Button x:Name="NewReport" DockPanel.Dock="Right" Content="新建报告" Margin="8,0,0,0"
+                        Visibility="Collapsed" Click="NewReportClicked" />
+                <TextBlock x:Name="Heading" Text="生成报告" Style="{StaticResource PageHeading}" />
+            </DockPanel>
             <Border Style="{StaticResource Surface}" Padding="12,8" Margin="0,0,0,8">
                 <StackPanel>
                     <WrapPanel x:Name="PeriodFields" Margin="0,0,0,8">
@@ -67,6 +70,8 @@
                     </StackPanel>
                     <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Margin="10,0,0,0" Click="GenerateAiClicked" IsEnabled="False" />
                     <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="8,0,0,0" Click="GenerateLocalClicked" IsEnabled="False" />
+                    <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="8,0,0,0"
+                            Visibility="Collapsed" Click="CancelGenerationClicked" />
                 </WrapPanel>
                 <Expander Header="本次 AI 补充要求（选填）">
                     <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap"
@@ -77,7 +82,7 @@
                 <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Border>
-        <TabControl x:Name="ReportTabs" KeyboardNavigation.TabIndex="1" Background="{DynamicResource SurfaceBrush}">
+        <TabControl x:Name="ReportTabs" KeyboardNavigation.TabIndex="1" MinHeight="160" Background="{DynamicResource SurfaceBrush}">
             <TabItem x:Name="EvidenceTab" Header="活动依据">
                 <DockPanel>
                     <TextBlock x:Name="SelectedEvidence" DockPanel.Dock="Bottom" Margin="0,8,0,0" MaxHeight="64"
@@ -102,4 +107,4 @@
             </TabItem>
         </TabControl>
     </DockPanel>
-</Window>
+</UserControl>

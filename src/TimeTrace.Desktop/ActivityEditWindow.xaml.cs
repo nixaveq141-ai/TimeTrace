@@ -29,14 +29,14 @@ public partial class ActivityEditWindow : Window
         InitializeComponent();
         Title = activity is null ? "补录活动 · TimeTrace" : "编辑活动 · TimeTrace";
         SourceDetails.Text = activity is null ? "来源 · 人工补录" :
-            $"来源 · {ActivityTimelineWindow.OriginLabel(activity.Origin)}    当前修订 · {activity.Revision}";
+            $"来源 · {ActivityTimelineView.OriginLabel(activity.Origin)}    当前修订 · {activity.Revision}";
         if (overlaps) SourceDetails.Text += "\n该时段与其他活动重叠，统计按修订优先级分配时长。";
         StartInput.Text = DisplayTime(initialStart);
         EndInput.Text = DisplayTime(initialEnd);
         TimeHelp.Text = $"使用 {zone.DisplayName}。示例 2026-12-08 09:30。夏令时的重复时间需保留偏移量。";
         if (allowPoint) TimeHelp.Text += " 本条为采样点，可保留原时间或填写明确的起止时间。";
-        CategoryInput.ItemsSource = ActivityTimelineWindow.CategoryOptions;
-        CategoryInput.SelectedValuePath = nameof(ActivityTimelineWindow.FilterOption.Value);
+        CategoryInput.ItemsSource = ActivityTimelineView.CategoryOptions;
+        CategoryInput.SelectedValuePath = nameof(ActivityTimelineView.FilterOption.Value);
         CategoryInput.SelectedValue = ActivityCategories.IsClassified(activity?.Category)
             ? activity!.Category : ActivityCategories.Unclassified;
 
@@ -70,7 +70,7 @@ public partial class ActivityEditWindow : Window
 
             DialogResult = true;
         }
-        catch (Exception error) when (error is ArgumentException || ActivityTimelineWindow.IsStoreFailure(error))
+        catch (Exception error) when (error is ArgumentException || ActivityTimelineView.IsStoreFailure(error))
         {
             EditStatus.Text = error is ArgumentException ? error.Message : "暂时无法保存活动，请重试。";
         }

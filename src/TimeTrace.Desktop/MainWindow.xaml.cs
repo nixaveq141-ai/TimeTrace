@@ -81,9 +81,6 @@ public partial class MainWindow : Window
                     InterruptCapture("本次截图已取消。");
                 }
                 modelWindow?.Close();
-                activityTimelineWindow?.Close();
-                reportHistoryWindow?.Close();
-                reportPreviewWindow?.Close();
             }
 
             RefreshDesktopStatus();
@@ -121,6 +118,7 @@ public partial class MainWindow : Window
     {
         InterruptCapture("正在退出，本次请求已取消。");
         modelWindow?.CancelRequests();
+        reportPreviewView?.CloseView();
         return Task.WhenAll(Recording.Stop(), overviewReadTask);
     }
 
@@ -298,6 +296,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        activityTimelineView?.CloseView();
+        reportHistoryView?.CloseView();
+        reportPreviewView?.CloseView();
         ollama.Dispose();
         desktopRefresh.Stop();
         windowSource?.RemoveHook(ObserveWindowMessage);

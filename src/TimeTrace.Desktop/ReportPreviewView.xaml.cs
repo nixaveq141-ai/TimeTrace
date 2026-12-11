@@ -4,21 +4,21 @@ using System.Windows;
 using Microsoft.Data.Sqlite;
 using TimeTrace.Core;
 using TimeTrace.Storage;
-using FilterOption = TimeTrace.Desktop.ActivityTimelineWindow.FilterOption;
+using FilterOption = TimeTrace.Desktop.ActivityTimelineView.FilterOption;
 
 namespace TimeTrace.Desktop;
 
-public partial class ReportPreviewWindow : Window
+public partial class ReportPreviewView : System.Windows.Controls.UserControl
 {
     private static readonly FilterOption All = new(null, "全部");
-    private static readonly FilterOption[] Categories = ActivityTimelineWindow.CategoryOptions
+    private static readonly FilterOption[] Categories = ActivityTimelineView.CategoryOptions
         .Where(item => ActivityCategories.IsClassified(item.Value)).ToArray();
     private readonly SqliteHistory history;
     private readonly TimeZoneInfo zone;
     private bool updating = true;
     private int revision;
 
-    internal ReportPreviewWindow(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport, ReportRetry? retry = null)
+    internal ReportPreviewView(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport, ReportRetry? retry = null)
     {
         this.history = history;
         this.zone = zone;
@@ -43,12 +43,19 @@ public partial class ReportPreviewWindow : Window
         IncludePending.IsChecked = true;
         if (retry is not null) ConfigureRetry(retry);
         updating = false;
-        Loaded += async (_, _) => await RefreshAsync();
-        Closed += (_, _) =>
-        {
-            revision++;
-            generation?.Cancel();
-        };
+        Loaded += LoadPreview;
+    }
+
+    private async void LoadPreview(object sender, RoutedEventArgs args)
+    {
+        Loaded -= LoadPreview;
+        await RefreshAsync();
+    }
+
+    internal void CloseView()
+    {
+        revision++;
+        generation?.Cancel();
     }
 
     private void PeriodChanged(object sender, RoutedEventArgs args)

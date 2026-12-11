@@ -11,9 +11,12 @@ public partial class MainWindow
     private readonly TimelineObserver timelineObserver = new();
     private string? savedObservationId;
     private int timelineQueryVersion;
-    private ActivityTimelineWindow? activityTimelineWindow;
+    private ActivityTimelineView? activityTimelineView;
 
-    private void OpenActivityTimeline(object sender, RoutedEventArgs args) => ShowTodayTimeline(reviewOnly: false);
+    private void OpenActivityTimeline(object sender, RoutedEventArgs args)
+    {
+        if (activityTimelineView is null) ShowTodayTimeline(reviewOnly: false);
+    }
     private void OpenReviewActivities(object sender, RoutedEventArgs args) => ShowTodayTimeline(reviewOnly: true);
 
     private void ShowTodayTimeline(bool reviewOnly)
@@ -25,28 +28,29 @@ public partial class MainWindow
 
     private void ShowTimeline(DateOnly date, TimeZoneInfo zone, bool reviewOnly, string? activityId = null)
     {
-        if (activityTimelineWindow is { } existing)
+        if (activityTimelineView is { } existing)
         {
-            BringForward(existing);
             existing.ShowToday(date, reviewOnly, activityId);
+            TodayTimelineButton.IsChecked = true;
             return;
         }
 
         try
         {
-            var window = new ActivityTimelineWindow(History, date, zone, reviewOnly, activityId) { Owner = this };
-            activityTimelineWindow = window;
-            window.ActivitiesChanged += async () =>
+            var view = new ActivityTimelineView(History, date, zone, reviewOnly, activityId);
+            activityTimelineView = view;
+            view.ActivitiesChanged += async () =>
             {
                 RequestOverviewRefresh(force: true);
-                reportHistoryWindow?.Refresh();
+                reportHistoryView?.Refresh();
                 await RefreshTimelineAsync();
             };
-            window.Closed += (_, _) => activityTimelineWindow = null;
-            window.Show();
+            TimelinePage.Content = view;
+            TodayTimelineButton.IsChecked = true;
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
+            OverviewNavigation.IsChecked = true;
             NoticeWindow.Inform(this, "活动时间线", "暂时无法打开本地活动库，请重试。");
         }
     }

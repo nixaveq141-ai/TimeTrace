@@ -1,8 +1,7 @@
-<Window x:Class="TimeTrace.Desktop.ReportHistoryWindow"
+<UserControl x:Class="TimeTrace.Desktop.ReportHistoryView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="报告历史 · TimeTrace" Width="1100" Height="790" MinWidth="740" MinHeight="640"
-        WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
+        Focusable="False">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -97,4 +96,4 @@
             <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </Grid>
-</Window>
+</UserControl>

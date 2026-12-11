@@ -9,40 +9,41 @@ namespace TimeTrace.Desktop;
 
 public partial class MainWindow
 {
-    private ReportPreviewWindow? reportPreviewWindow;
-    private ReportHistoryWindow? reportHistoryWindow;
+    private ReportPreviewView? reportPreviewView;
+    private ReportHistoryView? reportHistoryView;
 
     private void OpenReportPreview(object sender, RoutedEventArgs args) => ShowReportPreview();
 
-    private bool ShowReportPreview(ReportRetry? retry = null)
+    private void ReportPreviewHostResized(object sender, SizeChangedEventArgs args) =>
+        ReportPreviewPage.MinHeight = args.NewSize.Width < 640 ? 900 : 690;
+
+    private bool ShowReportPreview(ReportRetry? retry = null, bool startNew = false)
     {
-        if (reportPreviewWindow is { } existing)
+        if (reportPreviewView is { } existing)
         {
-            if (retry is null || existing.IsGenerating)
+            if (existing.IsGenerating || (retry is null && !startNew))
             {
-                BringForward(existing);
+                ReportPreviewButton.IsChecked = true;
                 return retry is null;
             }
-            existing.Close();
         }
 
         try
         {
             RefreshDesktopStatus();
-            var zone = retry is null ? TimeZoneInfo.Local : ReportHistoryWindow.StoredZone(retry.Report.TimeZone);
-            var window = new ReportPreviewWindow(History, zone, GenerateAiReportAsync, retry) { Owner = this };
-            reportPreviewWindow = window;
-            window.ReportHistoryChanged += () => reportHistoryWindow?.Refresh();
-            window.Closed += (_, _) =>
-            {
-                reportPreviewWindow = null;
-                reportHistoryWindow?.Refresh();
-            };
-            window.Show();
+            var zone = retry is null ? TimeZoneInfo.Local : ReportHistoryView.StoredZone(retry.Report.TimeZone);
+            var view = new ReportPreviewView(History, zone, GenerateAiReportAsync, retry);
+            reportPreviewView?.CloseView();
+            reportPreviewView = view;
+            view.ReportHistoryChanged += () => reportHistoryView?.Refresh();
+            view.NewReportRequested += () => ShowReportPreview(startNew: true);
+            ReportPreviewPage.Content = view;
+            ReportPreviewButton.IsChecked = true;
             return true;
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
+            if (reportPreviewView is null && ReportPreviewButton.IsChecked == true) OverviewNavigation.IsChecked = true;
             NoticeWindow.Inform(this, "生成报告", "暂时无法打开本地活动库，请重试。");
             return false;
         }
@@ -50,22 +51,16 @@ public partial class MainWindow
 
     private void OpenReportHistory(object sender, RoutedEventArgs args)
     {
-        if (reportHistoryWindow is { } existing)
-        {
-            BringForward(existing);
-            return;
-        }
-
         try
         {
-            var window = new ReportHistoryWindow(History, () => reportPreviewWindow?.ActiveReportId,
-                item => ShowReportPreview(item), ShowReportSourceAsync) { Owner = this };
-            reportHistoryWindow = window;
-            window.Closed += (_, _) => reportHistoryWindow = null;
-            window.Show();
+            reportHistoryView ??= new ReportHistoryView(History, () => reportPreviewView?.ActiveReportId,
+                item => ShowReportPreview(item), ShowReportSourceAsync);
+            ReportHistoryPage.Content = reportHistoryView;
+            reportHistoryView.Refresh();
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
+            OverviewNavigation.IsChecked = true;
             NoticeWindow.Inform(this, "报告历史", "暂时无法打开本地报告库，请重试。");
         }
     }
@@ -81,13 +76,7 @@ public partial class MainWindow
         return true;
     }
 
-    private static void BringForward(Window window)
-    {
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Activate();
-    }
-
-    private async Task<(string? Body, string Status)> GenerateAiReportAsync(ReportPreviewWindow owner, ReportDraft draft,
+    private async Task<(string? Body, string Status)> GenerateAiReportAsync(ReportDraft draft,
         string requirements, CancellationToken token)
     {
         if (modelSettingsReadFailed || modelSettings?.Report is not { TestPassed: true, Provider: not ModelProvider.None } profile)
@@ -134,7 +123,7 @@ public partial class MainWindow
             if (profile.Provider == ModelProvider.Cloud)
             {
                 var destination = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
-                declined = !NoticeWindow.Confirm(owner, "确认发送报告文字",
+                declined = !NoticeWindow.Confirm(this, "确认发送报告文字",
                     $"将向以下地址发送本次所选活动的文字主题、日期、标签和补充要求。服务商可能计费。\n\n{destination}",
                     "发送并生成");
                 if (declined) throw new OperationCanceledException();
