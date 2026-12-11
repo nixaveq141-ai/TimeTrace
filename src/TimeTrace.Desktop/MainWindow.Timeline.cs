@@ -144,6 +144,8 @@ public partial class MainWindow
     private async Task RefreshTimelineAsync()
     {
         var query = ++timelineQueryVersion;
+        TimelineResults.Visibility = Visibility.Collapsed;
+        TimelineStatus.Text = "正在读取时长统计…";
         try
         {
             var date = DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
@@ -153,11 +155,20 @@ public partial class MainWindow
             var day = await Task.Run(() => store.GetTimelineDay(date, zone));
             if (query != timelineQueryVersion) return;
 
-            TimelineSummary.Text = FormatTimelineTotals(day, zone);
+            var categories = day.ByCategory;
+            TimelineResultDate.Text = FormatTimelineDate(day, zone);
+            TimelineWork.Text = FormatDurationCard(categories.GetValueOrDefault(ActivityCategories.Work));
+            TimelineStudy.Text = FormatDurationCard(categories.GetValueOrDefault(ActivityCategories.Study));
+            TimelineLife.Text = FormatDurationCard(categories.GetValueOrDefault(ActivityCategories.Life));
+            TimelineOther.Text = FormatDurationCard(categories.GetValueOrDefault(ActivityCategories.Other));
+            TimelineObserved.Text = $"活动观察时长 {FormatDuration(day.ActiveObservationDuration)}";
+            TimelineCoverage.Text = FormatTimelineCoverage(day);
+            TimelineStatus.Text = "";
+            TimelineResults.Visibility = Visibility.Visible;
         }
         catch (Exception error) when (IsHistoryFailure(error) || error is ArgumentException)
         {
-            if (query == timelineQueryVersion) TimelineSummary.Text = "暂时无法读取这一天的统计。";
+            if (query == timelineQueryVersion) TimelineStatus.Text = "暂时无法读取这一天的统计。";
         }
     }
 
@@ -172,10 +183,18 @@ public partial class MainWindow
             $"娱乐／生活 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Life))}",
             $"其他 {FormatDuration(category.GetValueOrDefault(ActivityCategories.Other))}"
         };
-        var coverage = day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
-            .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}");
-        return $"{day.Date:yyyy-MM-dd} · {zone.DisplayName}\n{string.Join(" · ", totals)}\n{string.Join(" · ", coverage)}";
+        return $"{FormatTimelineDate(day, zone)}\n{string.Join(" · ", totals)}\n{FormatTimelineCoverage(day)}";
     }
+
+    private static string FormatTimelineDate(TimelineDay day, TimeZoneInfo zone) => $"{day.Date:yyyy-MM-dd} · {zone.DisplayName}";
+
+    private static string FormatTimelineCoverage(TimelineDay day) => string.Join(" · ",
+        day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
+            .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}"));
+
+    private static string FormatDurationCard(TimeSpan duration) =>
+        duration.TotalHours >= 1 ? $"{(long)duration.TotalHours}小时 {duration.Minutes}分 {duration.Seconds}秒" :
+        OverviewDuration(duration);
 
     internal static string FormatDuration(TimeSpan duration) => $"{(long)duration.TotalHours} 小时 {duration.Minutes} 分 {duration.Seconds} 秒";
 

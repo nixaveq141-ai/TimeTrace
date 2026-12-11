@@ -4,10 +4,20 @@
         Title="TimeTrace" Width="1060" Height="730" MinWidth="592" MinHeight="470"
         WindowStartupLocation="CenterScreen" Style="{StaticResource WorkspaceWindow}">
     <Window.Resources>
-        <Style x:Key="OverviewDuration" TargetType="TextBlock">
+        <Style x:Key="DurationCards" TargetType="WrapPanel">
+            <Setter Property="ItemWidth" Value="156" />
+        </Style>
+        <Style x:Key="DurationCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CanvasBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+        </Style>
+        <Style x:Key="DurationValue" TargetType="TextBlock">
             <Setter Property="FontSize" Value="19" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </Window.Resources>
     <Grid>
@@ -67,30 +77,30 @@
             <Border Style="{StaticResource Surface}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="今日估算时长" Style="{StaticResource SectionHeading}" />
-                    <WrapPanel Margin="0,9,0,9">
-                        <Border Background="{DynamicResource CanvasBrush}" CornerRadius="6" Padding="12,9" Margin="0,0,8,8" MinWidth="148">
+                    <WrapPanel Style="{StaticResource DurationCards}" Margin="0,9,0,9">
+                        <Border Style="{StaticResource DurationCard}">
                             <StackPanel>
-                            <TextBlock Text="工作" />
-                            <TextBlock x:Name="OverviewWork" Style="{StaticResource OverviewDuration}" Text="—" />
-                        </StackPanel>
+                                <TextBlock Text="工作" />
+                                <TextBlock x:Name="OverviewWork" Style="{StaticResource DurationValue}" Text="—" />
+                            </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource CanvasBrush}" CornerRadius="6" Padding="12,9" Margin="0,0,8,8" MinWidth="148">
+                        <Border Style="{StaticResource DurationCard}">
                             <StackPanel>
-                            <TextBlock Text="学习" />
-                            <TextBlock x:Name="OverviewStudy" Style="{StaticResource OverviewDuration}" Text="—" />
-                        </StackPanel>
+                                <TextBlock Text="学习" />
+                                <TextBlock x:Name="OverviewStudy" Style="{StaticResource DurationValue}" Text="—" />
+                            </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource CanvasBrush}" CornerRadius="6" Padding="12,9" Margin="0,0,8,8" MinWidth="148">
+                        <Border Style="{StaticResource DurationCard}">
                             <StackPanel>
-                            <TextBlock Text="娱乐／生活" />
-                            <TextBlock x:Name="OverviewLife" Style="{StaticResource OverviewDuration}" Text="—" />
-                        </StackPanel>
+                                <TextBlock Text="娱乐／生活" />
+                                <TextBlock x:Name="OverviewLife" Style="{StaticResource DurationValue}" Text="—" />
+                            </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource CanvasBrush}" CornerRadius="6" Padding="12,9" Margin="0,0,8,8" MinWidth="148">
+                        <Border Style="{StaticResource DurationCard}">
                             <StackPanel>
-                            <TextBlock Text="其他" />
-                            <TextBlock x:Name="OverviewOther" Style="{StaticResource OverviewDuration}" Text="—" />
-                        </StackPanel>
+                                <TextBlock Text="其他" />
+                                <TextBlock x:Name="OverviewOther" Style="{StaticResource DurationValue}" Text="—" />
+                            </StackPanel>
                         </Border>
                     </WrapPanel>
                     <WrapPanel>
@@ -116,8 +126,40 @@
                         <DatePicker x:Name="TimelineDate" Width="152" Margin="0,0,8,4" AutomationProperties.Name="统计日期" />
                         <Button Content="查看统计" Click="TimelineRefreshClicked" Margin="0,0,0,4" />
                     </WrapPanel>
-                    <TextBlock x:Name="TimelineSummary" Margin="0,6,0,0" Style="{StaticResource InlineStatus}"
+                    <TextBlock x:Name="TimelineStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}"
                                AutomationProperties.LiveSetting="Polite" />
+                    <StackPanel x:Name="TimelineResults" Margin="0,6,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="TimelineResultDate" Style="{StaticResource SecondaryText}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <WrapPanel x:Name="TimelineCards" Style="{StaticResource DurationCards}" Margin="0,9,0,0">
+                            <Border Style="{StaticResource DurationCard}">
+                                <StackPanel>
+                                    <TextBlock Text="工作" />
+                                    <TextBlock x:Name="TimelineWork" Style="{StaticResource DurationValue}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DurationCard}">
+                                <StackPanel>
+                                    <TextBlock Text="学习" />
+                                    <TextBlock x:Name="TimelineStudy" Style="{StaticResource DurationValue}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DurationCard}">
+                                <StackPanel>
+                                    <TextBlock Text="娱乐／生活" />
+                                    <TextBlock x:Name="TimelineLife" Style="{StaticResource DurationValue}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource DurationCard}">
+                                <StackPanel>
+                                    <TextBlock Text="其他" />
+                                    <TextBlock x:Name="TimelineOther" Style="{StaticResource DurationValue}" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock x:Name="TimelineObserved" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock x:Name="TimelineCoverage" Margin="0,4,0,0" Style="{StaticResource InlineStatus}" />
+                    </StackPanel>
                 </StackPanel>
             </Expander>
         </StackPanel>
