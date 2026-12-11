@@ -2,7 +2,9 @@
 
 TimeTrace 是 Windows 桌面活动记录与报告工具。产品范围、标签体系和验收标准见[开发需求](docs/development-requirements.md)。
 
-已完成 P0 技术验证和 P1.1 活动数据模型。SQLite 支持保存采集事件和活动时段，并按归属与状态筛选活动。实测与复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md)、[P0.7 云端接口验证](docs/p07-cloud-validation.md)、[P0.8 SQLite 与 Windows 凭据验证](docs/p08-storage-validation.md)和 [P1.1 活动数据模型](docs/p11-activity-data.md)。
+Windows 安装与首次使用见[快速上手](docs/quick-start.md)。发布进度和当前验证结果见 [P3 发布验收](docs/p3-release-acceptance.md)，数据保存及外发规则见[隐私说明](docs/privacy.md)。
+
+SQLite 支持保存采集事件和活动时段，并按归属与状态筛选活动。技术验证和复现命令见 [P0.6 本机模型验证](docs/p06-local-model-validation.md)、[P0.7 云端接口验证](docs/p07-cloud-validation.md)、[P0.8 SQLite 与 Windows 凭据验证](docs/p08-storage-validation.md)和 [P1.1 活动数据模型](docs/p11-activity-data.md)。
 
 启动程序会打开 WPF 主窗口。左侧导航提供今日概览、活动时间线、生成报告、报告历史和设置。 [P2.5 UI 重构](docs/p25-ui-redesign.md)同一 Windows 用户在同一登录会话中再次启动 TimeTrace 时，会请求打开已有窗口。
 
