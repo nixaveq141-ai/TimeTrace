@@ -32,6 +32,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
 
     internal bool IsBusy => request is not null;
     internal event Action? BusyChanged;
+    internal event Action<ModelTask>? QuickSetupRequested;
+    internal event Action? QuickSetupCanceled;
     internal string NewKey => ApiKey.Password.Trim();
     private ModelProvider Provider => (ModelProvider)Math.Max(0, Source.SelectedIndex);
 
@@ -44,6 +46,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ollama = managedOllama;
         readKey = lookup;
         Purpose.Text = task == ModelTask.Vision ? "截图识别需要接受图片输入的模型。" : "报告生成使用用户选定的文字活动依据。";
+        QuickSetup.Content = task == ModelTask.Vision ? "一键配置截图识别模型" : "一键配置报告生成模型";
         Unconfigured.Text = task == ModelTask.Vision ? "暂时无法自动识别截图。你可以随时返回此处配置。"
             : "暂时无法生成 AI 报告。可在相应功能中使用本地事实汇总。";
         updating = true;
@@ -81,7 +84,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         var useSaved = saved.Provider == Provider;
         ConfiguredFields.Visibility = Provider == ModelProvider.None ? Visibility.Collapsed : Visibility.Visible;
         Unconfigured.Visibility = Provider == ModelProvider.None ? Visibility.Visible : Visibility.Collapsed;
-        LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
+        QuickSetupPanel.Visibility = LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
         CloudCredentials.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         EndpointLabel.Content = cloud ? "兼容接口基址（HTTPS，通常以 /v1 结尾）" : "本机 Ollama 地址";
         Endpoint.Text = useSaved ? saved.Endpoint : ollama ? ModelEndpoint.DefaultOllama : "";
@@ -503,4 +506,13 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     internal void Cancel() => request?.Cancel();
     private void CancelRequest(object sender, RoutedEventArgs args) => Cancel();
 
+    internal void UpdateQuickSetup(bool canStart, bool isActive)
+    {
+        QuickSetup.IsEnabled = canStart;
+        CancelQuickSetup.Visibility = isActive ? Visibility.Visible : Visibility.Collapsed;
+        Source.IsEnabled = ConfiguredFields.IsEnabled = !isActive;
+    }
+
+    private void StartQuickSetup(object sender, RoutedEventArgs args) => QuickSetupRequested?.Invoke(task);
+    private void StopQuickSetup(object sender, RoutedEventArgs args) => QuickSetupCanceled?.Invoke();
 }

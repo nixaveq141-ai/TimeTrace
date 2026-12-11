@@ -18,6 +18,7 @@ public partial class ModelSettingsWindow : Window
     private readonly ModelSettings previous;
     private readonly ManagedOllama ollama;
     private CancellationTokenSource? quickSetup;
+    private ModelTask? quickSetupTask;
 
     internal ModelSettingsWindow(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama)
     {
@@ -40,6 +41,10 @@ public partial class ModelSettingsWindow : Window
         Report.Initialize(ModelTask.Report, previous.Report, connection, ReadKey, ollama);
         Vision.BusyChanged += UpdateButtons;
         Report.BusyChanged += UpdateButtons;
+        Vision.QuickSetupRequested += ConfigureOllama;
+        Report.QuickSetupRequested += ConfigureOllama;
+        Vision.QuickSetupCanceled += CancelOllamaSetup;
+        Report.QuickSetupCanceled += CancelOllamaSetup;
     }
 
     internal ModelSettings? SavedSettings { get; private set; }
@@ -49,17 +54,20 @@ public partial class ModelSettingsWindow : Window
 
     private void UpdateButtons()
     {
-        SaveButton.IsEnabled = SkipButton.IsEnabled = QuickSetup.IsEnabled =
-            quickSetup is null && !Vision.IsBusy && !Report.IsBusy;
-        ModelTabs.IsEnabled = quickSetup is null;
-        CancelQuickSetup.Visibility = quickSetup is null ? Visibility.Collapsed : Visibility.Visible;
+        var canStart = quickSetup is null && !Vision.IsBusy && !Report.IsBusy;
+        SaveButton.IsEnabled = SkipButton.IsEnabled = canStart;
+        Vision.UpdateQuickSetup(canStart, quickSetupTask == ModelTask.Vision);
+        Report.UpdateQuickSetup(canStart, quickSetupTask == ModelTask.Report);
+        VisionTab.IsEnabled = quickSetupTask is null or ModelTask.Vision;
+        ReportTab.IsEnabled = quickSetupTask is null or ModelTask.Report;
     }
 
-    private async void ConfigureOllama(object sender, RoutedEventArgs args)
+    private async void ConfigureOllama(ModelTask task)
     {
-        var task = ModelTabs.SelectedIndex == 0 ? ModelTask.Vision : ModelTask.Report;
+        if (quickSetup is not null || Vision.IsBusy || Report.IsBusy) return;
         using var attempt = new CancellationTokenSource();
         quickSetup = attempt;
+        quickSetupTask = task;
         UpdateButtons();
         var progress = new Progress<string>(message =>
         {
@@ -69,7 +77,6 @@ public partial class ModelSettingsWindow : Window
         {
             var profile = await ollama.ConfigureAsync(task, progress, attempt.Token);
             attempt.Token.ThrowIfCancellationRequested();
-            quickSetup = null;
             SaveStatus.Text = "示例测试通过，正在保存设置…";
             Persist(task == ModelTask.Vision ? previous with { Vision = profile } : previous with { Report = profile });
         }
@@ -93,11 +100,12 @@ public partial class ModelSettingsWindow : Window
         finally
         {
             quickSetup = null;
+            quickSetupTask = null;
             UpdateButtons();
         }
     }
 
-    private void CancelOllamaSetup(object sender, RoutedEventArgs args) => quickSetup?.Cancel();
+    private void CancelOllamaSetup() => quickSetup?.Cancel();
 
     private void Save(object sender, RoutedEventArgs args)
     {

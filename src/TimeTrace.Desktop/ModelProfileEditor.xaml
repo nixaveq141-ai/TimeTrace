@@ -19,6 +19,15 @@
                 <ComboBoxItem Content="本机模型 · Ollama" />
                 <ComboBoxItem Content="自定义云端 · 兼容接口" />
             </ComboBox>
+            <StackPanel x:Name="QuickSetupPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                <WrapPanel>
+                    <Button x:Name="QuickSetup" Content="一键配置本机模型" Margin="0,0,8,4" Click="StartQuickSetup" />
+                    <Button x:Name="CancelQuickSetup" Content="取消配置" Visibility="Collapsed" Margin="0,0,0,4"
+                            Click="StopQuickSetup" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource SecondaryText}"
+                           Text="复用已有模型，缺失时联网下载。示例测试通过后保存此页并关闭设置。" />
+            </StackPanel>
             <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
             <StackPanel x:Name="ConfiguredFields">
                 <StackPanel x:Name="LocalSetup" Visibility="Collapsed" Margin="0,14,0,0">
