@@ -14,7 +14,7 @@ TimeTrace 按需启动自己管理的 Ollama，仅监听 `127.0.0.1:11439`，确
 
 ## 配置与数据去向
 
-- **分步配置本机 Ollama。** 选择本机模型时自动检测运行时和回环服务。服务已启动时自动填入地址和符合当前任务的模型，优先沿用可用的原选择，其次优先推荐模型。没有运行时时在应用内点击「安装 Ollama」。点击「关闭云端功能」会启动并核验 TimeTrace 自己管理的纯本机服务，复用已安装的 Ollama 和模型目录。缺少兼容模型时可点击「下载推荐模型」，完成后运行示例测试并保存。按钮的作用范围是 TimeTrace 使用的 Ollama。 [Ollama Windows 安装](https://docs.ollama.com/windows) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+- **分步配置本机 Ollama。** 选择本机模型后，点击「检测 Ollama」才会检查运行时和回环服务。服务已启动时自动填入地址和符合当前任务的模型，优先沿用可用的原选择，其次优先推荐模型。没有运行时时在应用内点击「安装 Ollama」。点击「关闭云端功能」会启动并核验 TimeTrace 自己管理的纯本机服务，复用已安装的 Ollama 和模型目录。缺少兼容模型时可点击「下载推荐模型」，完成后运行示例测试并保存。按钮的作用范围是 TimeTrace 使用的 Ollama。 [Ollama Windows 安装](https://docs.ollama.com/windows) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 - **自定义云端。** 填写 HTTPS 兼容接口基址、模型名及服务商要求的 API 密钥。确认弹窗会显示实际测试地址和示例数据类型，费用由服务商计收。该接口禁止跟随重定向。更换接口地址后需要为新地址填写密钥。 [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 - **独立测试。** 视觉测试只发送程序生成的彩色 PNG 并校验颜色答案。报告测试只发送示例活动文字并校验返回内容。设置页分别显示通过、连接失败、模型未安装、图片能力不匹配、密钥无效、超时、限流等状态。
 - **视觉模型下载提示。** 截图识别页检测到已有模型但都缺少图片能力，或测试所选本机模型得知其不支持图片时，会弹出「下载视觉模型」。确认后复查本机视觉模型，没有可用模型时下载 `gemma3:4b`。暂时关闭弹窗仍可从页内按钮继续。纯文本模型可用于报告生成。
@@ -49,3 +49,4 @@ dotnet test TimeTrace.slnx -c Release --filter FullyQualifiedName~ModelConnectio
 - 视觉模型提示复验覆盖只有文本模型、已有兼容视觉模型、手选文本模型后测试失败、关闭弹窗后保留下载按钮及报告页隔离。在备用回环端口确认弹窗后，真实本机 Ollama 复用缓存并选中 `gemma3:4b`。Release 构建、140 项 xUnit 及 WPF 冒烟通过，1 项凭据实测跳过。
 - 逐页复验了一键配置的显示位置、对应的真实 Ollama 示例测试和独立保存。取消时保留原配置，并恢复页签操作。Release 构建、140 项 xUnit 及 WPF 冒烟通过，1 项凭据实测跳过。
 - 使用真实 Ollama 和隔离模型目录，将缓存的视觉模型以另一名称提供给设置页。分步配置自动选用该名称，一键配置完成对应示例测试与独立保存，未下载新模型。新增回归验证排除纯文本模型和复用其他名称的视觉模型。Release 构建、141 项 xUnit 及 WPF 冒烟通过，1 项凭据实测跳过。
+- WPF 联调验证打开设置、改变来源和切换页签均不发送 Ollama 检测请求。手动点击「检测 Ollama」可继续选择兼容模型或提示下载视觉模型。Release 构建、141 项 xUnit 及 WPF 冒烟通过，1 项凭据实测跳过。

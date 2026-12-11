@@ -71,13 +71,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         TestStatus.Text = profile.TestPassed ? "上次测试通过" : TestPending();
     }
 
-    private async void EditorLoaded(object sender, RoutedEventArgs args)
-    {
-        if (connection is not null && Provider == ModelProvider.Ollama && !detected)
-            await DetectOllamaAsync();
-    }
-
-    private async void ProviderChanged(object sender, SelectionChangedEventArgs args)
+    private void ProviderChanged(object sender, SelectionChangedEventArgs args)
     {
         if (updating || Endpoint is null)
         {
@@ -88,7 +82,6 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ApplyProvider();
         updating = false;
         ConfigurationChanged(sender, args);
-        if (IsLoaded && Provider == ModelProvider.Ollama) await DetectOllamaAsync();
     }
 
     private void ApplyProvider()
@@ -108,7 +101,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         installedModelsLackVision = visionDownloadOffered = false;
         managed = ollama && useSaved && saved.ManagedLocally;
         localOnlyConfirmed = ollama && useSaved && saved.LocalOnlyConfirmed;
-        InstallStatus.Text = "等待检测本机 Ollama。";
+        InstallStatus.Text = "点击「检测 Ollama」检查本机安装和模型。";
         RunTest.Content = task == ModelTask.Vision ? "用合成图片测试截图识别" : "用示例活动测试报告生成";
         ApiKey.Clear();
         forgetKey = false;
@@ -207,9 +200,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             Provider == ModelProvider.Ollama && managed);
     }
 
-    private async void DetectOllama(object sender, RoutedEventArgs args) => await DetectOllamaAsync();
-
-    private async Task DetectOllamaAsync()
+    private async void DetectOllama(object sender, RoutedEventArgs args)
     {
         detected = true;
         installedModelsLackVision = false;
