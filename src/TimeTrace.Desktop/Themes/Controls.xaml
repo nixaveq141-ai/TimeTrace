@@ -505,15 +505,18 @@
         </Setter>
     </Style>
     <Style TargetType="TabItem" BasedOn="{StaticResource SelectionItem}">
-        <Setter Property="Margin" Value="0,0,5,4" />
+        <Setter Property="Margin" Value="0,0,6,4" />
         <Setter Property="MinHeight" Value="34" />
+        <Setter Property="MinWidth" Value="72" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
         <Setter Property="Padding" Value="12,4" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter x:Name="Header" ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        <ContentPresenter x:Name="Header" ContentSource="Header" HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
@@ -530,6 +533,7 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Background" Value="{DynamicResource DisabledFillBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource DisabledInkBrush}" />
             </Trigger>
         </Style.Triggers>
