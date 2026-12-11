@@ -240,7 +240,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid Background="Transparent">
                         <Border Margin="2" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="8">
+                                BorderThickness="1" CornerRadius="7">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
@@ -261,14 +261,14 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
     <DataTemplate x:Key="CalendarArrow">
-        <Path Data="M 8,1 L 2,7 L 8,13" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+        <Path Data="M 7,1 L 2,6.5 L 7,12" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
               StrokeLineJoin="Round" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
     </DataTemplate>
     <Style x:Key="PickerCalendar" TargetType="Calendar">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource ControlLineBrush}" />
         <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="14.5" />
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
@@ -281,27 +281,27 @@
                                     <ControlTemplate.Resources>
                                         <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
                                             <TextBlock Text="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
+                                                       FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
                                         </DataTemplate>
                                     </ControlTemplate.Resources>
-                                    <Border x:Name="PART_Root" Padding="10" BorderThickness="1" CornerRadius="12"
+                                    <Border x:Name="PART_Root" Padding="9" BorderThickness="1" CornerRadius="11"
                                             Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
-                                        <Grid Width="308">
+                                        <Grid Width="280">
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="44" />
-                                                <RowDefinition Height="8" />
-                                                <RowDefinition Height="294" />
+                                                <RowDefinition Height="40" />
+                                                <RowDefinition Height="7" />
+                                                <RowDefinition Height="267" />
                                             </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="44" />
+                                                <ColumnDefinition Width="40" />
                                                 <ColumnDefinition />
-                                                <ColumnDefinition Width="44" />
+                                                <ColumnDefinition Width="40" />
                                             </Grid.ColumnDefinitions>
                                             <Button x:Name="PART_PreviousButton" Style="{StaticResource CalendarNavigation}"
                                                     ContentTemplate="{StaticResource CalendarArrow}" Focusable="False"
                                                     AutomationProperties.Name="上一个时段" ToolTip="上一个时段" />
                                             <Button x:Name="PART_HeaderButton" Grid.Column="1" Style="{StaticResource CalendarCell}"
-                                                    FontSize="18" FontWeight="SemiBold" Focusable="False" />
+                                                    FontSize="16" FontWeight="SemiBold" Focusable="False" />
                                             <Button x:Name="PART_NextButton" Grid.Column="2" Style="{StaticResource CalendarNavigation}"
                                                     ContentTemplate="{StaticResource CalendarArrow}" Focusable="False"
                                                     AutomationProperties.Name="下一个时段" ToolTip="下一个时段" RenderTransformOrigin="0.5,0.5">
@@ -313,7 +313,7 @@
                                                     <ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="30" />
+                                                    <RowDefinition Height="27" />
                                                     <RowDefinition /><RowDefinition /><RowDefinition />
                                                     <RowDefinition /><RowDefinition /><RowDefinition />
                                                 </Grid.RowDefinitions>
@@ -348,7 +348,7 @@
         <Setter Property="CalendarDayButtonStyle">
             <Setter.Value>
                 <Style TargetType="CalendarDayButton" BasedOn="{StaticResource CalendarCell}">
-                    <Setter Property="FontSize" Value="16" />
+                    <Setter Property="FontSize" Value="14.5" />
                     <Style.Triggers>
                         <Trigger Property="IsInactive" Value="True"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
                         <Trigger Property="IsToday" Value="True">
@@ -374,7 +374,7 @@
         <Setter Property="CalendarButtonStyle">
             <Setter.Value>
                 <Style TargetType="CalendarButton" BasedOn="{StaticResource CalendarCell}">
-                    <Setter Property="FontSize" Value="16" />
+                    <Setter Property="FontSize" Value="14.5" />
                     <Style.Triggers>
                         <Trigger Property="IsInactive" Value="True"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
                         <Trigger Property="HasSelectedDays" Value="True">
