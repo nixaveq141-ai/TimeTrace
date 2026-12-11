@@ -25,7 +25,8 @@
                     <Label Target="{Binding ElementName=CategoryInput}" Content="归属" Margin="0,8,0,0" />
                     <ComboBox x:Name="CategoryInput" DisplayMemberPath="Label" HorizontalAlignment="Left" Width="160" />
                     <Label Target="{Binding ElementName=TagsInput}" Content="动作标签（可多选）" Margin="0,8,0,0" />
-                    <ListBox x:Name="TagsInput" DisplayMemberPath="Name" SelectionMode="Multiple" MaxHeight="122" />
+                    <ListBox x:Name="TagsInput" DisplayMemberPath="Name" SelectionMode="Multiple" MaxHeight="122"
+                             ItemContainerStyle="{StaticResource MultipleChoiceItem}" />
                     <Label Target="{Binding ElementName=SummaryInput}" Content="摘要" Margin="0,8,0,0" />
                     <TextBox x:Name="SummaryInput" Padding="6,4" Height="75" TextWrapping="Wrap" AcceptsReturn="True"
                              VerticalScrollBarVisibility="Auto" />

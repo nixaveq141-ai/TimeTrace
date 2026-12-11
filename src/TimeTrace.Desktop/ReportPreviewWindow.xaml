@@ -38,7 +38,7 @@
                                      ToolTip="24 小时制，可填写秒和 UTC 偏移量" AutomationProperties.Name="结束时间" TextChanged="InputChanged" />
                         </StackPanel>
                     </WrapPanel>
-                    <WrapPanel x:Name="FilterFields" Margin="0,0,0,12">
+                    <WrapPanel x:Name="FilterFields" Margin="0,0,0,6">
                         <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
                             <Label Target="{Binding ElementName=Category}" Content="归属" />
                             <ComboBox x:Name="Category" Width="116" DisplayMemberPath="Label" SelectionChanged="CategoryChanged" />

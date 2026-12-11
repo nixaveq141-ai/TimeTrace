@@ -56,7 +56,13 @@ public partial class App : System.Windows.Application
             window.RequestRecognition();
         });
         var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication());
-        trayMenu = new Forms.ContextMenuStrip { ShowImageMargin = false };
+        trayMenu = new Forms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            Padding = new Forms.Padding(4)
+        };
+        foreach (var item in new[] { stateItem, toggleItem, recognizeItem, openItem, exitItem })
+            item.Padding = new Forms.Padding(8, 4, 8, 4);
         trayMenu.Items.AddRange([stateItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(), openItem, exitItem]);
         ApplyTrayStyle();
         trayIcon = new Forms.NotifyIcon
