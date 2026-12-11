@@ -47,23 +47,25 @@ public partial class App : System.Windows.Application
         MainWindow = window;
         window.Closing += HideOnClose;
 
-        var openItem = new Forms.ToolStripMenuItem("打开 TimeTrace", null, (_, _) => ShowMainWindow());
-        var stateItem = new Forms.ToolStripMenuItem { Enabled = false };
+        var openItem = new Forms.ToolStripMenuItem("打开 TimeTrace", null, (_, _) => ShowMainWindow())
+        { Tag = TrayItemRole.Open };
+        var stateItem = new Forms.ToolStripMenuItem { Enabled = false, Tag = TrayItemRole.Status };
         var toggleItem = new Forms.ToolStripMenuItem("", null, (_, _) => window.ToggleRecordingState());
         var recognizeItem = new Forms.ToolStripMenuItem("立即识别", null, (_, _) =>
         {
             ShowMainWindow();
             window.RequestRecognition();
-        });
-        var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication());
+        }) { Tag = TrayItemRole.Recognize };
+        var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication())
+        { Tag = TrayItemRole.Exit };
         trayMenu = new Forms.ContextMenuStrip
         {
             ShowImageMargin = false,
             Padding = new Forms.Padding(4)
         };
-        foreach (var item in new[] { stateItem, toggleItem, recognizeItem, openItem, exitItem })
-            item.Padding = new Forms.Padding(8, 4, 8, 4);
-        trayMenu.Items.AddRange([stateItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(), openItem, exitItem]);
+        trayMenu.Items.AddRange([stateItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(),
+            openItem, new Forms.ToolStripSeparator(), exitItem]);
+        trayMenu.Opening += (_, _) => SizeTrayMenu();
         ApplyTrayStyle();
         trayIcon = new Forms.NotifyIcon
         {
@@ -201,8 +203,12 @@ public partial class App : System.Windows.Application
             stateItem.Text = window.RecordingDescription;
             trayIcon.Text = $"TimeTrace · {window.RecordingDescription}";
             toggleItem.Text = window.ToggleRecordingLabel;
+            var recording = window.Recording.State == RecordingState.Recording;
+            stateItem.Tag = recording ? TrayItemRole.Recording : TrayItemRole.Status;
+            toggleItem.Tag = recording ? TrayItemRole.Pause : TrayItemRole.Start;
             toggleItem.Enabled = window.Recording.State != RecordingState.Exiting;
             recognizeItem.Enabled = window.RecognizeNow.IsEnabled;
+            trayMenu.Invalidate();
         }
     }
 
@@ -290,7 +296,20 @@ public partial class App : System.Windows.Application
         if (SystemParameters.HighContrast)
             trayMenu.RenderMode = Forms.ToolStripRenderMode.System;
         else
-            trayMenu.Renderer = new Forms.ToolStripProfessionalRenderer(new TrayColors());
+            trayMenu.Renderer = new TrayMenuRenderer();
+        SizeTrayMenu();
+    }
+
+    private void SizeTrayMenu()
+    {
+        if (trayMenu is null) return;
+        var scale = trayMenu.DeviceDpi / 96f;
+        var styled = trayMenu.Renderer is TrayMenuRenderer;
+        int Scale(int value) => (int)Math.Round(value * scale);
+        trayMenu.Padding = new Forms.Padding(Scale(5));
+        trayMenu.MinimumSize = new System.Drawing.Size(Scale(192), 0);
+        foreach (var item in trayMenu.Items.OfType<Forms.ToolStripMenuItem>())
+            item.Padding = new Forms.Padding(Scale(styled ? 34 : 8), Scale(8), Scale(12), Scale(8));
     }
 
     protected override void OnExit(ExitEventArgs e)
