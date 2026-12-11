@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <Resource Include="$(ApplicationIcon)" />
+    <InternalsVisibleTo Include="TimeTrace.Tests" />
+    <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" Condition="'$(GitHubRepository)' != ''" />
   </ItemGroup>
 
   <ItemGroup>

@@ -3,6 +3,8 @@ param(
     [string]$Version = '0.1.0',
     [string]$DotNet = 'dotnet',
     [string]$Compiler = 'ISCC.exe',
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$')]
+    [string]$GitHubRepository = $env:GITHUB_REPOSITORY,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '../.dotnet-local/p3')
 )
 
@@ -17,7 +19,10 @@ if (Test-Path -LiteralPath $publish) {
 }
 
 $artifacts = Join-Path $output 'build'
-& $DotNet publish $project -c Release -r win-x64 --self-contained true --artifacts-path $artifacts -o $publish "-p:Version=$Version"
+$publishArguments = @($project, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
+    '--artifacts-path', $artifacts, '-o', $publish, "-p:Version=$Version")
+if ($GitHubRepository) { $publishArguments += "-p:GitHubRepository=$GitHubRepository" }
+& $DotNet publish @publishArguments
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with code $LASTEXITCODE" }
 
 & $Compiler "/DReleaseVersion=$Version" "/DPublishDir=$publish" "/DPackageDir=$packages" (Join-Path $PSScriptRoot 'TimeTrace.iss')

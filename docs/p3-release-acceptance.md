@@ -12,6 +12,18 @@
 
 脚本输出安装包及 SHA-256。参见[快速上手](quick-start.md)和[隐私说明](privacy.md)。 [Inno Setup 下载](https://jrsoftware.org/isdl.php)
 
+### GitHub 更新提醒
+
+确认公开发布仓库后，在构建时传入它的 `用户名或组织/仓库名`。GitHub Actions 中也可沿用默认的 `GITHUB_REPOSITORY` 环境变量。
+
+```powershell
+./tools/New-WindowsInstaller.ps1 -Version 0.1.2 -GitHubRepository 'OWNER/TimeTrace' -Compiler 'C:\Tools\Inno Setup 6\ISCC.exe'
+```
+
+发布正式 Release，标签使用 `v0.1.2`，上传 `TimeTrace-0.1.2-win-x64-Setup.exe`。标签、构建版本和附件文件名必须对应。应用只检查指定仓库的最新正式版，发现较新的 Windows x64 安装包后提示并打开该版本的官方 Release 页。安装由用户发起。构建未指定仓库时，「软件更新」显示未配置。 [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
+
+已验证构建可嵌入版本及仓库配置，模拟 Release 返回时只接受有对应安装包的较新正式版本。Release 构建、153 项 xUnit 及 WPF 冒烟通过。真实仓库首次发布后待联调。
+
 ## Windows 同场景对标
 
 2026-12-11 用户决定跳过本轮对标。此前小黑日报 1.8.10 已登录并完成入口核对，未形成配对结论。

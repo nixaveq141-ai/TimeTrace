@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         modelSettingsFile = new ModelSettingsFile(modelSettingsPath);
         recordingPreferencesFile = new RecordingPreferencesFile(recordingPreferencesPath);
         InitializeComponent();
+        InitializeUpdates();
         recordingPreferences = LoadRecordingPreferences();
         Recording = new CaptureSession(recordingPreferences.InitialState);
         Recording.Changed += RefreshRecordingStatus;

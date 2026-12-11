@@ -104,6 +104,7 @@ public partial class App : System.Windows.Application
         if (!smokeTest)
         {
             Dispatcher.BeginInvoke(window.ShowFirstModelSetup);
+            _ = window.CheckForUpdatesAsync();
         }
 
         void CheckWindowLifecycle(object sender, RoutedEventArgs args)
