@@ -85,6 +85,7 @@ public sealed class ModelConnectionTests
 
         var cancellation = TestContext.Current.CancellationToken;
         Assert.Equal(["installed:latest"], await client.ListInstalledAsync(Ollama.Endpoint, cancellation));
+        Assert.True(await client.SupportsLocalTaskAsync(Ollama.Endpoint, Ollama.Model, ModelTask.Vision, cancellation));
         await client.RunAsync(Ollama, ModelTask.Vision, cancellation: cancellation);
         await client.RunAsync(Ollama, ModelTask.Report, cancellation: cancellation);
         await AssertIssue(client, Ollama with { Model = "remote:cloud" }, ModelTask.Vision, ModelTestIssue.MissingModel);
@@ -101,8 +102,11 @@ public sealed class ModelConnectionTests
             "/api/chat" => Reply("""{"message":{"content":"阅读队列材料。"}}"""),
             _ => throw new InvalidOperationException()
         })), UnusedHandler());
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.False(await client.SupportsLocalTaskAsync(Ollama.Endpoint, Ollama.Model, ModelTask.Vision, cancellation));
+        Assert.True(await client.SupportsLocalTaskAsync(Ollama.Endpoint, Ollama.Model, ModelTask.Report, cancellation));
         await AssertIssue(client, Ollama, ModelTask.Vision, ModelTestIssue.NoVision);
-        await client.RunAsync(Ollama, ModelTask.Report, cancellation: TestContext.Current.CancellationToken);
+        await client.RunAsync(Ollama, ModelTask.Report, cancellation: cancellation);
 
         using var remote = new ModelConnectionTest(new TestHandler(request => Task.FromResult(request.RequestUri!.AbsolutePath switch
         {
@@ -110,6 +114,7 @@ public sealed class ModelConnectionTests
             "/api/show" => Reply("""{"details":{"format":"gguf"},"capabilities":["completion"],"remote_model":"proxy"}"""),
             _ => throw new InvalidOperationException("An unverified model received prompt data.")
         })), UnusedHandler());
+        Assert.False(await remote.SupportsLocalTaskAsync(Ollama.Endpoint, Ollama.Model, ModelTask.Report, cancellation));
         await AssertIssue(remote, Ollama, ModelTask.Report, ModelTestIssue.LocalUnverified);
     }
 

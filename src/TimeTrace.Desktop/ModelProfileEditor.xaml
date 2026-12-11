@@ -1,6 +1,6 @@
 <UserControl x:Class="TimeTrace.Desktop.ModelProfileEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="EditorLoaded">
     <UserControl.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Padding" Value="10,5" />
@@ -21,39 +21,28 @@
             </ComboBox>
             <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
             <StackPanel x:Name="ConfiguredFields">
+                <StackPanel x:Name="LocalSetup" Visibility="Collapsed" Margin="0,14,0,0">
+                    <WrapPanel>
+                        <Button x:Name="DetectRuntime" Content="重新检测 Ollama" Margin="0,0,8,4" Click="DetectOllama" />
+                        <Button x:Name="InstallRuntime" Content="安装 Ollama" Margin="0,0,8,4" Visibility="Collapsed"
+                                Style="{StaticResource PrimaryButton}" Click="InstallOllama" />
+                        <Button x:Name="DisableCloud" Content="关闭云端功能" Margin="0,0,8,4" IsEnabled="False"
+                                Click="DisableOllamaCloud" />
+                        <Button x:Name="DownloadModel" Content="下载推荐模型" Margin="0,0,8,4" Visibility="Collapsed"
+                                Click="DownloadOllamaModel" />
+                    </WrapPanel>
+                    <TextBlock x:Name="InstallStatus" Style="{StaticResource InlineStatus}" Margin="0,4,0,0"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="LocalModeStatus" Style="{StaticResource InlineStatus}" Margin="0,4,0,0"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
                 <Label x:Name="EndpointLabel" Target="{Binding ElementName=Endpoint}" Content="接口地址" Padding="0,0,0,4" Margin="0,16,0,0" />
                 <TextBox x:Name="Endpoint" Padding="6,4" TextChanged="EndpointChanged" />
                 <TextBlock x:Name="Location" Margin="0,5,0,0" />
-                <StackPanel x:Name="LocalDiscovery" Margin="0,10,0,0">
-                    <Button Content="刷新已安装的模型" Click="RefreshModels" />
-                    <TextBlock x:Name="InstallStatus" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
-                </StackPanel>
                 <Label Target="{Binding ElementName=ModelName}" Content="模型名称" Padding="0,0,0,4" Margin="0,12,0,0" />
                 <ComboBox x:Name="ModelName" IsEditable="True" IsTextSearchEnabled="False" Padding="6,4"
                           AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ConfigurationChanged"
                           SelectionChanged="ConfigurationChanged" />
-                <StackPanel x:Name="LocalGuide" Margin="0,16,0,0">
-                    <Expander Header="安装 Ollama、下载模型及关闭云端功能">
-                        <StackPanel Margin="0,6,0,0">
-                            <TextBlock Margin="0,4,0,0" Text="Ollama 要求 Windows 10 22H2 或更新版本。为 Ollama 安装预留至少 4 GB，为 Gemma 3 4B 另留约 3.35 GB，并额外预留下载和更新空间。" />
-                            <WrapPanel Margin="0,8,0,0">
-                                <Button Content="打开 Windows 官方下载页" Click="OpenDownload" />
-                                <Button Content="查看驱动及安装要求" Margin="8,0,0,0" Click="OpenRequirements" />
-                            </WrapPanel>
-                            <TextBlock Margin="0,8,0,0" Text="建议先试用 Gemma 3 4B。安装后打开 Windows 终端运行以下命令。已有模型可直接刷新列表。" />
-                            <DockPanel Margin="0,6,0,0">
-                                <Button DockPanel.Dock="Right" Content="复制命令" Margin="8,0,0,0" Click="CopyPullCommand" />
-                                <TextBox Text="ollama pull gemma3:4b" IsReadOnly="True" FontFamily="Consolas"
-                                         Padding="6,4" AutomationProperties.Name="模型下载命令" />
-                            </DockPanel>
-                            <TextBlock Margin="0,8,0,0" Text="参考实测使用 RTX 5060 Laptop 和约 16 GiB 内存。Gemma 3 4B 支持图片和文本，视觉冷启动约 47 秒，预热后约 1 秒，文本日报约 2.5 秒。" />
-                            <TextBlock Margin="0,8,0,0" Text="从托盘退出 Ollama。在 Windows 设置中搜索「编辑帐户的环境变量」，添加用户变量 OLLAMA_NO_CLOUD，值设为 1，再从开始菜单启动 Ollama。" />
-                            <Button Content="查看关闭云端功能指引" Margin="0,6,0,0" Click="OpenLocalOnlyGuide" />
-                        </StackPanel>
-                    </Expander>
-                    <CheckBox x:Name="LocalOnly" Content="已关闭 Ollama 云端功能并重启 Ollama" Margin="0,8,0,0"
-                              Checked="ConfigurationChanged" Unchecked="ConfigurationChanged" />
-                </StackPanel>
                 <StackPanel x:Name="CloudCredentials" Margin="0,12,0,0">
                     <Label Target="{Binding ElementName=ApiKey}" Content="API 密钥（按服务商要求）" Padding="0,0,0,4" />
                     <PasswordBox x:Name="ApiKey" Padding="6,4" PasswordChanged="ConfigurationChanged" />

@@ -1,6 +1,7 @@
 using System.ComponentModel;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using TimeTrace.Core;
@@ -19,6 +20,11 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private bool updating;
     private bool forgetKey;
     private bool passed;
+    private bool detected;
+    private bool runtimeFound;
+    private bool managed;
+    private bool localOnlyConfirmed;
+    private bool modelMissing;
 
     public ModelProfileEditor() => InitializeComponent();
 
@@ -46,7 +52,13 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         TestStatus.Text = profile.TestPassed ? "上次测试通过" : TestPending();
     }
 
-    private void ProviderChanged(object sender, SelectionChangedEventArgs args)
+    private async void EditorLoaded(object sender, RoutedEventArgs args)
+    {
+        if (connection is not null && Provider == ModelProvider.Ollama && !detected)
+            await DetectOllamaAsync();
+    }
+
+    private async void ProviderChanged(object sender, SelectionChangedEventArgs args)
     {
         if (updating || Endpoint is null)
         {
@@ -57,6 +69,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ApplyProvider();
         updating = false;
         ConfigurationChanged(sender, args);
+        if (IsLoaded && Provider == ModelProvider.Ollama) await DetectOllamaAsync();
     }
 
     private void ApplyProvider()
@@ -66,17 +79,20 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         var useSaved = saved.Provider == Provider;
         ConfiguredFields.Visibility = Provider == ModelProvider.None ? Visibility.Collapsed : Visibility.Visible;
         Unconfigured.Visibility = Provider == ModelProvider.None ? Visibility.Visible : Visibility.Collapsed;
-        LocalGuide.Visibility = LocalDiscovery.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
+        LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
         CloudCredentials.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         EndpointLabel.Content = cloud ? "兼容接口基址（HTTPS，通常以 /v1 结尾）" : "本机 Ollama 地址";
         Endpoint.Text = useSaved ? saved.Endpoint : ollama ? ModelEndpoint.DefaultOllama : "";
         ModelName.ItemsSource = null;
         ModelName.Text = useSaved ? saved.Model : ollama ? ModelEndpoint.SuggestedOllamaModel : "";
-        LocalOnly.IsChecked = useSaved && saved.LocalOnlyConfirmed;
-        InstallStatus.Text = "尚未检查 Ollama 与已下载的模型。";
+        detected = runtimeFound = modelMissing = false;
+        managed = ollama && useSaved && saved.ManagedLocally;
+        localOnlyConfirmed = ollama && useSaved && saved.LocalOnlyConfirmed;
+        InstallStatus.Text = "等待检测本机 Ollama。";
         RunTest.Content = task == ModelTask.Vision ? "用合成图片测试截图识别" : "用示例活动测试报告生成";
         ApiKey.Clear();
         forgetKey = false;
+        UpdateLocalActions();
         UpdateDestination();
     }
 
@@ -103,12 +119,13 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
 
         updating = true;
         ApiKey.Clear();
-        LocalOnly.IsChecked = false;
+        managed = localOnlyConfirmed = modelMissing = false;
         var model = ModelName.Text;
         ModelName.ItemsSource = null;
         ModelName.Text = model;
-        InstallStatus.Text = "尚未检查 Ollama 与已下载的模型。";
+        InstallStatus.Text = "地址已修改，请重新检测 Ollama。";
         updating = false;
+        UpdateLocalActions();
         ConfigurationChanged(sender, args);
     }
 
@@ -116,7 +133,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     {
         Location.Text = Provider switch
         {
-            ModelProvider.Ollama => "测试数据发送到此电脑的 Ollama。请先刷新列表确认服务已启动。",
+            ModelProvider.Ollama => "测试使用示例数据，发送到此电脑上的 Ollama。",
             ModelProvider.Cloud when task == ModelTask.Vision =>
                 "测试将向所填接口发送合成图片，费用由服务商计收。使用真实截图前需要另行确认数据去向。",
             ModelProvider.Cloud =>
@@ -165,26 +182,159 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         }
 
         return new ModelProfile(Provider, Provider == ModelProvider.Ollama ? endpoint : parsed.AbsoluteUri, model,
-            Provider == ModelProvider.Ollama && LocalOnly.IsChecked == true, SavedKeyId(endpoint), passed,
-            saved.ManagedLocally && Provider == ModelProvider.Ollama && endpoint == saved.Endpoint);
+            Provider == ModelProvider.Ollama && localOnlyConfirmed, SavedKeyId(endpoint), passed,
+            Provider == ModelProvider.Ollama && managed);
     }
 
-    private async void RefreshModels(object sender, RoutedEventArgs args)
+    private async void DetectOllama(object sender, RoutedEventArgs args) => await DetectOllamaAsync();
+
+    private async Task DetectOllamaAsync()
     {
-        var address = Endpoint.Text.Trim();
+        detected = true;
         await RunRequestAsync(InstallStatus, "正在检查 Ollama 和本机模型…", async token =>
         {
-            if (saved.ManagedLocally && saved.Endpoint == address) await ollama.EnsureRunningAsync(saved, token);
-            var models = await connection.ListInstalledAsync(address, token);
-            token.ThrowIfCancellationRequested();
-            var model = ModelName.Text;
-            updating = true;
-            ModelName.ItemsSource = models;
-            ModelName.Text = model;
-            updating = false;
-            return models.Count == 0 ? "Ollama 已连接。请下载本机模型，再刷新列表。"
-                : $"Ollama 已连接，找到 {models.Count} 个已下载的本机模型。";
+            runtimeFound = ollama.IsInstalled;
+            var address = Endpoint.Text.Trim();
+            if (managed && runtimeFound)
+            {
+                try
+                {
+                    await ollama.EnableLocalOnlyAsync(token);
+                }
+                catch
+                {
+                    localOnlyConfirmed = passed = false;
+                    TestStatus.Text = TestPending();
+                    throw;
+                }
+                SetLocalMode();
+                return await FillModelsAsync(ManagedOllama.Address, token);
+            }
+            if (managed && !runtimeFound)
+            {
+                managed = localOnlyConfirmed = passed = false;
+                TestStatus.Text = TestPending();
+            }
+
+            var models = await TryDetectModelsAsync(address, token);
+            if (models is null && address != ModelEndpoint.DefaultOllama)
+            {
+                address = ModelEndpoint.DefaultOllama;
+                models = await TryDetectModelsAsync(address, token);
+            }
+            if (models is not null)
+                return await FillModelsAsync(address, token, models);
+            if (ollama.HasLocalServer)
+            {
+                await ollama.EnableLocalOnlyAsync(token);
+                SetLocalMode();
+                return await FillModelsAsync(ManagedOllama.Address, token);
+            }
+
+            return runtimeFound ? "已找到 Ollama。点击「关闭云端功能」启动 TimeTrace 使用的本机服务。"
+                : "未检测到 Ollama。点击「安装 Ollama」，在 TimeTrace 内下载并校验运行时。";
         });
+    }
+
+    private async void InstallOllama(object sender, RoutedEventArgs args) =>
+        await RunRequestAsync(InstallStatus, "正在准备安装 Ollama…", async token =>
+        {
+            await ollama.InstallAsync(SetupProgress(token), token);
+            return "Ollama 已安装。接下来点击「关闭云端功能」。";
+        });
+
+    private async void DisableOllamaCloud(object sender, RoutedEventArgs args) =>
+        await RunRequestAsync(InstallStatus, "正在启动并核验纯本机 Ollama…", async token =>
+        {
+            await ollama.EnableLocalOnlyAsync(token);
+            SetLocalMode();
+            return await FillModelsAsync(ManagedOllama.Address, token);
+        });
+
+    private async void DownloadOllamaModel(object sender, RoutedEventArgs args) =>
+        await RunRequestAsync(InstallStatus, "正在下载推荐模型 gemma3:4b（约 3.35 GB）…", async token =>
+        {
+            await ollama.DownloadSuggestedModelAsync(SetupProgress(token), token);
+            return await FillModelsAsync(ManagedOllama.Address, token);
+        });
+
+    private IProgress<string> SetupProgress(CancellationToken token) => new Progress<string>(message =>
+    {
+        if (request?.Token == token && !token.IsCancellationRequested) InstallStatus.Text = message;
+    });
+
+    private async Task<IReadOnlyList<string>?> TryDetectModelsAsync(string address, CancellationToken token)
+    {
+        using var probe = CancellationTokenSource.CreateLinkedTokenSource(token);
+        probe.CancelAfter(TimeSpan.FromSeconds(3));
+        try
+        {
+            return await connection.ListInstalledAsync(address, probe.Token);
+        }
+        catch (Exception error) when (!token.IsCancellationRequested &&
+            error is ModelTestException or ArgumentException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string> FillModelsAsync(string address, CancellationToken token,
+        IReadOnlyList<string>? models = null)
+    {
+        models ??= await connection.ListInstalledAsync(address, token);
+        var previous = ModelName.Text.Trim();
+        string? selected = null;
+        foreach (var model in models.OrderBy(model => model == previous ? 0 : model == ModelEndpoint.SuggestedOllamaModel ? 1 : 2))
+        {
+            try
+            {
+                if (!await connection.SupportsLocalTaskAsync(address, model, task, token)) continue;
+                selected = model;
+                break;
+            }
+            catch (ModelTestException error) when (error.Issue == ModelTestIssue.MissingModel)
+            {
+                // The model may have been removed between listing and checking its capabilities.
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        var selection = selected ?? previous;
+        var changed = Endpoint.Text.Trim() != address || selection != previous;
+        if (Endpoint.Text.Trim() != address) managed = localOnlyConfirmed = false;
+        updating = true;
+        Endpoint.Text = address;
+        ModelName.ItemsSource = models;
+        ModelName.Text = selection;
+        updating = false;
+        modelMissing = selected is null;
+        if (changed) ConfigurationChanged(this, new RoutedEventArgs());
+        if (selected is null)
+            return managed ? "已连接本机 Ollama。点击「下载推荐模型」，下载后运行示例测试。"
+                : "已连接 Ollama，暂未找到适合当前任务的本机模型。启用纯本机服务后可下载推荐模型。";
+        return $"已连接 Ollama，已选择 {selected}。";
+    }
+
+    private void SetLocalMode()
+    {
+        var changed = !managed || !localOnlyConfirmed || Endpoint.Text.Trim() != ManagedOllama.Address;
+        updating = true;
+        Endpoint.Text = ManagedOllama.Address;
+        updating = false;
+        managed = localOnlyConfirmed = true;
+        if (changed) ConfigurationChanged(this, new RoutedEventArgs());
+    }
+
+    private void UpdateLocalActions()
+    {
+        var local = Provider == ModelProvider.Ollama;
+        InstallRuntime.Visibility = local && detected && !runtimeFound ? Visibility.Visible : Visibility.Collapsed;
+        DisableCloud.IsEnabled = local && runtimeFound && !(managed && localOnlyConfirmed);
+        DownloadModel.Visibility = local && managed && localOnlyConfirmed && modelMissing ? Visibility.Visible : Visibility.Collapsed;
+        RunTest.IsEnabled = !local || localOnlyConfirmed;
+        LocalModeStatus.Text = !local ? "" : managed && localOnlyConfirmed
+            ? "TimeTrace 使用的 Ollama 已关闭云端功能。"
+            : localOnlyConfirmed ? "已沿用上次确认的 Ollama 本机配置。"
+            : "「关闭云端功能」将启用 TimeTrace 管理的纯本机 Ollama。";
     }
 
     private async void TestModel(object sender, RoutedEventArgs args)
@@ -231,6 +381,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
 
     private async Task RunRequestAsync(TextBlock status, string progress, Func<CancellationToken, Task<string>> operation)
     {
+        if (IsBusy) return;
         using var attempt = new CancellationTokenSource();
         request = attempt;
         Fields.IsEnabled = false;
@@ -241,22 +392,26 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         {
             status.Text = await operation(attempt.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (attempt.IsCancellationRequested)
         {
             status.Text = "已取消请求。";
+        }
+        catch (OperationCanceledException)
+        {
+            status.Text = "连接超时，请检查本机服务或下载网络后重试。";
         }
         catch (ModelTestException error)
         {
             status.Text = error.Issue switch
             {
                 ModelTestIssue.CannotConnect when Provider == ModelProvider.Ollama =>
-                    "无法连接 Ollama。请安装或启动 Ollama，并检查本机地址。",
+                    "无法连接 Ollama。请重新检测本机服务和地址。",
                 ModelTestIssue.CannotConnect => "无法连接云端接口。请检查网络、证书和接口地址。",
                 ModelTestIssue.MissingModel when Provider == ModelProvider.Ollama =>
-                    "未找到已下载的本机模型。请下载模型并刷新列表，或选择已安装的模型。",
+                    "未找到所选本机模型。请重新检测或点击「下载推荐模型」。",
                 ModelTestIssue.MissingModel => "接口或模型不存在。请核对基址和模型名称。",
                 ModelTestIssue.NoVision => "模型不支持图片输入。请为截图识别选择视觉模型。",
-                ModelTestIssue.LocalUnverified => "无法确认本机推理。请关闭 Ollama 云端功能并重启，再选择本机已下载的模型。",
+                ModelTestIssue.LocalUnverified => "无法确认模型在本机推理。请启用纯本机 Ollama，并选择已下载的模型。",
                 ModelTestIssue.InvalidKey => "密钥无效或权限不足。请检查 API 密钥及模型访问权限。",
                 ModelTestIssue.Timeout => "请求超时。请确认服务可用，或选择响应更快的模型后重试。",
                 ModelTestIssue.RateLimited => "服务限流。请稍后重试或检查账号配额。",
@@ -265,7 +420,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
                 _ => "服务拒绝请求。请检查模型名称、接口版本及服务状态。"
             };
         }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or PlatformNotSupportedException or InvalidDataException)
         {
             status.Text = error.Message;
         }
@@ -275,8 +430,14 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
                 ? "无法启动本机 Ollama。请检查 Windows 权限后重试。"
                 : "无法读取保存的密钥。请重新输入密钥或检查 Windows 凭据管理器。";
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or HttpRequestException or JsonException)
+        {
+            status.Text = "Ollama 操作未完成。请检查网络、磁盘空间和本机访问权限后重试。";
+        }
         finally
         {
+            if (Provider == ModelProvider.Ollama) runtimeFound = ollama.IsInstalled;
+            UpdateLocalActions();
             request = null;
             Fields.IsEnabled = true;
             CancelTest.Visibility = Visibility.Collapsed;
@@ -287,33 +448,4 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     internal void Cancel() => request?.Cancel();
     private void CancelRequest(object sender, RoutedEventArgs args) => Cancel();
 
-    private void OpenDownload(object sender, RoutedEventArgs args) => OpenLink("https://ollama.com/download/windows");
-    private void OpenRequirements(object sender, RoutedEventArgs args) => OpenLink("https://docs.ollama.com/windows");
-    private void OpenLocalOnlyGuide(object sender, RoutedEventArgs args) =>
-        OpenLink("https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features");
-
-    private void OpenLink(string url)
-    {
-        try
-        {
-            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
-        catch (Win32Exception)
-        {
-            InstallStatus.Text = $"无法打开浏览器。请在浏览器中访问 {url}";
-        }
-    }
-
-    private void CopyPullCommand(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            System.Windows.Clipboard.SetText($"ollama pull {ModelEndpoint.SuggestedOllamaModel}");
-            InstallStatus.Text = "已复制命令。请在 Windows 终端粘贴并运行。";
-        }
-        catch (ExternalException)
-        {
-            InstallStatus.Text = "剪贴板正忙。可以选中命令手动复制。";
-        }
-    }
 }

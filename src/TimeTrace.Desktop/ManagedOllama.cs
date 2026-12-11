@@ -15,7 +15,7 @@ namespace TimeTrace.Desktop;
 internal sealed class ManagedOllama : IDisposable
 {
     private const int Port = 11439;
-    private const string Address = "http://127.0.0.1:11439";
+    internal const string Address = "http://127.0.0.1:11439";
     private const string Model = ModelEndpoint.SuggestedOllamaModel;
     private const string Version = "0.40.21";
     private readonly string root = Path.Combine(
@@ -27,6 +27,41 @@ internal sealed class ManagedOllama : IDisposable
     private readonly SemaphoreSlim gate = new(1);
     private Process? server;
     private bool disposed;
+
+    internal bool IsInstalled => FindRuntime() is not null;
+    internal bool HasLocalServer => server is { HasExited: false };
+
+    internal async Task InstallAsync(IProgress<string> progress, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            if (FindRuntime() is null) await DownloadRuntimeAsync(progress, token);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    internal Task EnableLocalOnlyAsync(CancellationToken token) =>
+        EnsureRunningAsync(new ModelProfile(ModelProvider.Ollama, Address, Model, ManagedLocally: true), token);
+
+    internal async Task DownloadSuggestedModelAsync(IProgress<string> progress, CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            await StartAsync(RequireRuntime(), token);
+            using var connection = new ModelConnectionTest();
+            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal))
+                await PullModelAsync(progress, token);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
     internal async Task<ModelProfile> ConfigureAsync(ModelTask task, IProgress<string> progress, CancellationToken token)
     {
@@ -69,14 +104,16 @@ internal sealed class ManagedOllama : IDisposable
         try
         {
             if (server is { HasExited: false }) return;
-            var runtime = FindRuntime() ?? throw new InvalidOperationException("本机 Ollama 文件已移动或删除，请重新运行一键配置。");
-            await StartAsync(runtime, token);
+            await StartAsync(RequireRuntime(), token);
         }
         finally
         {
             gate.Release();
         }
     }
+
+    private Runtime RequireRuntime() =>
+        FindRuntime() ?? throw new InvalidOperationException("找不到本机 Ollama。请先点击「安装 Ollama」。");
 
     private Runtime? FindRuntime()
     {
@@ -86,6 +123,14 @@ internal sealed class ManagedOllama : IDisposable
         var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Programs", "Ollama", "ollama.exe");
         if (File.Exists(installed)) return new Runtime(installed, UserModels());
+
+        foreach (var entry in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        {
+            var path = entry.Trim().Trim('"');
+            if (!Path.IsPathFullyQualified(path)) continue;
+            var executable = Path.Combine(path, "ollama.exe");
+            if (File.Exists(executable)) return new Runtime(executable, UserModels());
+        }
 
         // Source builds can reuse the runtime and model downloaded by the project validation.
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

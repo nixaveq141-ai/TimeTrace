@@ -79,6 +79,15 @@ public sealed class ModelConnectionTest : IDisposable
         }
     }
 
+    public async Task<bool> SupportsLocalTaskAsync(string address, string model, ModelTask task,
+        CancellationToken cancellation = default)
+    {
+        var endpoint = ModelEndpoint.Parse(ModelProvider.Ollama, address);
+        var details = await ReadLocalModelAsync(endpoint, model, cancellation);
+        var required = task == ModelTask.Vision ? "vision" : "completion";
+        return TryGetLocalCapabilities(details, out var capabilities) && HasCapability(capabilities, required);
+    }
+
     public async Task<ActivityRecognition> RecognizeActivityAsync(ModelProfile profile, byte[] jpeg, string? apiKey,
         string? foregroundApplication, IReadOnlyList<ActivityRecord> recent, Action beforeSend, CancellationToken cancellation)
     {
@@ -195,20 +204,27 @@ public sealed class ModelConnectionTest : IDisposable
             throw new ModelTestException(ModelTestIssue.MissingModel);
         }
 
-        var details = await SendAsync(local, new Uri(endpoint, "api/show"), new { model = profile.Model },
-            null, false, cancellation);
-        if (!IsLocalGguf(details) || !details.TryGetProperty("capabilities", out var capabilities) ||
-            capabilities.ValueKind != JsonValueKind.Array)
+        var details = await ReadLocalModelAsync(endpoint, profile.Model, cancellation);
+        if (!TryGetLocalCapabilities(details, out var capabilities))
         {
             throw new ModelTestException(ModelTestIssue.LocalUnverified);
         }
 
-        if (vision && !capabilities.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String &&
-                item.GetString() == "vision"))
+        if (vision && !HasCapability(capabilities, "vision"))
         {
             throw new ModelTestException(ModelTestIssue.NoVision);
         }
     }
+
+    private Task<JsonElement> ReadLocalModelAsync(Uri endpoint, string model, CancellationToken cancellation) =>
+        SendAsync(local, new Uri(endpoint, "api/show"), new { model }, null, false, cancellation);
+
+    private static bool TryGetLocalCapabilities(JsonElement details, out JsonElement capabilities) =>
+        details.TryGetProperty("capabilities", out capabilities) && capabilities.ValueKind == JsonValueKind.Array &&
+        IsLocalGguf(details);
+
+    private static bool HasCapability(JsonElement capabilities, string capability) =>
+        capabilities.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String && item.GetString() == capability);
 
     private static bool IsLocalGguf(JsonElement model) =>
         model.TryGetProperty("details", out var details) && details.ValueKind == JsonValueKind.Object &&
