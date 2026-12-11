@@ -31,6 +31,7 @@ WizardStyle=modern
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\quick-start.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\docs\privacy.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
