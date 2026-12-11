@@ -41,7 +41,6 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ManagedOllama managedOllama)
     {
         task = modelTask;
-        saved = profile;
         connection = tester;
         ollama = managedOllama;
         readKey = lookup;
@@ -49,6 +48,21 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         QuickSetup.Content = task == ModelTask.Vision ? "一键配置截图识别模型" : "一键配置报告生成模型";
         Unconfigured.Text = task == ModelTask.Vision ? "暂时无法自动识别截图。你可以随时返回此处配置。"
             : "暂时无法生成 AI 报告。可在相应功能中使用本地事实汇总。";
+        ApplySavedProfile(profile);
+    }
+
+    internal void ApplyQuickSetupResult(ModelProfile profile)
+    {
+        ApplySavedProfile(profile);
+        detected = runtimeFound = true;
+        InstallStatus.Text = $"已连接 Ollama，已选择 {profile.Model}。";
+        TestStatus.Text = "本次示例测试通过";
+        UpdateLocalActions();
+    }
+
+    private void ApplySavedProfile(ModelProfile profile)
+    {
+        saved = profile;
         updating = true;
         Source.SelectedIndex = (int)profile.Provider;
         ApplyProvider();

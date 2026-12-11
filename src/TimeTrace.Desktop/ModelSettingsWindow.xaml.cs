@@ -48,6 +48,7 @@ public partial class ModelSettingsWindow : Window
     }
 
     internal ModelSettings? SavedSettings { get; private set; }
+    internal event Action? SettingsSaved;
 
     internal static string CredentialName(Guid id) => $"model-{id:N}";
     private string? ReadKey(Guid id) => credentials.Read(CredentialName(id));
@@ -78,7 +79,15 @@ public partial class ModelSettingsWindow : Window
             var profile = await ollama.ConfigureAsync(task, progress, attempt.Token);
             attempt.Token.ThrowIfCancellationRequested();
             SaveStatus.Text = "示例测试通过，正在保存设置…";
-            Persist(task == ModelTask.Vision ? previous with { Vision = profile } : previous with { Report = profile });
+            var current = SavedSettings ?? previous;
+            var editor = task == ModelTask.Vision ? Vision : Report;
+            var settings = task == ModelTask.Vision ? current with { Vision = profile } : current with { Report = profile };
+            if (Persist(settings))
+            {
+                editor.ApplyQuickSetupResult(profile);
+                SkipButton.Visibility = Visibility.Collapsed;
+                SaveStatus.Text = $"已保存 {profile.Model}，可以继续配置其他模型。";
+            }
         }
         catch (OperationCanceledException) when (attempt.IsCancellationRequested)
         {
@@ -120,12 +129,15 @@ public partial class ModelSettingsWindow : Window
             return;
         }
 
-        Persist(settings, Vision.NewKey, Report.NewKey);
+        if (Persist(settings, Vision.NewKey, Report.NewKey)) Close();
     }
 
-    private void Skip(object sender, RoutedEventArgs args) => Persist(ModelSettings.Empty);
+    private void Skip(object sender, RoutedEventArgs args)
+    {
+        if (Persist(ModelSettings.Empty)) Close();
+    }
 
-    private void Persist(ModelSettings settings, string visionKey = "", string reportKey = "")
+    private bool Persist(ModelSettings settings, string visionKey = "", string reportKey = "")
     {
         var created = new List<Guid>();
         try
@@ -138,19 +150,21 @@ public partial class ModelSettingsWindow : Window
             TryDeleteKeys(created);
             SaveStatus.Text = error is Win32Exception ? "无法保存 API 密钥。请检查 Windows 凭据管理器后重试。"
                 : "无法保存设置。请检查本机存储权限后重试。";
-            return;
+            return false;
         }
 
+        var current = SavedSettings ?? previous;
         SavedSettings = settings;
         var retained = new[] { settings.Vision.CredentialId, settings.Report.CredentialId };
-        var stale = new[] { previous.Vision.CredentialId, previous.Report.CredentialId }
+        var stale = new[] { current.Vision.CredentialId, current.Report.CredentialId }
             .Except(retained).OfType<Guid>();
         if (!TryDeleteKeys(stale))
         {
             NoticeWindow.Inform(this, "AI 模型", "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。");
         }
 
-        Close();
+        SettingsSaved?.Invoke();
+        return true;
     }
 
     private ModelProfile StageKey(ModelProfile profile, string key, List<Guid> created)

@@ -27,7 +27,7 @@
                             Click="StopQuickSetup" />
                 </WrapPanel>
                 <TextBlock Style="{StaticResource SecondaryText}"
-                           Text="点击上方按钮。优先复用兼容模型，必要时联网下载。测试通过后自动保存本页。" />
+                           Text="点击上方按钮。优先复用兼容模型，必要时联网下载。测试通过后自动保存并留在本页。" />
             </StackPanel>
             <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
             <StackPanel x:Name="ConfiguredFields">

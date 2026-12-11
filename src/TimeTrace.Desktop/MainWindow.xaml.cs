@@ -272,14 +272,8 @@ public partial class MainWindow : Window
 
         var window = new ModelSettingsWindow(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama) { Owner = this };
         modelWindow = window;
-        window.Closed += (_, _) =>
-        {
-            modelWindow = null;
-            if (window.SavedSettings is not null)
-            {
-                LoadModelSettings();
-            }
-        };
+        window.SettingsSaved += LoadModelSettings;
+        window.Closed += (_, _) => modelWindow = null;
         window.Show();
         return window;
     }
