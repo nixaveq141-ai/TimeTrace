@@ -35,8 +35,8 @@
                         Padding="12,8" BorderBrush="{DynamicResource DangerBrush}">
                     <StackPanel>
                         <TextBlock x:Name="CloudPrivacyWarning" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" />
-                        <CheckBox x:Name="ScheduledCloudConsent" Margin="0,4,0,0"
-                                  Content="我同意使用云端进行定时截图识别" />
+                        <CheckBox x:Name="CloudConsent" Margin="0,4,0,0" Checked="CloudConsentChanged"
+                                  Unchecked="CloudConsentChanged" />
                     </StackPanel>
                 </Border>
                 <StackPanel x:Name="LocalSetup" Visibility="Collapsed" Margin="0,14,0,0">
@@ -61,21 +61,23 @@
                     <TextBlock x:Name="LocalModeStatus" Style="{StaticResource InlineStatus}" Margin="0,4,0,0"
                                AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <Label x:Name="EndpointLabel" Target="{Binding ElementName=Endpoint}" Content="接口地址" Padding="0,0,0,4" Margin="0,16,0,0" />
-                <TextBox x:Name="Endpoint" Padding="6,4" TextChanged="EndpointChanged" />
-                <TextBlock x:Name="Location" Margin="0,5,0,0" />
-                <Label Target="{Binding ElementName=ModelName}" Content="模型名称" Padding="0,0,0,4" Margin="0,12,0,0" />
-                <ComboBox x:Name="ModelName" IsEditable="True" IsTextSearchEnabled="False" Padding="6,4"
-                          AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ModelNameChanged"
-                          SelectionChanged="ModelNameChanged" />
-                <StackPanel x:Name="CloudCredentials" Margin="0,12,0,0">
-                    <Label Target="{Binding ElementName=ApiKey}" Content="API 密钥（按服务商要求）" Padding="0,0,0,4" />
-                    <PasswordBox x:Name="ApiKey" Padding="6,4" PasswordChanged="ConfigurationChanged" />
-                    <TextBlock x:Name="CredentialStatus" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
-                    <Button x:Name="ForgetKeyButton" Content="移除已保存密钥" Style="{StaticResource DangerButton}"
-                            HorizontalAlignment="Left" Margin="0,6,0,0" Click="ForgetKey" />
+                <StackPanel x:Name="ModelInputs">
+                    <Label x:Name="EndpointLabel" Target="{Binding ElementName=Endpoint}" Content="接口地址" Padding="0,0,0,4" Margin="0,16,0,0" />
+                    <TextBox x:Name="Endpoint" Padding="6,4" TextChanged="EndpointChanged" />
+                    <TextBlock x:Name="Location" Margin="0,5,0,0" />
+                    <Label Target="{Binding ElementName=ModelName}" Content="模型名称" Padding="0,0,0,4" Margin="0,12,0,0" />
+                    <ComboBox x:Name="ModelName" IsEditable="True" IsTextSearchEnabled="False" Padding="6,4"
+                              AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ModelNameChanged"
+                              SelectionChanged="ModelNameChanged" />
+                    <StackPanel x:Name="CloudCredentials" Margin="0,12,0,0">
+                        <Label Target="{Binding ElementName=ApiKey}" Content="API 密钥（按服务商要求）" Padding="0,0,0,4" />
+                        <PasswordBox x:Name="ApiKey" Padding="6,4" PasswordChanged="ConfigurationChanged" />
+                        <TextBlock x:Name="CredentialStatus" Style="{StaticResource SecondaryText}" Margin="0,6,0,0" />
+                        <Button x:Name="ForgetKeyButton" Content="移除已保存密钥" Style="{StaticResource DangerButton}"
+                                HorizontalAlignment="Left" Margin="0,6,0,0" Click="ForgetKey" />
+                    </StackPanel>
+                    <Button x:Name="RunTest" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Content="运行能力测试" Margin="0,16,0,0" Click="TestModel" />
                 </StackPanel>
-                <Button x:Name="RunTest" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Content="运行能力测试" Margin="0,16,0,0" Click="TestModel" />
             </StackPanel>
         </StackPanel>
         <Button x:Name="CancelTest" Content="取消请求" Visibility="Collapsed" Margin="0,12,0,0" Click="CancelRequest" />

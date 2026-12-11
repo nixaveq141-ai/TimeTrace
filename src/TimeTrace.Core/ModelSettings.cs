@@ -7,6 +7,7 @@ public sealed record ModelProfile(ModelProvider Provider, string Endpoint, strin
     bool LocalOnlyConfirmed = false, Guid? CredentialId = null, bool TestPassed = false, bool ManagedLocally = false)
 {
     public static ModelProfile Unconfigured { get; } = new(ModelProvider.None, "", "");
+    public bool CloudReportAllowed { get; init; }
 }
 
 public sealed record ModelSettings(ModelProfile Vision, ModelProfile Report)

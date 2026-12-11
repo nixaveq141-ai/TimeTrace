@@ -85,7 +85,7 @@ TimeTrace 是面向个人用户的 Windows 桌面活动记录与报告工具。�
 
 状态至少区分「无法连接 Ollama」「模型尚未下载」「模型不支持图片」「密钥无效」「请求超时」和「测试通过」。无法连接时提供重新检测，缺少运行时或模型时提供对应安装或下载操作，下载期间显示进度并支持取消。
 
-Ollama 的本机接口也能调用云端模型。TimeTrace 管理的服务设置 `OLLAMA_NO_CLOUD=1` 并从启动日志确认状态。应用核验已下载的本机模型和任务能力。用户自定义云端模型沿用外部传输确认流程。 [Ollama 云端模型](https://docs.ollama.com/cloud) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+Ollama 的本机接口也能调用云端模型。TimeTrace 管理的服务设置 `OLLAMA_NO_CLOUD=1` 并从启动日志确认状态。应用核验已下载的本机模型和任务能力。自定义云端模型的输入框由同意项解锁，报告生成使用已保存的授权，截图外发沿用对应的确认流程。 [Ollama 云端模型](https://docs.ollama.com/cloud) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 ## 今日概览和活动时间线
 

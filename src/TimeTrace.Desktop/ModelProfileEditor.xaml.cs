@@ -35,11 +35,12 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     internal event Action? BusyChanged;
     internal event Action<ModelTask>? QuickSetupRequested;
     internal event Action? QuickSetupCanceled;
-    internal string NewKey => ApiKey.Password.Trim();
+    internal string NewKey => CloudUseAllowed ? ApiKey.Password.Trim() : "";
+    private bool CloudUseAllowed => Provider == ModelProvider.Cloud && CloudConsent.IsChecked == true;
     internal bool AllowScheduledCloud
     {
-        get => task == ModelTask.Vision && Provider == ModelProvider.Cloud && ScheduledCloudConsent.IsChecked == true;
-        set => ScheduledCloudConsent.IsChecked = value;
+        get => task == ModelTask.Vision && CloudUseAllowed;
+        set => CloudConsent.IsChecked = value;
     }
     private ModelProvider Provider => (ModelProvider)Math.Max(0, Source.SelectedIndex);
 
@@ -54,8 +55,9 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         QuickSetup.Content = task == ModelTask.Vision ? "一键配置截图识别模型" : "一键配置报告生成模型";
         CloudPrivacyWarning.Text = task == ModelTask.Vision
             ? "隐私与安全提示：使用云端识别可能泄露隐私或敏感信息。定时识别会发送真实截图、应用名及少量近期活动标签。"
-            : "隐私与安全提示：使用云端生成报告可能泄露隐私或敏感信息。选中的活动文字、日期、标签和补充要求会在确认后发往云端。";
-        ScheduledCloudConsent.Visibility = task == ModelTask.Vision ? Visibility.Visible : Visibility.Collapsed;
+            : "隐私与安全提示：使用云端生成报告可能泄露隐私或敏感信息。同意并保存后，生成报告时会将选中的活动文字、日期、标签和补充要求发往该云端接口。";
+        CloudConsent.Content = task == ModelTask.Vision ? "我同意使用云端进行定时截图识别"
+            : "我同意将所选活动信息发送至云端生成报告";
         Unconfigured.Text = task == ModelTask.Vision ? "暂时无法自动识别截图。你可以随时返回此处配置。"
             : "暂时无法生成 AI 报告。可在相应功能中使用本地事实汇总。";
         ApplySavedProfile(profile);
@@ -104,7 +106,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         QuickSetupPanel.Visibility = LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
         CloudCredentials.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         CloudPrivacy.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
-        AllowScheduledCloud = false;
+        CloudConsent.IsChecked = cloud && useSaved && task == ModelTask.Report && saved.CloudReportAllowed;
+        UpdateModelInputs();
         EndpointLabel.Content = cloud ? "兼容接口基址（HTTPS，通常以 /v1 结尾）" : "本机 Ollama 地址";
         Endpoint.Text = useSaved ? saved.Endpoint : ollama ? ModelEndpoint.DefaultOllama : "";
         ModelName.ItemsSource = null;
@@ -130,9 +133,15 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         }
 
         passed = false;
-        AllowScheduledCloud = false;
         TestStatus.Text = TestPending();
         UpdateDestination();
+    }
+
+    private void CloudConsentChanged(object sender, RoutedEventArgs args) => UpdateModelInputs();
+
+    private void UpdateModelInputs()
+    {
+        if (ModelInputs is not null) ModelInputs.IsEnabled = Provider != ModelProvider.Cloud || CloudUseAllowed;
     }
 
     private void ModelNameChanged(object sender, RoutedEventArgs args)
@@ -204,6 +213,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         {
             return ModelProfile.Unconfigured;
         }
+        if (Provider == ModelProvider.Cloud && !CloudUseAllowed)
+            return saved.Provider == ModelProvider.Cloud ? saved with { CloudReportAllowed = false } : ModelProfile.Unconfigured;
 
         var endpoint = Endpoint.Text.Trim();
         var parsed = ModelEndpoint.Parse(Provider, endpoint);
@@ -220,7 +231,10 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
 
         return new ModelProfile(Provider, Provider == ModelProvider.Ollama ? endpoint : parsed.AbsoluteUri, model,
             Provider == ModelProvider.Ollama && localOnlyConfirmed, SavedKeyId(endpoint), passed,
-            Provider == ModelProvider.Ollama && managed);
+            Provider == ModelProvider.Ollama && managed)
+        {
+            CloudReportAllowed = task == ModelTask.Report && CloudUseAllowed
+        };
     }
 
     private async void DetectOllama(object sender, RoutedEventArgs args)
@@ -396,6 +410,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
 
     private async void TestModel(object sender, RoutedEventArgs args)
     {
+        if (Provider == ModelProvider.Cloud && !CloudUseAllowed) return;
         ModelProfile profile;
         try
         {
@@ -407,7 +422,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             return;
         }
 
-        if (profile.Provider == ModelProvider.Cloud)
+        if (profile.Provider == ModelProvider.Cloud && task == ModelTask.Vision)
         {
             var destination = ModelEndpoint.Chat(profile.Provider, new Uri(profile.Endpoint));
             var sample = task == ModelTask.Vision ? "合成图片" : "示例活动文字";

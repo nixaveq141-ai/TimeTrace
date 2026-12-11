@@ -85,7 +85,12 @@ public partial class MainWindow
                 "没有可用的报告模型，已生成本地事实汇总。可在「设置 → 配置 AI 模型」配置模型后重试。");
         }
 
-        var declined = false;
+        if (profile.Provider == ModelProvider.Cloud && !profile.CloudReportAllowed)
+        {
+            return (await Task.Run(() => draft.Render(), token),
+                "尚未授权云端生成报告，已生成本地事实汇总。可在报告模型设置中勾选同意使用云端。");
+        }
+
         try
         {
             await ollama.EnsureRunningAsync(profile, token);
@@ -94,10 +99,6 @@ public partial class MainWindow
             using var models = new ModelConnectionTest();
             var body = await models.GenerateReportAsync(profile, draft, requirements, key, Authorize, token);
             return (body, "AI 生成完成。可按编号在「活动依据」中核对来源。");
-        }
-        catch (OperationCanceledException) when (declined && !token.IsCancellationRequested)
-        {
-            return (null, "已取消外发。可选择「本地事实汇总」。");
         }
         catch (Exception error) when (error is ModelTestException or Win32Exception or ArgumentException or
             InvalidOperationException or IOException or UnauthorizedAccessException)
@@ -120,14 +121,6 @@ public partial class MainWindow
             if (modelSettingsReadFailed || modelSettings?.Report != profile)
                 throw new InvalidOperationException("报告模型设置已更改。");
 
-            if (profile.Provider == ModelProvider.Cloud)
-            {
-                var destination = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
-                declined = !NoticeWindow.Confirm(this, "确认发送报告文字",
-                    $"将向以下地址发送本次所选活动的文字主题、日期、标签和补充要求。服务商可能计费。\n\n{destination}",
-                    "发送并生成");
-                if (declined) throw new OperationCanceledException();
-            }
         }
     }
 }
