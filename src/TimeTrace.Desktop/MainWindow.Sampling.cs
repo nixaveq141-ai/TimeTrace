@@ -147,20 +147,16 @@ public partial class MainWindow
 
     private void UpdateSamplingDestination()
     {
-        SamplingDestination.Text = "定时采集使用当前截图识别模型。";
-        if (!modelSettingsReadFailed && modelSettings?.Vision is { } profile)
+        var profile = modelSettingsReadFailed ? null : modelSettings?.Vision;
+        SamplingDestination.Text = profile switch
         {
-            if (profile.Provider == ModelProvider.Ollama)
-            {
-                SamplingDestination.Text = "定时截图送往本机 Ollama，处理后释放。";
-            }
-            else if (profile is { Provider: ModelProvider.Cloud, TestPassed: true })
-            {
-                SamplingDestination.Text = recordingPreferences.AllowsAutomaticCapture(profile)
-                    ? $"已允许定时截图发送至 {profile.Endpoint}。更改显示器后需重新授权。"
-                    : "定时截图尚未获准发送。授权入口在「配置 AI 模型 → 截图识别 → 自定义云端」。";
-            }
-        }
+            { Provider: ModelProvider.Ollama } => "",
+            { Provider: ModelProvider.Cloud, TestPassed: true } => recordingPreferences.AllowsAutomaticCapture(profile)
+                ? $"已允许定时截图发送至 {profile.Endpoint}。更改显示器后需重新授权。"
+                : "定时截图尚未获准发送。授权入口在「配置 AI 模型 → 截图识别 → 自定义云端」。",
+            _ => "定时采集使用当前截图识别模型。"
+        };
+        SamplingDestination.Visibility = SamplingDestination.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void SaveSamplingSettings(object sender, RoutedEventArgs args)
