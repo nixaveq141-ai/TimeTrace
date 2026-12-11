@@ -20,19 +20,27 @@
                 <ComboBoxItem Content="自定义云端 · 兼容接口" />
             </ComboBox>
             <StackPanel x:Name="QuickSetupPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                <TextBlock Text="方式一 · 一键配置" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <WrapPanel>
                     <Button x:Name="QuickSetup" Content="一键配置本机模型" Margin="0,0,8,4" Click="StartQuickSetup" />
                     <Button x:Name="CancelQuickSetup" Content="取消配置" Visibility="Collapsed" Margin="0,0,0,4"
                             Click="StopQuickSetup" />
                 </WrapPanel>
                 <TextBlock Style="{StaticResource SecondaryText}"
-                           Text="复用已有模型，缺失时联网下载。示例测试通过后保存此页并关闭设置。" />
+                           Text="点击上方按钮。优先复用兼容模型，必要时联网下载。测试通过后自动保存本页。" />
             </StackPanel>
             <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
             <StackPanel x:Name="ConfiguredFields">
                 <StackPanel x:Name="LocalSetup" Visibility="Collapsed" Margin="0,14,0,0">
+                    <TextBlock Text="方式二 · 分步配置" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource SecondaryText}"
+                               Text="1. 点击「检测 Ollama」。未安装时，点击「安装 Ollama」。" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,0"
+                               Text="2. 点击「关闭云端功能」。已有兼容模型会自动填入，缺少时点击下载按钮。" />
+                    <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,8"
+                               Text="3. 在下方运行示例测试，测试通过后点击「保存设置」。" />
                     <WrapPanel>
-                        <Button x:Name="DetectRuntime" Content="重新检测 Ollama" Margin="0,0,8,4" Click="DetectOllama" />
+                        <Button x:Name="DetectRuntime" Content="检测 Ollama" Margin="0,0,8,4" Click="DetectOllama" />
                         <Button x:Name="InstallRuntime" Content="安装 Ollama" Margin="0,0,8,4" Visibility="Collapsed"
                                 Style="{StaticResource PrimaryButton}" Click="InstallOllama" />
                         <Button x:Name="DisableCloud" Content="关闭云端功能" Margin="0,0,8,4" IsEnabled="False"

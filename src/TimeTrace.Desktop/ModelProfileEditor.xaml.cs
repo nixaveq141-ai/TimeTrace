@@ -270,10 +270,10 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     }
 
     private async Task DownloadOllamaModelAsync() =>
-        await RunRequestAsync(InstallStatus, "正在下载推荐模型 gemma3:4b（约 3.35 GB）…", async token =>
+        await RunRequestAsync(InstallStatus, "正在检查已安装的兼容模型…", async token =>
         {
             if (!runtimeFound) await ollama.InstallAsync(SetupProgress(token), token);
-            await ollama.DownloadSuggestedModelAsync(task, SetupProgress(token), token);
+            await ollama.EnsureCompatibleModelAsync(task, SetupProgress(token), token);
             SetLocalMode();
             return await FillModelsAsync(ManagedOllama.Address, token);
         });
@@ -288,8 +288,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private bool ConfirmVisionDownload()
     {
         var size = $"{ModelEndpoint.SuggestedOllamaModel}（约 3.35 GB）";
-        var action = runtimeFound ? $"下载支持图片输入的 {size}？"
-            : $"安装 TimeTrace 所用的本机 Ollama，再下载支持图片输入的 {size}？";
+        var action = runtimeFound ? $"先检查已有视觉模型，缺少时下载 {size}。"
+            : $"安装 TimeTrace 所用的本机 Ollama，然后检查已有视觉模型，缺少时下载 {size}。";
         return NoticeWindow.Confirm(Window.GetWindow(this), "下载视觉模型",
             $"当前本机配置缺少可用于截图识别的模型。\n\n{action}", "下载视觉模型");
     }
@@ -319,20 +319,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     {
         models ??= await connection.ListInstalledAsync(address, token);
         var previous = ModelName.Text.Trim();
-        string? selected = null;
-        foreach (var model in models.OrderBy(model => model == previous ? 0 : model == ModelEndpoint.SuggestedOllamaModel ? 1 : 2))
-        {
-            try
-            {
-                if (!await connection.SupportsLocalTaskAsync(address, model, task, token)) continue;
-                selected = model;
-                break;
-            }
-            catch (ModelTestException error) when (error.Issue == ModelTestIssue.MissingModel)
-            {
-                // The model may have been removed between listing and checking its capabilities.
-            }
-        }
+        var selected = await connection.FindCompatibleLocalModelAsync(address, models, task, previous, token);
         token.ThrowIfCancellationRequested();
         var selection = selected ?? previous;
         var changed = Endpoint.Text.Trim() != address || selection != previous;

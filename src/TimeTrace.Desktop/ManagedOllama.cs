@@ -47,16 +47,14 @@ internal sealed class ManagedOllama : IDisposable
     internal Task EnableLocalOnlyAsync(CancellationToken token) =>
         EnsureRunningAsync(new ModelProfile(ModelProvider.Ollama, Address, Model, ManagedLocally: true), token);
 
-    internal async Task DownloadSuggestedModelAsync(ModelTask task, IProgress<string> progress, CancellationToken token)
+    internal async Task EnsureCompatibleModelAsync(ModelTask task, IProgress<string> progress, CancellationToken token)
     {
         await gate.WaitAsync(token);
         try
         {
             await StartAsync(RequireRuntime(), token);
             using var connection = new ModelConnectionTest();
-            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal) ||
-                !await connection.SupportsLocalTaskAsync(Address, Model, task, token))
-                await PullModelAsync(progress, token);
+            await ResolveModelAsync(connection, task, progress, token);
         }
         finally
         {
@@ -74,14 +72,10 @@ internal sealed class ManagedOllama : IDisposable
             var runtime = FindRuntime() ?? await DownloadRuntimeAsync(progress, token);
             await StartAsync(runtime, token);
             using var connection = new ModelConnectionTest();
-            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal))
-            {
-                progress.Report($"正在下载 {Model}（约 3.35 GB）…");
-                await PullModelAsync(progress, token);
-            }
+            var selected = await ResolveModelAsync(connection, task, progress, token);
 
-            progress.Report("正在用示例数据测试模型…");
-            var profile = new ModelProfile(ModelProvider.Ollama, Address, Model,
+            progress.Report($"正在用示例数据测试 {selected}…");
+            var profile = new ModelProfile(ModelProvider.Ollama, Address, selected,
                 LocalOnlyConfirmed: true, ManagedLocally: true);
             await connection.RunAsync(profile, task, cancellation: token);
             return profile with { TestPassed = true };
@@ -95,6 +89,19 @@ internal sealed class ManagedOllama : IDisposable
         {
             gate.Release();
         }
+    }
+
+    private async Task<string> ResolveModelAsync(ModelConnectionTest connection, ModelTask task,
+        IProgress<string> progress, CancellationToken token)
+    {
+        var installed = await connection.ListInstalledAsync(Address, token);
+        var selected = await connection.FindCompatibleLocalModelAsync(Address, installed, task, preferred: null,
+            cancellation: token);
+        if (selected is not null) return selected;
+
+        progress.Report($"正在下载 {Model}（约 3.35 GB）…");
+        await PullModelAsync(progress, token);
+        return Model;
     }
 
     internal async Task EnsureRunningAsync(ModelProfile profile, CancellationToken token)

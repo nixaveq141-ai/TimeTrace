@@ -119,6 +119,28 @@ public sealed class ModelConnectionTests
     }
 
     [Fact]
+    public async Task LocalModelSelectionReusesACompatibleModelWithADifferentName()
+    {
+        using var client = new ModelConnectionTest(new TestHandler(async request =>
+        {
+            Assert.Equal("/api/show", request.RequestUri!.AbsolutePath);
+            using var body = await ReadRequest(request);
+            return body.RootElement.GetProperty("model").GetString() switch
+            {
+                "text:latest" => Reply("""{"details":{"format":"gguf"},"capabilities":["completion"]}"""),
+                "other-vision:latest" => Reply("""{"details":{"format":"gguf"},"capabilities":["completion","vision"]}"""),
+                _ => throw new InvalidOperationException("Only installed models should be inspected.")
+            };
+        }), UnusedHandler());
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.Equal("other-vision:latest", await client.FindCompatibleLocalModelAsync(Ollama.Endpoint,
+            ["text:latest", "other-vision:latest"], ModelTask.Vision, "text:latest", token));
+        Assert.Null(await client.FindCompatibleLocalModelAsync(Ollama.Endpoint,
+            ["text:latest"], ModelTask.Vision, preferred: null, cancellation: token));
+    }
+
+    [Fact]
     public async Task CompatibleTestsSendOnlyTheSyntheticInputForTheSelectedTask()
     {
         using var client = new ModelConnectionTest(UnusedHandler(), new TestHandler(async request =>

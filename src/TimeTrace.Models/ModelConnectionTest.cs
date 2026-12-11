@@ -88,6 +88,24 @@ public sealed class ModelConnectionTest : IDisposable
         return TryGetLocalCapabilities(details, out var capabilities) && HasCapability(capabilities, required);
     }
 
+    public async Task<string?> FindCompatibleLocalModelAsync(string address, IReadOnlyList<string> installedModels,
+        ModelTask task, string? preferred, CancellationToken cancellation = default)
+    {
+        foreach (var model in installedModels.OrderByDescending(model => model == preferred)
+                     .ThenByDescending(model => model == ModelEndpoint.SuggestedOllamaModel))
+        {
+            try
+            {
+                if (await SupportsLocalTaskAsync(address, model, task, cancellation)) return model;
+            }
+            catch (ModelTestException error) when (error.Issue == ModelTestIssue.MissingModel)
+            {
+                // A model can be removed between listing and inspecting it.
+            }
+        }
+        return null;
+    }
+
     public async Task<ActivityRecognition> RecognizeActivityAsync(ModelProfile profile, byte[] jpeg, string? apiKey,
         string? foregroundApplication, IReadOnlyList<ActivityRecord> recent, Action beforeSend, CancellationToken cancellation)
     {
