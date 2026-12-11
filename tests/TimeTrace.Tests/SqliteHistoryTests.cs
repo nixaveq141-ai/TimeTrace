@@ -25,7 +25,8 @@ public sealed class SqliteHistoryTests : IDisposable
         Assert.Equal("编辑了一段代码", activity.Summary);
         Assert.Equal(new ActivityTag("coding", "写代码", true), Assert.Single(activity.Tags));
         Assert.Equal(Report(), reopened.GetReport("R1")!.Report);
-        Assert.Equal(new ReportSource("A1", "A1", 3), Assert.Single(reopened.GetReport("R1")!.Sources));
+        Assert.Equal(new ReportSource("A1", "A1", 3) { CurrentRevision = 3, CurrentSummary = activity.Summary },
+            Assert.Single(reopened.GetReport("R1")!.Sources));
     }
 
     [Fact]
@@ -99,7 +100,8 @@ public sealed class SqliteHistoryTests : IDisposable
         var reopened = new SqliteHistory(databasePath);
         var report = reopened.GetReport("old-report")!;
         Assert.Equal("旧报告", report.Report.Body);
-        Assert.Equal(new ReportSource("old", "old", 1), Assert.Single(report.Sources));
+        Assert.Equal(new ReportSource("old", "old", 1) { CurrentRevision = 1, CurrentSummary = "旧记录" },
+            Assert.Single(report.Sources));
         using var inspection = OpenRaw();
         Assert.Equal((long)HistorySchema.LatestVersion, ExecuteScalar(inspection, "PRAGMA user_version;"));
     }
@@ -195,7 +197,8 @@ public sealed class SqliteHistoryTests : IDisposable
 
         var saved = reopened.GetReport(original.Id)!;
         Assert.Equal(original with { Title = "ÉTUDE 复盘", Body = "调整后的正文\n第二段" }, saved.Report);
-        Assert.Equal(new ReportSource("A1", "A1", 3), Assert.Single(saved.Sources));
+        Assert.Equal(new ReportSource("A1", "A1", 3) { CurrentRevision = 3, CurrentSummary = Activity().Summary },
+            Assert.Single(saved.Sources));
         Assert.True(reopened.TryDeleteReport(saved.Report));
         Assert.Null(reopened.GetReport(original.Id));
         Assert.NotNull(reopened.GetActivity("A1"));

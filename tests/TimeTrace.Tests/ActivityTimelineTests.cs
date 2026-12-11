@@ -38,7 +38,8 @@ public sealed class ActivityTimelineTests : IDisposable
         Assert.Equal(Work().Evidence, current.Evidence);
         Assert.Equal(ActivityOrigins.Screenshot, current.Origin);
         Assert.Equal("capture", reopened.GetCaptureEvent(input.Id)!.ActivityId);
-        Assert.Equal(new ReportSource("capture", "capture", 1), Assert.Single(reopened.GetReport("report")!.Sources));
+        Assert.Equal(new ReportSource("capture", "capture", 1) { CurrentRevision = 2, CurrentSummary = edit.Summary },
+            Assert.Single(reopened.GetReport("report")!.Sources));
         Assert.Equal(TimeSpan.FromMinutes(20), reopened.GetTimelineDay(Date, TimeZoneInfo.Utc).ByCategory[ActivityCategories.Study]);
     }
 

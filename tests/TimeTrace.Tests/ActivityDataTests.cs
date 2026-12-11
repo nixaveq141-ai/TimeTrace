@@ -114,7 +114,8 @@ public sealed class ActivityDataTests : IDisposable
         Assert.False(old.IsUserRevised);
         var report = Assert.IsType<StoredReport>(history.GetReport("report"));
         Assert.Equal("旧报告", report.Report.Body);
-        Assert.Equal(new ReportSource("old", "old", 4), Assert.Single(report.Sources));
+        Assert.Equal(new ReportSource("old", "old", 4) { CurrentRevision = 5, CurrentSummary = "旧记录" },
+            Assert.Single(report.Sources));
     }
 
     public void Dispose() => File.Delete(databasePath);

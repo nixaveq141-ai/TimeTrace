@@ -68,17 +68,12 @@ public sealed partial class SqliteHistory
         var sources = new List<ReportSource>();
         while (rows.Read())
         {
-            var source = new ReportSource(rows.GetString(0), ReadOptionalText(rows, 1), rows.GetInt32(2));
-            if (!rows.IsDBNull(3))
+            sources.Add(new ReportSource(rows.GetString(0), ReadOptionalText(rows, 1), rows.GetInt32(2))
             {
-                source = source with
-                {
-                    Number = rows.GetInt32(3),
-                    CurrentRevision = rows.IsDBNull(4) ? null : rows.GetInt32(4),
-                    CurrentSummary = ReadOptionalText(rows, 5)
-                };
-            }
-            sources.Add(source);
+                Number = rows.IsDBNull(3) ? null : rows.GetInt32(3),
+                CurrentRevision = rows.IsDBNull(4) ? null : rows.GetInt32(4),
+                CurrentSummary = ReadOptionalText(rows, 5)
+            });
         }
 
         return new StoredReport(report, sources);
