@@ -138,7 +138,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Chrome" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"
-                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            CornerRadius="8" Padding="{TemplateBinding Padding}">
                         <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -149,6 +149,9 @@
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PressedBrush}" />
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LineBrush}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
