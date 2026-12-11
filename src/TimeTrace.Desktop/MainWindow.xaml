@@ -164,14 +164,28 @@
             </Expander>
         </StackPanel>
         </ScrollViewer>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                      Visibility="{Binding IsChecked, ElementName=SettingsNavigation, Converter={StaticResource PageVisibility}}">
+        <ScrollViewer x:Name="SettingsPage" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Style>
+                <Style TargetType="ScrollViewer">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsChecked, ElementName=SettingsNavigation}" Value="True" />
+                                <Condition Binding="{Binding Content, ElementName=ModelSettingsPage}" Value="{x:Null}" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
             <StackPanel Margin="24">
                 <TextBlock Text="设置" Style="{StaticResource PageHeading}" Margin="0,0,0,14" />
                 <Border Style="{StaticResource Surface}">
                     <StackPanel>
                         <TextBlock Text="模型" Style="{StaticResource SectionHeading}" />
-                        <Button Content="配置 AI 模型" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="12,6" Click="OpenModelSettings" />
+                        <Button x:Name="ConfigureModelsButton" Content="配置 AI 模型" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" Padding="12,6" Click="OpenModelSettings" />
                         <TextBlock x:Name="ModelStatus" Margin="0,8,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Border>
@@ -226,6 +240,9 @@
                 </Expander>
             </StackPanel>
         </ScrollViewer>
+        <ContentControl x:Name="ModelSettingsPage" Grid.Column="1" Focusable="False" IsTabStop="False"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                        Visibility="{Binding IsChecked, ElementName=SettingsNavigation, Converter={StaticResource PageVisibility}}" />
         <ScrollViewer x:Name="TimelineHost" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding IsChecked, ElementName=TodayTimelineButton, Converter={StaticResource PageVisibility}}">
             <ContentControl x:Name="TimelinePage" Height="{Binding ViewportHeight, ElementName=TimelineHost}" MinHeight="620"

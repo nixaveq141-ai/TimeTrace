@@ -90,7 +90,7 @@ public partial class MainWindow
         {
             await ollama.EnsureRunningAsync(profile, token);
             var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
-                ? new WindowsCredentialStore().Read(ModelSettingsWindow.CredentialName(id)) : null;
+                ? new WindowsCredentialStore().Read(ModelSettingsView.CredentialName(id)) : null;
             using var models = new ModelConnectionTest();
             var body = await models.GenerateReportAsync(profile, draft, requirements, key, Authorize, token);
             return (body, "AI 生成完成。可按编号在「活动依据」中核对来源。");

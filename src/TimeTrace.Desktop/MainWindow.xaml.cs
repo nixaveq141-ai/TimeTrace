@@ -38,7 +38,6 @@ public partial class MainWindow : Window
     private readonly ModelSettingsFile modelSettingsFile;
     private readonly ManagedOllama ollama = new();
     private ModelSettings? modelSettings;
-    private ModelSettingsWindow? modelWindow;
     private bool modelSettingsReadFailed;
     private readonly DispatcherTimer desktopRefresh = new(DispatcherPriority.Background)
     {
@@ -80,7 +79,7 @@ public partial class MainWindow : Window
                 {
                     InterruptCapture("本次截图已取消。");
                 }
-                modelWindow?.Close();
+                CloseModelSettings();
             }
 
             RefreshDesktopStatus();
@@ -117,7 +116,7 @@ public partial class MainWindow : Window
     internal Task StopRecording()
     {
         InterruptCapture("正在退出，本次请求已取消。");
-        modelWindow?.CancelRequests();
+        (ModelSettingsPage.Content as ModelSettingsView)?.CancelRequests();
         reportPreviewView?.CloseView();
         return Task.WhenAll(Recording.Stop(), overviewReadTask);
     }
@@ -203,7 +202,7 @@ public partial class MainWindow : Window
     {
         if (modelSettings is null && !modelSettingsReadFailed && IsVisible)
         {
-            ShowModelSettings();
+            ShowModelSettings(firstSetup: true);
         }
     }
 
@@ -260,20 +259,31 @@ public partial class MainWindow : Window
 
     private void OpenModelSettings(object sender, RoutedEventArgs args) => ShowModelSettings();
 
-    internal ModelSettingsWindow ShowModelSettings()
+    private void ShowModelSettings(bool firstSetup = false)
     {
-        if (modelWindow is { } existing)
+        if (ModelSettingsPage.Content is ModelSettingsView)
         {
-            existing.Activate();
-            return existing;
+            SettingsNavigation.IsChecked = true;
+            return;
         }
 
-        var window = new ModelSettingsWindow(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama) { Owner = this };
-        modelWindow = window;
-        window.SettingsSaved += LoadModelSettings;
-        window.Closed += (_, _) => modelWindow = null;
-        window.Show();
-        return window;
+        var view = new ModelSettingsView(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama);
+        view.SettingsSaved += LoadModelSettings;
+        view.CloseRequested += () =>
+        {
+            CloseModelSettings();
+            if (firstSetup) OverviewNavigation.IsChecked = true;
+            else ConfigureModelsButton.Focus();
+        };
+        ModelSettingsPage.Content = view;
+        SettingsNavigation.IsChecked = true;
+    }
+
+    private void CloseModelSettings()
+    {
+        if (ModelSettingsPage.Content is not ModelSettingsView view) return;
+        ModelSettingsPage.Content = null;
+        view.CloseView();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -296,6 +306,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CloseModelSettings();
         activityTimelineView?.CloseView();
         reportHistoryView?.CloseView();
         reportPreviewView?.CloseView();

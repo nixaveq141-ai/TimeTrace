@@ -107,22 +107,36 @@ public partial class App : System.Windows.Application
                 try
                 {
                     window.ShowFirstModelSetup();
-                    var setup = window.OwnedWindows.OfType<ModelSettingsWindow>().SingleOrDefault();
-                    if (setup is null || !setup.IsVisible || setup.SkipButton.Visibility != Visibility.Visible)
+                    var setup = window.ModelSettingsPage.Content as ModelSettingsView;
+                    if (setup is null || window.SettingsNavigation.IsChecked != true ||
+                        setup.SkipButton.Visibility != Visibility.Visible || window.OwnedWindows.Count != 0)
                     {
                         ExitApplication(1);
                         return;
                     }
 
                     setup.SkipButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-                    var settings = window.ShowModelSettings();
-                    if (settings == setup || settings.SkipButton.Visibility == Visibility.Visible)
+                    if (window.OverviewNavigation.IsChecked != true || window.ModelSettingsPage.Content is not null)
                     {
                         ExitApplication(1);
                         return;
                     }
 
-                    settings.Close();
+                    window.SettingsNavigation.IsChecked = true;
+                    window.ConfigureModelsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    if (window.ModelSettingsPage.Content is not ModelSettingsView settings || settings == setup ||
+                        settings.SkipButton.Visibility == Visibility.Visible || window.OwnedWindows.Count != 0)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
+
+                    settings.BackButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    if (window.ModelSettingsPage.Content is not null || window.SettingsNavigation.IsChecked != true)
+                    {
+                        ExitApplication(1);
+                        return;
+                    }
                 }
                 finally
                 {

@@ -10,7 +10,7 @@ using TimeTrace.Windows.Security;
 
 namespace TimeTrace.Desktop;
 
-public partial class ModelSettingsWindow : Window
+public partial class ModelSettingsView : System.Windows.Controls.UserControl
 {
     private readonly ModelConnectionTest connection = new();
     private readonly WindowsCredentialStore credentials = new();
@@ -20,7 +20,7 @@ public partial class ModelSettingsWindow : Window
     private CancellationTokenSource? quickSetup;
     private ModelTask? quickSetupTask;
 
-    internal ModelSettingsWindow(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama)
+    internal ModelSettingsView(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama)
     {
         this.file = file;
         previous = settings ?? ModelSettings.Empty;
@@ -30,6 +30,7 @@ public partial class ModelSettingsWindow : Window
         {
             Heading.Text = "首次配置";
             SkipButton.Visibility = Visibility.Visible;
+            BackButton.Content = "返回";
         }
 
         if (readFailed)
@@ -49,6 +50,7 @@ public partial class ModelSettingsWindow : Window
 
     internal ModelSettings? SavedSettings { get; private set; }
     internal event Action? SettingsSaved;
+    internal event Action? CloseRequested;
 
     internal static string CredentialName(Guid id) => $"model-{id:N}";
     private string? ReadKey(Guid id) => credentials.Read(CredentialName(id));
@@ -129,12 +131,12 @@ public partial class ModelSettingsWindow : Window
             return;
         }
 
-        if (Persist(settings, Vision.NewKey, Report.NewKey)) Close();
+        if (Persist(settings, Vision.NewKey, Report.NewKey)) CloseRequested?.Invoke();
     }
 
     private void Skip(object sender, RoutedEventArgs args)
     {
-        if (Persist(ModelSettings.Empty)) Close();
+        if (Persist(ModelSettings.Empty)) CloseRequested?.Invoke();
     }
 
     private bool Persist(ModelSettings settings, string visionKey = "", string reportKey = "")
@@ -160,7 +162,7 @@ public partial class ModelSettingsWindow : Window
             .Except(retained).OfType<Guid>();
         if (!TryDeleteKeys(stale))
         {
-            NoticeWindow.Inform(this, "AI 模型", "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。");
+            NoticeWindow.Inform(Window.GetWindow(this), "AI 模型", "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。");
         }
 
         SettingsSaved?.Invoke();
@@ -198,7 +200,7 @@ public partial class ModelSettingsWindow : Window
         return success;
     }
 
-    private void CloseSettings(object sender, RoutedEventArgs args) => Close();
+    private void CloseSettings(object sender, RoutedEventArgs args) => CloseRequested?.Invoke();
 
     internal void CancelRequests()
     {
@@ -207,10 +209,9 @@ public partial class ModelSettingsWindow : Window
         Report.Cancel();
     }
 
-    protected override void OnClosed(EventArgs e)
+    internal void CloseView()
     {
         CancelRequests();
         connection.Dispose();
-        base.OnClosed(e);
     }
 }
