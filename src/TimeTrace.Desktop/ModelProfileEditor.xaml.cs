@@ -25,6 +25,8 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private bool managed;
     private bool localOnlyConfirmed;
     private bool modelMissing;
+    private bool installedModelsLackVision;
+    private bool visionDownloadOffered;
 
     public ModelProfileEditor() => InitializeComponent();
 
@@ -86,6 +88,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ModelName.ItemsSource = null;
         ModelName.Text = useSaved ? saved.Model : ollama ? ModelEndpoint.SuggestedOllamaModel : "";
         detected = runtimeFound = modelMissing = false;
+        installedModelsLackVision = visionDownloadOffered = false;
         managed = ollama && useSaved && saved.ManagedLocally;
         localOnlyConfirmed = ollama && useSaved && saved.LocalOnlyConfirmed;
         InstallStatus.Text = "等待检测本机 Ollama。";
@@ -120,6 +123,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         updating = true;
         ApiKey.Clear();
         managed = localOnlyConfirmed = modelMissing = false;
+        installedModelsLackVision = visionDownloadOffered = false;
         var model = ModelName.Text;
         ModelName.ItemsSource = null;
         ModelName.Text = model;
@@ -191,6 +195,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private async Task DetectOllamaAsync()
     {
         detected = true;
+        installedModelsLackVision = false;
         await RunRequestAsync(InstallStatus, "正在检查 Ollama 和本机模型…", async token =>
         {
             runtimeFound = ollama.IsInstalled;
@@ -234,6 +239,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             return runtimeFound ? "已找到 Ollama。点击「关闭云端功能」启动 TimeTrace 使用的本机服务。"
                 : "未检测到 Ollama。点击「安装 Ollama」，在 TimeTrace 内下载并校验运行时。";
         });
+        await OfferVisionDownloadAsync();
     }
 
     private async void InstallOllama(object sender, RoutedEventArgs args) =>
@@ -243,20 +249,47 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             return "Ollama 已安装。接下来点击「关闭云端功能」。";
         });
 
-    private async void DisableOllamaCloud(object sender, RoutedEventArgs args) =>
+    private async void DisableOllamaCloud(object sender, RoutedEventArgs args)
+    {
         await RunRequestAsync(InstallStatus, "正在启动并核验纯本机 Ollama…", async token =>
         {
             await ollama.EnableLocalOnlyAsync(token);
             SetLocalMode();
             return await FillModelsAsync(ManagedOllama.Address, token);
         });
+        await OfferVisionDownloadAsync();
+    }
 
-    private async void DownloadOllamaModel(object sender, RoutedEventArgs args) =>
+    private async void DownloadOllamaModel(object sender, RoutedEventArgs args)
+    {
+        if (runtimeFound || task != ModelTask.Vision || ConfirmVisionDownload())
+            await DownloadOllamaModelAsync();
+    }
+
+    private async Task DownloadOllamaModelAsync() =>
         await RunRequestAsync(InstallStatus, "正在下载推荐模型 gemma3:4b（约 3.35 GB）…", async token =>
         {
-            await ollama.DownloadSuggestedModelAsync(SetupProgress(token), token);
+            if (!runtimeFound) await ollama.InstallAsync(SetupProgress(token), token);
+            await ollama.DownloadSuggestedModelAsync(task, SetupProgress(token), token);
+            SetLocalMode();
             return await FillModelsAsync(ManagedOllama.Address, token);
         });
+
+    private async Task OfferVisionDownloadAsync()
+    {
+        if (!installedModelsLackVision || visionDownloadOffered || !IsVisible || IsBusy) return;
+        visionDownloadOffered = true;
+        if (ConfirmVisionDownload()) await DownloadOllamaModelAsync();
+    }
+
+    private bool ConfirmVisionDownload()
+    {
+        var size = $"{ModelEndpoint.SuggestedOllamaModel}（约 3.35 GB）";
+        var action = runtimeFound ? $"下载支持图片输入的 {size}？"
+            : $"安装 TimeTrace 所用的本机 Ollama，再下载支持图片输入的 {size}？";
+        return NoticeWindow.Confirm(Window.GetWindow(this), "下载视觉模型",
+            $"当前本机配置缺少可用于截图识别的模型。\n\n{action}", "下载视觉模型");
+    }
 
     private IProgress<string> SetupProgress(CancellationToken token) => new Progress<string>(message =>
     {
@@ -307,9 +340,12 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         ModelName.Text = selection;
         updating = false;
         modelMissing = selected is null;
+        installedModelsLackVision = task == ModelTask.Vision && modelMissing && models.Count > 0;
         if (changed) ConfigurationChanged(this, new RoutedEventArgs());
+        if (installedModelsLackVision)
+            return "检测到已安装的模型，但没有支持图片输入的模型。请选择「下载视觉模型」。";
         if (selected is null)
-            return managed ? "已连接本机 Ollama。点击「下载推荐模型」，下载后运行示例测试。"
+            return managed ? $"已连接本机 Ollama。点击「{DownloadModel.Content}」，下载后运行示例测试。"
                 : "已连接 Ollama，暂未找到适合当前任务的本机模型。启用纯本机服务后可下载推荐模型。";
         return $"已连接 Ollama，已选择 {selected}。";
     }
@@ -329,7 +365,9 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         var local = Provider == ModelProvider.Ollama;
         InstallRuntime.Visibility = local && detected && !runtimeFound ? Visibility.Visible : Visibility.Collapsed;
         DisableCloud.IsEnabled = local && runtimeFound && !(managed && localOnlyConfirmed);
-        DownloadModel.Visibility = local && managed && localOnlyConfirmed && modelMissing ? Visibility.Visible : Visibility.Collapsed;
+        DownloadModel.Content = task == ModelTask.Vision ? "下载视觉模型" : "下载推荐模型";
+        DownloadModel.Visibility = local && (installedModelsLackVision || managed && localOnlyConfirmed && modelMissing)
+            ? Visibility.Visible : Visibility.Collapsed;
         RunTest.IsEnabled = !local || localOnlyConfirmed;
         LocalModeStatus.Text = !local ? "" : managed && localOnlyConfirmed
             ? "TimeTrace 使用的 Ollama 已关闭云端功能。"
@@ -363,6 +401,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         }
 
         passed = false;
+        var lacksVision = false;
         await RunRequestAsync(TestStatus, "正在测试当前模型…", async token =>
         {
             string? key = null;
@@ -372,11 +411,27 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             }
 
             await ollama.EnsureRunningAsync(profile, token);
-            await connection.RunAsync(profile, task, key, token);
+            try
+            {
+                await connection.RunAsync(profile, task, key, token);
+            }
+            catch (ModelTestException error) when (profile.Provider == ModelProvider.Ollama && error.Issue == ModelTestIssue.NoVision)
+            {
+                lacksVision = true;
+                throw;
+            }
             token.ThrowIfCancellationRequested();
             passed = true;
+            installedModelsLackVision = false;
             return "测试通过";
         });
+        if (lacksVision && IsVisible)
+        {
+            installedModelsLackVision = true;
+            visionDownloadOffered = true;
+            UpdateLocalActions();
+            if (ConfirmVisionDownload()) await DownloadOllamaModelAsync();
+        }
     }
 
     private async Task RunRequestAsync(TextBlock status, string progress, Func<CancellationToken, Task<string>> operation)
@@ -408,7 +463,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
                     "无法连接 Ollama。请重新检测本机服务和地址。",
                 ModelTestIssue.CannotConnect => "无法连接云端接口。请检查网络、证书和接口地址。",
                 ModelTestIssue.MissingModel when Provider == ModelProvider.Ollama =>
-                    "未找到所选本机模型。请重新检测或点击「下载推荐模型」。",
+                    $"未找到所选本机模型。请重新检测或点击「{DownloadModel.Content}」。",
                 ModelTestIssue.MissingModel => "接口或模型不存在。请核对基址和模型名称。",
                 ModelTestIssue.NoVision => "模型不支持图片输入。请为截图识别选择视觉模型。",
                 ModelTestIssue.LocalUnverified => "无法确认模型在本机推理。请启用纯本机 Ollama，并选择已下载的模型。",

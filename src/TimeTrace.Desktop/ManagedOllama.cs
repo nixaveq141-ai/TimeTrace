@@ -47,14 +47,15 @@ internal sealed class ManagedOllama : IDisposable
     internal Task EnableLocalOnlyAsync(CancellationToken token) =>
         EnsureRunningAsync(new ModelProfile(ModelProvider.Ollama, Address, Model, ManagedLocally: true), token);
 
-    internal async Task DownloadSuggestedModelAsync(IProgress<string> progress, CancellationToken token)
+    internal async Task DownloadSuggestedModelAsync(ModelTask task, IProgress<string> progress, CancellationToken token)
     {
         await gate.WaitAsync(token);
         try
         {
             await StartAsync(RequireRuntime(), token);
             using var connection = new ModelConnectionTest();
-            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal))
+            if (!(await connection.ListInstalledAsync(Address, token)).Contains(Model, StringComparer.Ordinal) ||
+                !await connection.SupportsLocalTaskAsync(Address, Model, task, token))
                 await PullModelAsync(progress, token);
         }
         finally

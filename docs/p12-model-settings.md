@@ -13,6 +13,7 @@ TimeTrace 按需启动自己管理的 Ollama，仅监听 `127.0.0.1:11439`，确
 - **分步配置本机 Ollama。** 选择本机模型时自动检测运行时和回环服务。服务已启动时自动填入地址和符合当前任务的模型，优先沿用可用的原选择，其次优先推荐模型。没有运行时时在应用内点击「安装 Ollama」。点击「关闭云端功能」会启动并核验 TimeTrace 自己管理的纯本机服务，复用已安装的 Ollama 和模型目录。缺少兼容模型时可点击「下载推荐模型」，完成后运行示例测试并保存。按钮的作用范围是 TimeTrace 使用的 Ollama。 [Ollama Windows 安装](https://docs.ollama.com/windows) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 - **自定义云端。** 填写 HTTPS 兼容接口基址、模型名及服务商要求的 API 密钥。确认弹窗会显示实际测试地址和示例数据类型，费用由服务商计收。该接口禁止跟随重定向。更换接口地址后需要为新地址填写密钥。 [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 - **独立测试。** 视觉测试只发送程序生成的彩色 PNG 并校验颜色答案。报告测试只发送示例活动文字并校验返回内容。设置页分别显示通过、连接失败、模型未安装、图片能力不匹配、密钥无效、超时、限流等状态。
+- **视觉模型下载提示。** 截图识别页检测到已有模型但都缺少图片能力，或测试所选本机模型得知其不支持图片时，会弹出「下载视觉模型」。确认后下载 `gemma3:4b`，暂时关闭弹窗仍可从页内按钮下载。检测到可用视觉模型时优先选用，纯文本模型可继续用于报告生成。
 - **本地保存。** 模型来源、地址、名称、测试状态和凭据引用写入 `%LOCALAPPDATA%\TimeTrace\model-settings.json`。API 密钥保存在 Windows 凭据管理器。两项任务可各自替换或移除密钥。
 
 单次立即识别和真实截图的云端授权见 [P1.3 采集状态与托盘](p13-recording-state.md)。后台定时截图的配置与单独云端授权见 [P1.4 定时采集与隐私拦截](p14-scheduled-capture.md)。
@@ -41,3 +42,4 @@ dotnet test TimeTrace.slnx -c Release --filter FullyQualifiedName~ModelConnectio
 
 - 以真实本机 Ollama 验证地址探测、模型能力筛选和自动填入，隔离目录复验无运行时时的安装按钮和步骤状态。以缓存模型验证按钮启动纯本机 Ollama、日志确认、示例测试及保存。
 - Release 构建 0 警告、0 错误，140 项 xUnit 测试通过、1 项凭据实测跳过，WPF 冒烟通过。本轮复用已验证的官方运行时下载实现，未重新全量下载运行时或模型。
+- 视觉模型提示复验覆盖只有文本模型、已有兼容视觉模型、手选文本模型后测试失败、关闭弹窗后保留下载按钮及报告页隔离。在备用回环端口确认弹窗后，真实本机 Ollama 复用缓存并选中 `gemma3:4b`。Release 构建、140 项 xUnit 及 WPF 冒烟通过，1 项凭据实测跳过。
