@@ -50,12 +50,12 @@
         </StackPanel>
         <DataGrid x:Name="Reports" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
                   IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column"
-                  SelectionChanged="ReportChanged" AutomationProperties.Name="历史报告列表">
+                  SelectionChanged="ReportChanged" RowHeaderWidth="0" AutomationProperties.Name="历史报告列表">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="标题" Binding="{Binding Title}" Width="2*" MinWidth="146" />
+                <DataGridTextColumn Header="标题" Binding="{Binding Title}" ElementStyle="{StaticResource TableText}" Width="2*" MinWidth="146" />
                 <DataGridTextColumn Header="模板" Binding="{Binding Template}" Width="85" />
-                <DataGridTextColumn Header="日期范围" Binding="{Binding Range}" Width="3*" MinWidth="220" />
-                <DataGridTextColumn Header="生成时间" Binding="{Binding Generated}" Width="184" />
+                <DataGridTextColumn Header="日期范围" Binding="{Binding Range}" ElementStyle="{StaticResource TableText}" Width="3*" MinWidth="190" />
+                <DataGridTextColumn Header="生成时间" Binding="{Binding Generated}" ElementStyle="{StaticResource TableText}" Width="172" />
                 <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="82" />
             </DataGrid.Columns>
         </DataGrid>
@@ -77,7 +77,7 @@
                               MouseDoubleClick="SourceDoubleClicked" AutomationProperties.Name="历史报告活动依据">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
-                            <DataGridTextColumn Header="当前活动摘要" Binding="{Binding Summary}" Width="*" MinWidth="160" />
+                            <DataGridTextColumn Header="当前活动摘要" Binding="{Binding Summary}" ElementStyle="{StaticResource TableText}" Width="*" MinWidth="160" />
                             <DataGridTextColumn Header="引用版本" Binding="{Binding Revision}" Width="82" />
                             <DataGridTextColumn Header="来源状态" Binding="{Binding Status}" Width="95" />
                         </DataGrid.Columns>
@@ -94,7 +94,7 @@
                 <Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Content="删除" Click="DeleteClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
                 <Button x:Name="RetryButton" Content="重试所选任务" Click="RetryClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
             </WrapPanel>
-            <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
     </Grid>
 </Window>

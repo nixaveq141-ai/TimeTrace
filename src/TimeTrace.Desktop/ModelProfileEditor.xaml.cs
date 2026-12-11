@@ -204,10 +204,9 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         {
             var destination = ModelEndpoint.Chat(profile.Provider, new Uri(profile.Endpoint));
             var sample = task == ModelTask.Vision ? "合成图片" : "示例活动文字";
-            if (System.Windows.MessageBox.Show(Window.GetWindow(this),
+            if (!NoticeWindow.Confirm(Window.GetWindow(this), "确认云端模型测试",
                     $"将向以下接口发送{sample}和已配置的 API 密钥进行测试，服务商可能计费。\n\n{destination}",
-                    "确认云端模型测试", MessageBoxButton.OKCancel, MessageBoxImage.Information,
-                    MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                    "发送示例并测试"))
             {
                 return;
             }

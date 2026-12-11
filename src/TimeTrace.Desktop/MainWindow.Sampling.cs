@@ -99,7 +99,7 @@ public partial class MainWindow
 
         if (modelSettingsReadFailed || profile is not { TestPassed: true, Provider: not ModelProvider.None })
         {
-            return new("等待配置视觉模型", "请在「设置 · AI 模型」中测试并保存截图识别模型。");
+            return new("等待配置视觉模型", "请在「设置 → 配置 AI 模型」中测试并保存截图识别模型。");
         }
 
         return recordingPreferences.AllowsAutomaticCapture(profile) ? null :
@@ -192,10 +192,9 @@ public partial class MainWindow
                 var endpoint = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
                 var sameSelection = ids.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recordingPreferences.DisplayIds ?? []);
                 if ((!sameSelection || !recordingPreferences.AllowsAutomaticCapture(profile)) &&
-                    System.Windows.MessageBox.Show(this,
+                    !NoticeWindow.Confirm(this, "确认定时发送真实截图",
                         $"开始记录后，将定时向以下接口发送 {ids.Length} 块已选显示器的真实截图、可用的应用名和少量近期归属及动作标签。服务商可能计费。\n\n{endpoint}",
-                        "确认定时发送真实截图", MessageBoxButton.OKCancel, MessageBoxImage.Information,
-                        MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                        "允许定时发送"))
                 {
                     return;
                 }

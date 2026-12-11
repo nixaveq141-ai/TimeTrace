@@ -4,7 +4,7 @@
         Title="生成报告 · TimeTrace" Width="1000" Height="760" MinWidth="680" MinHeight="620"
         WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
     <DockPanel Margin="20">
-        <StackPanel DockPanel.Dock="Top">
+        <StackPanel DockPanel.Dock="Top" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local">
             <TextBlock Text="生成报告" Style="{StaticResource PageHeading}" Margin="0,0,0,14" />
             <Border Style="{StaticResource Surface}" Padding="12,8" Margin="0,0,0,8">
                 <StackPanel>
@@ -58,7 +58,7 @@
             <TextBlock x:Name="PreviewStatus" AutomationProperties.LiveSetting="Polite" Style="{StaticResource SecondaryText}"
                        Margin="0,0,0,10" />
         </StackPanel>
-        <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
+        <Border DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
             <StackPanel>
                 <WrapPanel x:Name="GenerationFields">
                     <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
@@ -68,14 +68,16 @@
                     <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Margin="10,0,0,0" Click="GenerateAiClicked" IsEnabled="False" />
                     <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="8,0,0,0" Click="GenerateLocalClicked" IsEnabled="False" />
                 </WrapPanel>
-                <Label Target="{Binding ElementName=Requirements}" Content="本次 AI 补充要求（选填）" />
-                <TextBox x:Name="Requirements" MaxLength="1000" Padding="4" TextWrapping="Wrap"
-                         MinHeight="30" MaxHeight="62" VerticalScrollBarVisibility="Auto"
-                         ToolTip="例如优先呈现课程练习，或将同主题记录放在一起。" />
-                <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <Expander Header="本次 AI 补充要求（选填）">
+                    <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap"
+                             MaxHeight="72" VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="本次 AI 补充要求"
+                             ToolTip="例如优先呈现课程练习，或将同主题记录放在一起。" />
+                </Expander>
+                <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Border>
-        <TabControl x:Name="ReportTabs" Background="{DynamicResource SurfaceBrush}">
+        <TabControl x:Name="ReportTabs" KeyboardNavigation.TabIndex="1" Background="{DynamicResource SurfaceBrush}">
             <TabItem x:Name="EvidenceTab" Header="活动依据">
                 <DockPanel>
                     <TextBlock x:Name="SelectedEvidence" DockPanel.Dock="Bottom" Margin="0,8,0,0" MaxHeight="64"
@@ -87,9 +89,9 @@
                             <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
                             <DataGridTextColumn Header="范围内起点" Binding="{Binding Start}" Width="154" />
                             <DataGridTextColumn Header="归属" Binding="{Binding Category}" Width="86" />
-                            <DataGridTextColumn Header="活动摘要" Binding="{Binding Summary}" Width="*" MinWidth="154" />
-                            <DataGridTextColumn Header="估算时长" Binding="{Binding Duration}" Width="120" />
-                            <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="78" />
+                            <DataGridTextColumn Header="活动摘要" Binding="{Binding Summary}" ElementStyle="{StaticResource TableText}" Width="*" MinWidth="154" />
+                            <DataGridTextColumn Header="估算时长" Binding="{Binding Duration}" ElementStyle="{StaticResource TableText}" Width="103" />
+                            <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="70" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

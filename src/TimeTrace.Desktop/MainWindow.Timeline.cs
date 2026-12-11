@@ -47,8 +47,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
-            System.Windows.MessageBox.Show(this, "暂时无法打开本地活动库，请重试。", "活动时间线",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            NoticeWindow.Inform(this, "活动时间线", "暂时无法打开本地活动库，请重试。");
         }
     }
 

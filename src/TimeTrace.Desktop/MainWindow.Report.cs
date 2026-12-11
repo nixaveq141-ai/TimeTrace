@@ -43,8 +43,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
-            System.Windows.MessageBox.Show(this, "暂时无法打开本地活动库，请重试。", "生成报告",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            NoticeWindow.Inform(this, "生成报告", "暂时无法打开本地活动库，请重试。");
             return false;
         }
     }
@@ -67,8 +66,7 @@ public partial class MainWindow
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {
-            System.Windows.MessageBox.Show(this, "暂时无法打开本地报告库，请重试。", "报告历史",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            NoticeWindow.Inform(this, "报告历史", "暂时无法打开本地报告库，请重试。");
         }
     }
 
@@ -95,7 +93,7 @@ public partial class MainWindow
         if (modelSettingsReadFailed || modelSettings?.Report is not { TestPassed: true, Provider: not ModelProvider.None } profile)
         {
             return (await Task.Run(() => draft.Render(), token),
-                "没有可用的报告模型，已生成本地事实汇总。可在「设置 · AI 模型」配置模型后重试。");
+                "没有可用的报告模型，已生成本地事实汇总。可在「设置 → 配置 AI 模型」配置模型后重试。");
         }
 
         var declined = false;
@@ -136,10 +134,9 @@ public partial class MainWindow
             if (profile.Provider == ModelProvider.Cloud)
             {
                 var destination = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
-                declined = System.Windows.MessageBox.Show(owner,
+                declined = !NoticeWindow.Confirm(owner, "确认发送报告文字",
                     $"将向以下地址发送本次所选活动的文字主题、日期、标签和补充要求。服务商可能计费。\n\n{destination}",
-                    "确认发送报告文字", MessageBoxButton.OKCancel, MessageBoxImage.Information,
-                    MessageBoxResult.Cancel) != MessageBoxResult.OK;
+                    "发送并生成");
                 if (declined) throw new OperationCanceledException();
             }
         }

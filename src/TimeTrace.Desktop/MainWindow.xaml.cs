@@ -533,7 +533,7 @@ public partial class MainWindow : Window
 
         if (recognition && (modelSettingsReadFailed || modelSettings?.Vision is not { TestPassed: true, Provider: not ModelProvider.None }))
         {
-            CaptureStatus.Text = "请在「设置 · AI 模型」中保存已通过测试的截图识别模型。";
+            CaptureStatus.Text = "请在「设置 → 配置 AI 模型」中保存已通过测试的截图识别模型。";
             return;
         }
 
@@ -709,7 +709,7 @@ public partial class MainWindow : Window
             ModelTestException { Issue: ModelTestIssue.InvalidKey } => "识别失败。请在模型设置中检查密钥。",
             ModelTestException { Issue: ModelTestIssue.NoVision } => "模型不支持图片。请在模型设置中更换视觉模型。",
             ModelTestException { Issue: ModelTestIssue.InvalidResponse } => "模型没有返回可用的活动摘要。",
-            ModelTestException => "识别失败。请在「设置 · AI 模型」中检查并测试当前模型。",
+            ModelTestException => "识别失败。请在「设置 → 配置 AI 模型」中检查并测试当前模型。",
             Win32Exception => "识别失败。请在模型设置中检查 Windows 保存的密钥。",
             NotSupportedException or InvalidOperationException => error.Message,
             _ => "无法截取画面，请重新选择屏幕或窗口。"
@@ -725,9 +725,8 @@ public partial class MainWindow : Window
         }
 
         var destination = ModelEndpoint.Chat(profile.Provider, endpoint);
-        return System.Windows.MessageBox.Show(this,
+        return NoticeWindow.Confirm(this, "确认发送真实截图",
             $"将向以下地址发送「{target.Label}」的一帧、可用的应用名和少量近期归属及动作标签。服务商可能计费。\n\n{destination}",
-            "确认发送真实截图", MessageBoxButton.OKCancel, MessageBoxImage.Information,
-            MessageBoxResult.Cancel) == MessageBoxResult.OK;
+            "发送截图");
     }
 }

@@ -4,7 +4,7 @@
         Title="活动时间线 · TimeTrace" Width="1050" Height="720" MinWidth="700" MinHeight="560"
         WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
     <DockPanel Margin="20">
-        <StackPanel DockPanel.Dock="Top">
+        <StackPanel DockPanel.Dock="Top" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local">
             <DockPanel Margin="0,0,0,12">
                 <Button DockPanel.Dock="Right" x:Name="AddButton" Style="{StaticResource PrimaryButton}" Content="补录活动" Padding="14,6" Click="AddClicked" />
                 <TextBlock Text="活动时间线" Style="{StaticResource PageHeading}" />
@@ -41,32 +41,43 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
-            <TextBlock x:Name="DayTotals" TextWrapping="Wrap" Margin="0,0,0,7" />
+            <Expander Header="当天统计" Margin="0,0,0,4">
+                <TextBlock x:Name="DayTotals" Style="{StaticResource SecondaryText}" Margin="0,4,0,6" />
+            </Expander>
             <TextBlock x:Name="ListStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,0,0,9" />
         </StackPanel>
-        <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
+        <Border DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" Margin="0,10,0,0" Padding="12,8">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Surface}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedItem, ElementName=Rows}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel>
-                <TextBlock x:Name="SelectedSummary" TextWrapping="Wrap" MaxHeight="65" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SelectedSummary" Style="{StaticResource InlineStatus}" MaxHeight="65" TextTrimming="CharacterEllipsis" />
                 <WrapPanel Margin="0,6,0,0">
                     <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                        <Label x:Name="RecordChoiceLabel" Target="{Binding ElementName=RecordChoice}" Content="合并时段中的原始记录" />
-                        <ComboBox x:Name="RecordChoice" Width="260" DisplayMemberPath="Label" SelectionChanged="RecordChanged" />
+                        <Label x:Name="RecordChoiceLabel" Visibility="Collapsed" Target="{Binding ElementName=RecordChoice}" Content="合并时段中的原始记录" />
+                        <ComboBox x:Name="RecordChoice" Visibility="Collapsed" Width="260" DisplayMemberPath="Label" SelectionChanged="RecordChanged" />
                     </StackPanel>
                     <Button x:Name="EditButton" Content="编辑记录" Padding="10,4" Margin="8,0,0,0" Click="EditClicked" IsEnabled="False" />
                     <Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Content="删除记录" Padding="10,4" Margin="8,0,0,0" Click="DeleteClicked" IsEnabled="False" />
                 </WrapPanel>
             </StackPanel>
         </Border>
-        <DataGrid x:Name="Rows" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+        <DataGrid x:Name="Rows" KeyboardNavigation.TabIndex="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
                   SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal" SelectionChanged="RowChanged" RowHeaderWidth="0" AutomationProperties.Name="按日活动列表">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="时段" Binding="{Binding ClockRange}" Width="186" />
+                <DataGridTextColumn Header="时段" Binding="{Binding ClockRange}" ElementStyle="{StaticResource TableText}" Width="146" />
                 <DataGridTextColumn Header="归属" Binding="{Binding Category}" Width="86" />
-                <DataGridTextColumn Header="动作" Binding="{Binding Actions}" Width="128" />
-                <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*" MinWidth="160" />
-                <DataGridTextColumn Header="来源" Binding="{Binding Origin}" Width="90" />
-                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="108" />
+                <DataGridTextColumn Header="动作" Binding="{Binding Actions}" ElementStyle="{StaticResource TableText}" Width="100" />
+                <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" ElementStyle="{StaticResource TableText}" Width="*" MinWidth="160" />
+                <DataGridTextColumn Header="来源" Binding="{Binding Origin}" Width="76" />
+                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="86" />
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>

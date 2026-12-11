@@ -159,10 +159,10 @@ public partial class ReportHistoryWindow
     private async void DeleteClicked(object sender, RoutedEventArgs args)
     {
         if (deleting || selectedReport is not { } report || report.Id == activeReport()) return;
-        var choice = System.Windows.MessageBox.Show(this,
+        var confirmed = NoticeWindow.Confirm(this, "删除报告",
             $"删除「{DisplayTitle(report)}」及其报告引用？原活动仍可在时间线查看。",
-            "删除报告", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (choice != MessageBoxResult.Yes || report.Id == activeReport()) return;
+            "删除", destructive: true);
+        if (!confirmed || report.Id == activeReport()) return;
 
         deleting = true;
         UpdateReportActions();

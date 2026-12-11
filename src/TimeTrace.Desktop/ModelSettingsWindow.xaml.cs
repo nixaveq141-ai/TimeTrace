@@ -139,8 +139,7 @@ public partial class ModelSettingsWindow : Window
             .Except(retained).OfType<Guid>();
         if (!TryDeleteKeys(stale))
         {
-            System.Windows.MessageBox.Show(this, "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。",
-                "AI 模型", MessageBoxButton.OK, MessageBoxImage.Information);
+            NoticeWindow.Inform(this, "AI 模型", "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。");
         }
 
         Close();

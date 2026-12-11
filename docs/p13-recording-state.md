@@ -5,7 +5,7 @@
 - 主窗口和托盘共用记录状态。首次默认未开启，选择「开始记录」后可「暂停记录」或「恢复记录」。关闭主窗口会保留记录状态和已经确认的识别请求，托盘仍可控制。通过托盘退出时，应用停止接收新请求，并等待正在取消的截图或识别完成清理。
 - 「立即识别」用于单次识别。开启记录后，从主窗口或托盘打开目标列表，确认当前显示器或窗口。该操作使用已通过测试并保存的视觉模型，结果以简短摘要显示在主窗口。选择云端模型时，每次发送真实截图前均显示目标及接口地址并征求确认。测试截图可在首次开启记录前使用，暂停时两个入口均不可用。
 - 暂停会关闭目标列表、取消在途请求并丢弃迟到结果。恢复后必须发起新请求。同一时间只允许一个请求，取帧和发送前均检查桌面、目标及隐私拦截条件。JPEG 仅保留在当前请求内存中，处理完成或取消后清空缓冲。云端服务可能已经收到暂停前发送的数据。
-- 「启动偏好」下的 Windows 登录启动与恢复上次记录状态可分别开启，默认均关闭。启动项只写入当前用户。恢复偏好保存在 `%LOCALAPPDATA%\TimeTrace\recording-preferences.json`，上次暂停会恢复为暂停。 [Windows 启动注册表说明](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+- 「设置 → 启动偏好」下的 Windows 登录启动与恢复上次记录状态可分别开启，默认均关闭。启动项只写入当前用户。恢复偏好保存在 `%LOCALAPPDATA%\TimeTrace\recording-preferences.json`，上次暂停会恢复为暂停。 [Windows 启动注册表说明](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
 
 定时采样、已选屏幕和闲置判断见 [P1.4 定时采集与隐私拦截](p14-scheduled-capture.md)。单次识别的活动与来源入库见 [P1.6 结构化识别与活动分类](p16-structured-recognition.md)。
 

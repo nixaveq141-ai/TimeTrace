@@ -34,7 +34,7 @@
                              Style="{StaticResource NavigationPage}" />
             </StackPanel>
         </Border>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding IsChecked, ElementName=OverviewNavigation, Converter={StaticResource PageVisibility}}">
         <StackPanel Margin="24">
             <TextBlock Text="今日概览" Style="{StaticResource PageHeading}" />
@@ -61,7 +61,7 @@
                             <Button Content="取消" Margin="8,0,0,0" Padding="12,6" Click="CancelSelection" />
                         </WrapPanel>
                     </StackPanel>
-                    <TextBlock x:Name="CaptureStatus" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CaptureStatus" Style="{StaticResource InlineStatus}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Surface}" Margin="0,14,0,0">
@@ -99,7 +99,7 @@
                                 IsEnabled="False" Click="OpenReviewActivities" />
                     </WrapPanel>
                     <TextBlock x:Name="OverviewCoverage" Margin="0,8,0,0" TextWrapping="Wrap" />
-                    <TextBlock x:Name="OverviewMessage" Margin="0,5,0,0" TextWrapping="Wrap"
+                    <TextBlock x:Name="OverviewMessage" Style="{StaticResource InlineStatus}" Margin="0,5,0,0" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </Border>
@@ -121,7 +121,7 @@
             </Expander>
         </StackPanel>
         </ScrollViewer>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding IsChecked, ElementName=SettingsNavigation, Converter={StaticResource PageVisibility}}">
             <StackPanel Margin="24">
                 <TextBlock Text="设置" Style="{StaticResource PageHeading}" Margin="0,0,0,14" />

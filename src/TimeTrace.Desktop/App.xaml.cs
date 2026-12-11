@@ -15,10 +15,14 @@ public partial class App : System.Windows.Application
     private Forms.ContextMenuStrip? trayMenu;
     private string? smokeHistoryPath;
     private bool exiting;
+    private ResourceDictionary? highContrastTheme;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        ApplySystemContrast();
+        SystemParameters.StaticPropertyChanged += SystemParametersChanged;
 
         var smokeTest = e.Args is ["--smoke-test"];
         instance = new SingleInstance(smokeTest ? $"TimeTrace.Smoke.{Guid.NewGuid():N}" : "TimeTrace");
@@ -27,7 +31,7 @@ public partial class App : System.Windows.Application
             var activated = instance.TryActivatePrimary();
             if (!activated)
             {
-                System.Windows.MessageBox.Show("TimeTrace 已在运行。请从系统托盘打开窗口。", "TimeTrace");
+                NoticeWindow.Inform(null, "TimeTrace 已在运行", "请从系统托盘打开窗口。");
             }
 
             Shutdown(activated ? 0 : 1);
@@ -52,8 +56,9 @@ public partial class App : System.Windows.Application
             window.RequestRecognition();
         });
         var exitItem = new Forms.ToolStripMenuItem("退出 TimeTrace", null, (_, _) => ExitApplication());
-        trayMenu = new Forms.ContextMenuStrip();
-        trayMenu.Items.AddRange([stateItem, openItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(), exitItem]);
+        trayMenu = new Forms.ContextMenuStrip { ShowImageMargin = false };
+        trayMenu.Items.AddRange([stateItem, toggleItem, recognizeItem, new Forms.ToolStripSeparator(), openItem, exitItem]);
+        ApplyTrayStyle();
         trayIcon = new Forms.NotifyIcon
         {
             Text = "TimeTrace",
@@ -235,8 +240,42 @@ public partial class App : System.Windows.Application
         Shutdown(exitCode);
     }
 
+    private void SystemParametersChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(SystemParameters.HighContrast)) return;
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            ApplySystemContrast();
+            ApplyTrayStyle();
+        });
+    }
+
+    private void ApplySystemContrast()
+    {
+        if (SystemParameters.HighContrast && highContrastTheme is null)
+        {
+            highContrastTheme = new ResourceDictionary { Source = new Uri("Themes/HighContrast.xaml", UriKind.Relative) };
+            Resources.MergedDictionaries.Add(highContrastTheme);
+        }
+        else if (!SystemParameters.HighContrast && highContrastTheme is not null)
+        {
+            Resources.MergedDictionaries.Remove(highContrastTheme);
+            highContrastTheme = null;
+        }
+    }
+
+    private void ApplyTrayStyle()
+    {
+        if (trayMenu is null) return;
+        if (SystemParameters.HighContrast)
+            trayMenu.RenderMode = Forms.ToolStripRenderMode.System;
+        else
+            trayMenu.Renderer = new Forms.ToolStripProfessionalRenderer(new TrayColors());
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemParameters.StaticPropertyChanged -= SystemParametersChanged;
         trayIcon?.Dispose();
         trayMenu?.Dispose();
         instance?.Dispose();

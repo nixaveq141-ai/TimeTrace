@@ -180,9 +180,8 @@ public partial class ActivityTimelineWindow : Window
     private async void DeleteClicked(object sender, RoutedEventArgs args)
     {
         if (SelectedRecord is not { } activity) return;
-        if (System.Windows.MessageBox.Show(this,
-                "删除这条活动？已保存或已导出的报告可能仍含有该活动文字。",
-                "删除活动", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+        if (!NoticeWindow.Confirm(this, "删除活动",
+                "删除这条活动？已保存或已导出的报告可能仍含有该活动文字。", "删除", destructive: true))
             return;
 
         try
