@@ -267,7 +267,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        var view = new ModelSettingsView(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama);
+        var cloudAllowed = !modelSettingsReadFailed &&
+            modelSettings?.Vision is { Provider: ModelProvider.Cloud } vision && recordingPreferences.AllowsAutomaticCapture(vision);
+        var view = new ModelSettingsView(modelSettingsFile, modelSettings, modelSettingsReadFailed, ollama,
+            cloudAllowed, ConfirmScheduledCloudCapture, SaveScheduledCloudConsent);
         view.SettingsSaved += LoadModelSettings;
         view.CloseRequested += () =>
         {

@@ -17,14 +17,20 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
     private readonly ModelSettingsFile file;
     private readonly ModelSettings previous;
     private readonly ManagedOllama ollama;
+    private readonly Func<ModelProfile, bool, bool> confirmScheduledCloud;
+    private readonly Func<ModelProfile?, bool> saveScheduledCloud;
     private CancellationTokenSource? quickSetup;
     private ModelTask? quickSetupTask;
 
-    internal ModelSettingsView(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama)
+    internal ModelSettingsView(ModelSettingsFile file, ModelSettings? settings, bool readFailed, ManagedOllama ollama,
+        bool scheduledCloudAllowed, Func<ModelProfile, bool, bool> confirmScheduledCloud,
+        Func<ModelProfile?, bool> saveScheduledCloud)
     {
         this.file = file;
         previous = settings ?? ModelSettings.Empty;
         this.ollama = ollama;
+        this.confirmScheduledCloud = confirmScheduledCloud;
+        this.saveScheduledCloud = saveScheduledCloud;
         InitializeComponent();
         if (settings is null && !readFailed)
         {
@@ -40,6 +46,7 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
 
         Vision.Initialize(ModelTask.Vision, previous.Vision, connection, ReadKey, ollama);
         Report.Initialize(ModelTask.Report, previous.Report, connection, ReadKey, ollama);
+        Vision.AllowScheduledCloud = scheduledCloudAllowed;
         Vision.BusyChanged += UpdateButtons;
         Report.BusyChanged += UpdateButtons;
         Vision.QuickSetupRequested += ConfigureOllama;
@@ -131,7 +138,24 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
             return;
         }
 
-        if (Persist(settings, Vision.NewKey, Report.NewKey)) CloseRequested?.Invoke();
+        var allow = Vision.AllowScheduledCloud;
+        if (allow && !settings.Vision.TestPassed)
+        {
+            SaveStatus.Text = "请先通过当前截图识别模型的示例测试，再保存云端定时截图授权。";
+            return;
+        }
+
+        if (allow && !confirmScheduledCloud(settings.Vision, Vision.NewKey.Length > 0)) return;
+        if (!allow && !saveScheduledCloud(null))
+        {
+            SaveStatus.Text = "无法保存撤回授权的设置，请检查本机存储权限。";
+            return;
+        }
+
+        if (!Persist(settings, Vision.NewKey, Report.NewKey)) return;
+        if (allow && !saveScheduledCloud(SavedSettings!.Vision))
+            NoticeWindow.Inform(Window.GetWindow(this), "AI 模型", "模型已保存，但定时截图的云端授权未能保存。");
+        CloseRequested?.Invoke();
     }
 
     private void Skip(object sender, RoutedEventArgs args)

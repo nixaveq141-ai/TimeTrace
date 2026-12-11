@@ -31,6 +31,14 @@
             </StackPanel>
             <TextBlock x:Name="Unconfigured" Margin="0,12,0,0" />
             <StackPanel x:Name="ConfiguredFields">
+                <Border x:Name="CloudPrivacy" Style="{StaticResource Surface}" Visibility="Collapsed" Margin="0,14,0,0"
+                        Padding="12,8" BorderBrush="{DynamicResource DangerBrush}">
+                    <StackPanel>
+                        <TextBlock x:Name="CloudPrivacyWarning" Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" />
+                        <CheckBox x:Name="ScheduledCloudConsent" Margin="0,4,0,0"
+                                  Content="我同意使用云端进行定时截图识别" />
+                    </StackPanel>
+                </Border>
                 <StackPanel x:Name="LocalSetup" Visibility="Collapsed" Margin="0,14,0,0">
                     <TextBlock Text="方式二 · 分步配置" FontWeight="SemiBold" Margin="0,0,0,6" />
                     <TextBlock Style="{StaticResource SecondaryText}"
@@ -58,8 +66,8 @@
                 <TextBlock x:Name="Location" Margin="0,5,0,0" />
                 <Label Target="{Binding ElementName=ModelName}" Content="模型名称" Padding="0,0,0,4" Margin="0,12,0,0" />
                 <ComboBox x:Name="ModelName" IsEditable="True" IsTextSearchEnabled="False" Padding="6,4"
-                          AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ConfigurationChanged"
-                          SelectionChanged="ConfigurationChanged" />
+                          AutomationProperties.Name="模型名称" TextBoxBase.TextChanged="ModelNameChanged"
+                          SelectionChanged="ModelNameChanged" />
                 <StackPanel x:Name="CloudCredentials" Margin="0,12,0,0">
                     <Label Target="{Binding ElementName=ApiKey}" Content="API 密钥（按服务商要求）" Padding="0,0,0,4" />
                     <PasswordBox x:Name="ApiKey" Padding="6,4" PasswordChanged="ConfigurationChanged" />

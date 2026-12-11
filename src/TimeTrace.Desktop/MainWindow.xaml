@@ -206,9 +206,7 @@
                         <ListBox x:Name="SamplingDisplays" SelectionMode="Multiple" DisplayMemberPath="Label" MaxHeight="144"
                                  ItemContainerStyle="{StaticResource MultipleChoiceItem}" />
                         <TextBlock x:Name="SamplingDisplaysStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" />
-                        <CheckBox x:Name="AllowScheduledCloud" Content="允许向当前视觉模型的云端接口发送定时截图"
-                                  Margin="0,8,0,0" />
-                        <TextBlock x:Name="SamplingDestination" Margin="8,2,0,0" Style="{StaticResource SecondaryText}" />
+                        <TextBlock x:Name="SamplingDestination" Margin="0,8,0,0" Style="{StaticResource SecondaryText}" />
                         <Button Content="保存定时采集设置" Margin="0,10,0,0" HorizontalAlignment="Left"
                                 Style="{StaticResource PrimaryButton}" Click="SaveSamplingSettings" />
                         <TextBlock x:Name="SamplingSettingsStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}"

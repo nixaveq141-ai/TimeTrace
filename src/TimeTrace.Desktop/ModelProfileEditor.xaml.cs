@@ -27,6 +27,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     private bool modelMissing;
     private bool installedModelsLackVision;
     private bool visionDownloadOffered;
+    private string configuredModel = "";
 
     public ModelProfileEditor() => InitializeComponent();
 
@@ -35,6 +36,11 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
     internal event Action<ModelTask>? QuickSetupRequested;
     internal event Action? QuickSetupCanceled;
     internal string NewKey => ApiKey.Password.Trim();
+    internal bool AllowScheduledCloud
+    {
+        get => task == ModelTask.Vision && Provider == ModelProvider.Cloud && ScheduledCloudConsent.IsChecked == true;
+        set => ScheduledCloudConsent.IsChecked = value;
+    }
     private ModelProvider Provider => (ModelProvider)Math.Max(0, Source.SelectedIndex);
 
     internal void Initialize(ModelTask modelTask, ModelProfile profile, ModelConnectionTest tester, Func<Guid, string?> lookup,
@@ -46,6 +52,10 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         readKey = lookup;
         Purpose.Text = task == ModelTask.Vision ? "截图识别需要接受图片输入的模型。" : "报告生成使用用户选定的文字活动依据。";
         QuickSetup.Content = task == ModelTask.Vision ? "一键配置截图识别模型" : "一键配置报告生成模型";
+        CloudPrivacyWarning.Text = task == ModelTask.Vision
+            ? "隐私与安全提示：使用云端识别可能泄露隐私或敏感信息。定时识别会发送真实截图、应用名及少量近期活动标签。"
+            : "隐私与安全提示：使用云端生成报告可能泄露隐私或敏感信息。选中的活动文字、日期、标签和补充要求会在确认后发往云端。";
+        ScheduledCloudConsent.Visibility = task == ModelTask.Vision ? Visibility.Visible : Visibility.Collapsed;
         Unconfigured.Text = task == ModelTask.Vision ? "暂时无法自动识别截图。你可以随时返回此处配置。"
             : "暂时无法生成 AI 报告。可在相应功能中使用本地事实汇总。";
         ApplySavedProfile(profile);
@@ -93,10 +103,13 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         Unconfigured.Visibility = Provider == ModelProvider.None ? Visibility.Visible : Visibility.Collapsed;
         QuickSetupPanel.Visibility = LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
         CloudCredentials.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
+        CloudPrivacy.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
+        AllowScheduledCloud = false;
         EndpointLabel.Content = cloud ? "兼容接口基址（HTTPS，通常以 /v1 结尾）" : "本机 Ollama 地址";
         Endpoint.Text = useSaved ? saved.Endpoint : ollama ? ModelEndpoint.DefaultOllama : "";
         ModelName.ItemsSource = null;
         ModelName.Text = useSaved ? saved.Model : ollama ? ModelEndpoint.SuggestedOllamaModel : "";
+        configuredModel = ModelName.Text.Trim();
         detected = runtimeFound = modelMissing = false;
         installedModelsLackVision = visionDownloadOffered = false;
         managed = ollama && useSaved && saved.ManagedLocally;
@@ -117,8 +130,18 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         }
 
         passed = false;
+        AllowScheduledCloud = false;
         TestStatus.Text = TestPending();
         UpdateDestination();
+    }
+
+    private void ModelNameChanged(object sender, RoutedEventArgs args)
+    {
+        if (updating || ModelName is null) return;
+        var model = ModelName.Text.Trim();
+        if (model == configuredModel) return;
+        configuredModel = model;
+        ConfigurationChanged(sender, args);
     }
 
     private string TestPending() => Provider == ModelProvider.None ? "" : "尚未测试当前配置";
@@ -333,6 +356,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         Endpoint.Text = address;
         ModelName.ItemsSource = models;
         ModelName.Text = selection;
+        configuredModel = selection;
         updating = false;
         modelMissing = selected is null;
         installedModelsLackVision = task == ModelTask.Vision && modelMissing && models.Count > 0;

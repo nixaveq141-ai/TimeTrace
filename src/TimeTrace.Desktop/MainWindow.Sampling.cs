@@ -104,7 +104,7 @@ public partial class MainWindow
 
         return recordingPreferences.AllowsAutomaticCapture(profile) ? null :
             profile.Provider == ModelProvider.Cloud
-                ? new("等待确认云端截图去向", "请在「定时采集设置」中确认当前云端接口。")
+                ? new("等待确认云端截图去向", "请在「配置 AI 模型 → 截图识别 → 自定义云端」中确认。")
                 : new("等待确认本机推理", "请在模型设置中确认本机推理。");
     }
 
@@ -147,8 +147,6 @@ public partial class MainWindow
 
     private void UpdateSamplingDestination()
     {
-        AllowScheduledCloud.IsChecked = false;
-        AllowScheduledCloud.IsEnabled = false;
         SamplingDestination.Text = "定时采集使用当前截图识别模型。";
         if (!modelSettingsReadFailed && modelSettings?.Vision is { } profile)
         {
@@ -158,9 +156,9 @@ public partial class MainWindow
             }
             else if (profile is { Provider: ModelProvider.Cloud, TestPassed: true })
             {
-                AllowScheduledCloud.IsEnabled = true;
-                AllowScheduledCloud.IsChecked = recordingPreferences.AllowsAutomaticCapture(profile);
-                SamplingDestination.Text = $"当前云端基址 · {profile.Endpoint}";
+                SamplingDestination.Text = recordingPreferences.AllowsAutomaticCapture(profile)
+                    ? $"已允许定时截图发送至 {profile.Endpoint}。更改显示器后需重新授权。"
+                    : "定时截图尚未获准发送。授权入口在「配置 AI 模型 → 截图识别 → 自定义云端」。";
             }
         }
     }
@@ -183,34 +181,12 @@ public partial class MainWindow
             return;
         }
 
-        ModelProfile? consent = null;
-        if (ids.Length > 0 && AllowScheduledCloud.IsChecked == true &&
-            modelSettings?.Vision is { Provider: ModelProvider.Cloud, TestPassed: true } profile)
-        {
-            try
-            {
-                var endpoint = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
-                var sameSelection = ids.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recordingPreferences.DisplayIds ?? []);
-                if ((!sameSelection || !recordingPreferences.AllowsAutomaticCapture(profile)) &&
-                    !NoticeWindow.Confirm(this, "确认定时发送真实截图",
-                        $"开始记录后，将定时向以下接口发送 {ids.Length} 块已选显示器的真实截图、可用的应用名和少量近期归属及动作标签。服务商可能计费。\n\n{endpoint}",
-                        "允许定时发送"))
-                {
-                    return;
-                }
-
-                consent = profile;
-            }
-            catch (ArgumentException error)
-            {
-                SamplingSettingsStatus.Text = error.Message;
-                return;
-            }
-        }
-
+        var sameSelection = ids.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(recordingPreferences.DisplayIds ?? []);
+        var consent = sameSelection ? recordingPreferences.CloudConsent : null;
         var next = recordingPreferences with
         {
-            SamplingSeconds = interval, IdleSeconds = idle, DisplayIds = ids, CloudConsent = consent, CloudContextConfirmed = consent is not null
+            SamplingSeconds = interval, IdleSeconds = idle, DisplayIds = ids,
+            CloudConsent = consent, CloudContextConfirmed = sameSelection && recordingPreferences.CloudContextConfirmed
         };
         if (!SaveRecordingPreferences(next))
         {
@@ -228,5 +204,30 @@ public partial class MainWindow
         UpdateSamplingDestination();
         SamplingSettingsStatus.Text = "定时采集设置已保存。";
         RefreshCapturePresentation();
+    }
+
+    private bool ConfirmScheduledCloudCapture(ModelProfile profile, bool newKey)
+    {
+        if (!newKey && recordingPreferences.AllowsAutomaticCapture(profile)) return true;
+        var endpoint = ModelEndpoint.Chat(profile.Provider, ModelEndpoint.Parse(profile.Provider, profile.Endpoint));
+        return NoticeWindow.Confirm(this, "确认定时发送真实截图",
+            $"开始记录后，定时识别会向以下接口发送所选显示器的真实截图、可用的应用名及少量近期归属和动作标签。当前已选 {recordingPreferences.DisplayIds?.Length ?? 0} 块显示器，变更选择后需重新授权。服务商可能计费。\n\n{endpoint}",
+            "允许定时发送");
+    }
+
+    private bool SaveScheduledCloudConsent(ModelProfile? profile)
+    {
+        var confirmed = profile is not null;
+        if (recordingPreferences.CloudConsent == profile && recordingPreferences.CloudContextConfirmed == confirmed)
+            return true;
+
+        var next = recordingPreferences with { CloudConsent = profile, CloudContextConfirmed = confirmed };
+        if (!SaveRecordingPreferences(next)) return false;
+
+        ResetSampling();
+        if (automaticCapture) InterruptCapture("云端定时截图授权已更改，本轮采样已取消。");
+        UpdateSamplingDestination();
+        RefreshCapturePresentation();
+        return true;
     }
 }
