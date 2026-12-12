@@ -26,8 +26,11 @@ public partial class MainWindow
         ScheduleEnabled.IsChecked = reportSchedule?.Enabled == true;
         SchedulePeriod.SelectedIndex = (int)(reportSchedule?.Period ?? ReportPeriod.Day);
         ScheduleTime.Text = (reportSchedule?.Time ?? new TimeOnly(9, 0)).ToString("HH:mm", CultureInfo.InvariantCulture);
-        ScheduleAi.IsChecked = reportSchedule?.UseAi == true;
+        ScheduleAi.IsChecked = reportSchedule is { Enabled: true, UseAi: true };
     }
+
+    private void ScheduleEnabledClicked(object sender, RoutedEventArgs args) =>
+        ScheduleAi.IsChecked = ScheduleEnabled.IsChecked == true;
 
     private void OpenReportSchedule(object sender, RoutedEventArgs args)
     {
@@ -73,7 +76,7 @@ public partial class MainWindow
         var since = enabled && reportSchedule is { Enabled: true } prior && prior.Period == period && prior.Time == time
             ? prior.EnabledSince : now;
         var schedule = new ReportSchedule(enabled, period, time, since, template.Template, template.Custom,
-            ScheduleAi.IsChecked == true, reportSchedule?.LastRunId);
+            enabled && ScheduleAi.IsChecked == true, reportSchedule?.LastRunId);
         if (!SaveReportSchedule(schedule)) return;
         scheduleCheckAfter = default;
         ScheduleStatus.Text = enabled ? "计划已保存。" : "定时生成已关闭。";

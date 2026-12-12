@@ -221,7 +221,7 @@
                 </Expander>
                 <Expander Header="定时生成报告" Expanded="OpenReportSchedule" Margin="0,12,0,0">
                     <StackPanel>
-                        <CheckBox x:Name="ScheduleEnabled" Content="启用定时生成报告" />
+                        <CheckBox x:Name="ScheduleEnabled" Content="启用定时生成报告" Click="ScheduleEnabledClicked" />
                         <WrapPanel Margin="0,6,0,0">
                             <Label Content="频率" Target="{Binding ElementName=SchedulePeriod}" />
                             <ComboBox x:Name="SchedulePeriod" Width="170" Margin="0,0,10,4">
@@ -235,7 +235,8 @@
                             <Label Content="模板" Target="{Binding ElementName=ScheduleTemplate}" />
                             <ComboBox x:Name="ScheduleTemplate" Width="170" DisplayMemberPath="Label" Margin="0,0,0,4" />
                         </WrapPanel>
-                        <CheckBox x:Name="ScheduleAi" Content="使用已配置的 AI 模型成文" Margin="0,6,0,0" />
+                        <CheckBox x:Name="ScheduleAi" Content="使用已配置的 AI 模型成文" Margin="0,6,0,0"
+                                  IsEnabled="{Binding IsChecked, ElementName=ScheduleEnabled}" />
                         <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="按设备本地时间运行，结果保存到报告历史。TimeTrace 关闭期间错过的任务，下次启动仅补最近一期。" />
                         <Button Content="保存定时报告计划" Style="{StaticResource PrimaryButton}" Click="SaveReportScheduleClicked"
