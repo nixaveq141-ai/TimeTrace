@@ -2,7 +2,7 @@
 
 TimeTrace 是一款 Windows 桌面活动记录工具。它帮你回看一天做了什么、各类活动花了多少时间，并把记录整理成可编辑的工作汇报或学习复盘。
 
-**[下载 Windows 11 x64 安装包](https://github.com/nixaveq141-ai/TimeTrace/releases/latest)** · [快速上手](docs/quick-start.md) · [隐私说明](docs/privacy.md)
+**[下载 Windows 11 x64 安装包](https://github.com/nixaveq141-ai/TimeTrace/releases/latest)** · [官网发布页](https://timetrace.puearill.top/) · [快速上手](docs/quick-start.md) · [隐私说明](docs/privacy.md)
 
 ## 安装
 
