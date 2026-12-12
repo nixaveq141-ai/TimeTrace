@@ -66,15 +66,20 @@ public partial class MainWindow
     private void SaveReportScheduleClicked(object sender, RoutedEventArgs args)
     {
         if (reportScheduleFile is null || ScheduleTemplate.SelectedItem is not ScheduleTemplateOption template) return;
+        var enabled = ScheduleEnabled.IsChecked == true;
         if (!TimeOnly.TryParseExact(ScheduleTime.Text.Trim(), "HH:mm", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var time))
         {
-            ScheduleStatus.Text = "请输入 24 小时制时间，例如 09:00。";
-            ScheduleTime.Focus();
-            return;
+            if (enabled)
+            {
+                ScheduleStatus.Text = "请输入 24 小时制时间，例如 09:00。";
+                ScheduleTime.Focus();
+                return;
+            }
+            time = reportSchedules.FirstOrDefault()?.Time ?? new TimeOnly(9, 0);
+            ScheduleTime.Text = time.ToString("HH:mm", CultureInfo.InvariantCulture);
         }
 
-        var enabled = ScheduleEnabled.IsChecked == true;
         var periods = new List<ReportPeriod>(3);
         if (ScheduleDaily.IsChecked == true) periods.Add(ReportPeriod.Day);
         if (ScheduleWeekly.IsChecked == true) periods.Add(ReportPeriod.Week);
