@@ -26,7 +26,7 @@
 
 正式仓库的版本检测依次使用 TimeTrace 官网、GitHub API、jsDelivr 默认节点、Fastly 节点和 Gcore 节点。每个来源最多尝试 4 秒。官网没有更高版本时会继续向 GitHub 核对，防止静态公告落后；GitHub 故障时再尝试 CDN。更新按钮始终指向该版本的 GitHub Release。
 
-每次发布正式 Release 并确认安装包已上传后，更新 [官网版本清单](homepage/update.json) 的 `tag_name`、`body` 和 `assets`，再推送到 `main`。Cloudflare Pages 构建会复制 `docs/homepage/`，网页更新区与客户端使用同一份文件。CDN 的清单可能因缓存稍晚更新。
+每次发布正式 Release 并确认安装包已上传后，更新 [官网版本清单](homepage/update.json) 的 `tag_name`、`body` 和 `assets`。运行 `node tools/Sync-HomepageRelease.mjs` 生成首页的版本与更新说明，再运行 `node tools/Sync-HomepageRelease.mjs --check` 确认同步。将清单和生成的首页一同提交并推送到 `main`。Cloudflare Pages 沿用现有构建配置。浏览器直接显示 HTML 中的版本说明，桌面端仍读取版本清单。CDN 的清单可能因缓存稍晚更新。
 
 已验证构建可嵌入版本及仓库配置，模拟 Release 返回时只接受有对应安装包的较新正式版本。Release 构建、153 项 xUnit 及 WPF 冒烟通过。2026-12-11 发布 v0.1.2，匿名访问最新正式 Release 接口可读到安装包，公开下载链接返回 HTTP 200。已有 0.1.2 客户端的真实更新提示随下一正式版复验。 [v0.1.2 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.2)
 

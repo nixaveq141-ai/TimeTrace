@@ -7,7 +7,6 @@
   <title>TimeTrace · 看见时间的去向</title>
   <link rel="icon" href="homepage/icon.png" type="image/png">
   <link rel="stylesheet" href="homepage/site.css">
-  <script src="homepage/updates.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -93,10 +92,18 @@
       <div class="release-card">
         <div class="release-header">
           <h2>版本与更新说明</h2>
-          <a id="release-page" class="button secondary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
         </div>
-        <p id="published-version" class="release-version" aria-live="polite">正在读取版本信息…</p>
-        <div id="release-notes" class="release-notes" hidden></div>
+        <!-- release-notes:start -->
+        <p class="release-version">最新版本 v0.1.3</p>
+        <div class="release-notes">
+          <ul>
+            <li>首次运行默认勾选当前可用的所有显示器。</li>
+            <li>左侧边栏底部显示当前版本号。</li>
+            <li>发现新版时显示更新说明和发布页入口。</li>
+          </ul>
+        </div>
+        <!-- release-notes:end -->
       </div>
     </section>
 
