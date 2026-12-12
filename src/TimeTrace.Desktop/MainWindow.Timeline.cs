@@ -196,7 +196,7 @@ public partial class MainWindow
         day.ByStatus.Where(item => item.Key != ActivityStatuses.Completed)
             .Select(item => $"{TimelineStatusLabel(item.Key)} {FormatDuration(item.Value)}"));
 
-    private static string FormatDurationCard(TimeSpan duration) =>
+    internal static string FormatDurationCard(TimeSpan duration) =>
         duration.TotalHours >= 1 ? $"{(long)duration.TotalHours}小时 {duration.Minutes}分 {duration.Seconds}秒" :
         OverviewDuration(duration);
 

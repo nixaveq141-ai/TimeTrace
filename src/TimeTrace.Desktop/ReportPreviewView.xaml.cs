@@ -87,6 +87,43 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
 
     private async void RefreshClicked(object sender, RoutedEventArgs args) => await RefreshAsync();
 
+    private void OpenTemplateCatalog(object sender, RoutedEventArgs args)
+    {
+        ReportTabs.SelectedItem = TemplateManager;
+        TemplateManager.Focus();
+        TemplateManager.BringIntoView();
+    }
+
+    private async void PreviousPeriodClicked(object sender, RoutedEventArgs args) => await MoveReferenceDateAsync(-1);
+
+    private async void NextPeriodClicked(object sender, RoutedEventArgs args) => await MoveReferenceDateAsync(1);
+
+    private async void TodayClicked(object sender, RoutedEventArgs args)
+    {
+        ReferenceDate.SelectedDate = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+        await RefreshAsync();
+    }
+
+    private async Task MoveReferenceDateAsync(int direction)
+    {
+        var date = ReferenceDate.SelectedDate ?? TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+        try
+        {
+            ReferenceDate.SelectedDate = ((PeriodOption)Period.SelectedItem).Value switch
+            {
+                ReportPeriod.Week => date.AddDays(7 * direction),
+                ReportPeriod.Month => date.AddMonths(direction),
+                _ => date.AddDays(direction)
+            };
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            PreviewStatus.Text = "无法继续切换日期。";
+            return;
+        }
+        await RefreshAsync();
+    }
+
     private async Task RefreshAsync()
     {
         var request = ++revision;
@@ -175,8 +212,8 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
         currentPreview = preview;
         AiButton.IsEnabled = LocalButton.IsEnabled = preview.Evidence.Count > 0 && !retryCompleted;
         RangeText.Text = $"{LocalClock(preview.Range.Start)} 至 {LocalClock(preview.Range.End)}（结束时间不含）";
-        Totals.Text = string.Join(" · ", Categories.Select(option =>
-            $"{option.Label} {MainWindow.FormatDuration(preview.ByCategory.GetValueOrDefault(option.Value!))}"));
+        SetDurationCards(preview);
+        EmptyEvidence.Visibility = preview.Evidence.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var count = $"纳入 {preview.Evidence.Count} 条 · 待确认 {preview.PendingCount} 条（纳入 {preview.IncludedPendingCount} 条）";
         PreviewStatus.Text = preview.Evidence.Count == 0 ? $"没有符合条件的活动。{count}" : count;
         EvidenceRows.ItemsSource = preview.Evidence.Select((row, index) => new PreviewRow(index + 1, LocalClock(row.FirstInRange),
@@ -190,8 +227,16 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
         currentPreview = null;
         AiButton.IsEnabled = LocalButton.IsEnabled = false;
         ClearDraft();
-        RangeText.Text = Totals.Text = SelectedEvidence.Text = "";
+        RangeText.Text = SelectedEvidence.Text = "";
+        SetDurationCards(null);
+        EmptyEvidence.Visibility = Visibility.Collapsed;
         EvidenceRows.ItemsSource = null;
+    }
+
+    private void SetDurationCards(ReportPreview? preview)
+    {
+        DurationCards.ItemsSource = Categories.Select(option => new DurationCard(option.Label,
+            preview is null ? "—" : MainWindow.FormatDurationCard(preview.ByCategory.GetValueOrDefault(option.Value!)))).ToArray();
     }
 
     private void EvidenceChanged(object sender, RoutedEventArgs args)
@@ -215,5 +260,6 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
     }
 
     private sealed record PeriodOption(ReportPeriod Value, string Label);
+    private sealed record DurationCard(string Label, string Duration);
     private sealed record PreviewRow(int Number, string Start, string Category, string Summary, string Duration, string Status, ActivityRecord Activity);
 }
