@@ -305,6 +305,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        var workArea = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+        var available = windowSource.CompositionTarget.TransformFromDevice.Transform(new Vector(workArea.Width, workArea.Height));
+        Width = Math.Max(MinWidth, Math.Min(Width, available.X));
+        Height = Math.Max(MinHeight, Math.Min(Height, available.Y));
+
         desktopMonitor = new WindowsDesktopMonitor(handle);
         desktopMonitor.Changed += OnDesktopChanged;
         windowSource.AddHook(ObserveWindowMessage);
