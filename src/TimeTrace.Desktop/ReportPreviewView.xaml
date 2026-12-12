@@ -2,230 +2,236 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Focusable="False">
-    <DockPanel Margin="20">
-        <StackPanel DockPanel.Dock="Top" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local">
-            <DockPanel Margin="0,0,0,14">
-                <Button x:Name="NewReport" DockPanel.Dock="Right" Content="新建报告" Margin="8,0,0,0"
-                        Visibility="Collapsed" Click="NewReportClicked" />
-                <Button DockPanel.Dock="Right" Content="模板管理" Margin="8,0,0,0" Click="OpenTemplateCatalog"
-                        IsEnabled="{Binding IsEnabled, ElementName=TemplateManager}" />
-                <TextBlock x:Name="Heading" Text="生成报告" Style="{StaticResource PageHeading}" />
-            </DockPanel>
-            <Border Style="{StaticResource Surface}" Padding="12,8" Margin="0,0,0,8">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <Button x:Name="PreviewButton" DockPanel.Dock="Right" Content="更新预览"
-                                Padding="12,4" Click="RefreshClicked" />
-                        <TextBlock Text="报告范围" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <WrapPanel x:Name="PeriodFields" Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                            <Label Target="{Binding ElementName=Period}" Content="周期" />
-                            <ComboBox x:Name="Period" Width="112" DisplayMemberPath="Label" SelectionChanged="PeriodChanged" />
-                        </StackPanel>
-                        <WrapPanel x:Name="ReferenceDateFields" Margin="0,0,0,4">
-                            <Button Content="‹" AutomationProperties.Name="上一周期" Click="PreviousPeriodClicked" Margin="0,0,4,0" />
-                            <DatePicker x:Name="ReferenceDate" Width="136" SelectedDateChanged="InputChanged"
-                                        AutomationProperties.Name="基准日期" />
-                            <Button Content="›" AutomationProperties.Name="下一周期" Click="NextPeriodClicked" Margin="4,0,4,0" />
-                            <Button Content="今天" Click="TodayClicked" />
-                        </WrapPanel>
-                    </WrapPanel>
-                    <WrapPanel x:Name="CustomFields" Visibility="Collapsed" Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                                <Label Target="{Binding ElementName=StartDate}" Content="开始" />
-                                <DatePicker x:Name="StartDate" Width="136" SelectedDateChanged="InputChanged" />
-                            </StackPanel>
-                            <TextBox x:Name="StartClock" Width="106" Padding="4,3" Margin="6,0,0,0" Text="00:00"
-                                     ToolTip="24 小时制，可填写秒和 UTC 偏移量" AutomationProperties.Name="开始时间" TextChanged="InputChanged" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                                <Label Target="{Binding ElementName=EndDate}" Content="结束" />
-                                <DatePicker x:Name="EndDate" Width="136" SelectedDateChanged="InputChanged" />
-                            </StackPanel>
-                            <TextBox x:Name="EndClock" Width="106" Padding="4,3" Margin="6,0,0,0" Text="00:00"
-                                     ToolTip="24 小时制，可填写秒和 UTC 偏移量" AutomationProperties.Name="结束时间" TextChanged="InputChanged" />
-                        </StackPanel>
-                    </WrapPanel>
-                    <Expander Header="筛选条件" Margin="0,0,0,6">
-                        <WrapPanel x:Name="FilterFields" Margin="0,6,0,0">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                                <Label Target="{Binding ElementName=Category}" Content="归属" />
-                                <ComboBox x:Name="Category" Width="116" DisplayMemberPath="Label" SelectionChanged="CategoryChanged" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                                <Label Target="{Binding ElementName=Action}" Content="动作" />
-                                <ComboBox x:Name="Action" Width="132" DisplayMemberPath="Label" SelectionChanged="InputChanged" />
-                            </StackPanel>
-                            <CheckBox x:Name="IncludePending" Content="纳入待确认" Margin="10,4" VerticalAlignment="Center"
-                                      Checked="InputChanged" Unchecked="InputChanged" />
-                        </WrapPanel>
-                    </Expander>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="活动概览" Style="{StaticResource SectionHeading}" Margin="0,4,0,5" />
-            <TextBlock x:Name="RangeText" Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
-            <ItemsControl x:Name="DurationCards" Margin="0,0,0,2">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Style="{StaticResource Surface}" Padding="8,5" Margin="0,0,4,4">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Label}" Style="{StaticResource SecondaryText}" />
-                                <TextBlock Text="{Binding Duration}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock x:Name="PreviewStatus" AutomationProperties.LiveSetting="Polite" Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
-        </StackPanel>
-        <Border DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
-            <StackPanel>
-                <TextBlock Text="报告设置" Style="{StaticResource SectionHeading}" Margin="0,0,0,5" />
-                <WrapPanel Margin="0,0,0,6">
-                    <Label Target="{Binding ElementName=TemplatePicker}" Content="报告模板" />
-                    <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" />
-                </WrapPanel>
-                <Expander x:Name="RequirementsExpander" Header="本次 AI 补充要求（选填）">
-                    <StackPanel Margin="0,6,0,0">
-                        <Grid>
-                            <TextBox x:Name="Requirements" Height="62" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
-                                     Padding="8,6" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次 AI 补充要求" />
-                            <TextBlock Text="例如：优先呈现课程练习，或将同主题记录放在一起。" Margin="9,7,10,0"
-                                       IsHitTestVisible="False">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Text, ElementName=Requirements}" Value="">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                        <TextBlock Text="仅对本次报告生效。" Margin="0,4,0,0" Style="{StaticResource SecondaryText}" />
-                    </StackPanel>
-                </Expander>
-                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" />
-                <WrapPanel x:Name="GenerationFields" HorizontalAlignment="Right" Margin="0,8,0,0">
-                    <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="0,0,6,0" Click="GenerateLocalClicked" IsEnabled="False" />
-                    <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Click="GenerateAiClicked" IsEnabled="False" />
-                    <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="6,0,0,0"
-                            Visibility="Collapsed" Click="CancelGenerationClicked" />
-                </WrapPanel>
-                <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </Border>
-        <TabControl x:Name="ReportTabs" KeyboardNavigation.TabIndex="1" MinHeight="160" Background="{DynamicResource SurfaceBrush}">
-            <TabItem x:Name="EvidenceTab" Header="活动依据">
-                <DockPanel>
-                    <TextBlock x:Name="SelectedEvidence" DockPanel.Dock="Bottom" Margin="0,8,0,0" MaxHeight="64"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                    <Grid>
-                        <DataGrid x:Name="EvidenceRows" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                                  SelectionMode="Single" HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="Horizontal"
-                                  SelectionChanged="EvidenceChanged" AutomationProperties.Name="纳入报告的活动依据">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
-                                <DataGridTextColumn Header="范围内起点" Binding="{Binding Start}" Width="154" />
-                                <DataGridTextColumn Header="归属" Binding="{Binding Category}" Width="86" />
-                                <DataGridTextColumn Header="活动摘要" Binding="{Binding Summary}" ElementStyle="{StaticResource TableText}" Width="*" MinWidth="154" />
-                                <DataGridTextColumn Header="估算时长" Binding="{Binding Duration}" ElementStyle="{StaticResource TableText}" Width="103" />
-                                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="70" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                        <StackPanel x:Name="EmptyEvidence" Visibility="Collapsed" VerticalAlignment="Center" Margin="10,32,10,6">
-                            <TextBlock Text="暂无活动记录" FontWeight="SemiBold" TextAlignment="Center" />
-                            <TextBlock Text="试试切换日期或调整筛选条件。" Style="{StaticResource SecondaryText}"
-                                       TextAlignment="Center" Margin="0,4,0,0" />
-                        </StackPanel>
-                    </Grid>
+    <Grid>
+        <DockPanel x:Name="ReportWorkspace" Margin="20">
+            <StackPanel DockPanel.Dock="Top" KeyboardNavigation.TabIndex="0" KeyboardNavigation.TabNavigation="Local">
+                <DockPanel Margin="0,0,0,14">
+                    <Button x:Name="NewReport" DockPanel.Dock="Right" Content="新建报告" Margin="8,0,0,0"
+                            Visibility="Collapsed" Click="NewReportClicked" />
+                    <Button x:Name="OpenTemplateButton" DockPanel.Dock="Right" Content="模板管理" Margin="8,0,0,0" Click="OpenTemplateCatalog"
+                            IsEnabled="{Binding IsEnabled, ElementName=TemplateManager}" />
+                    <TextBlock x:Name="Heading" Text="生成报告" Style="{StaticResource PageHeading}" />
                 </DockPanel>
-            </TabItem>
-            <TabItem x:Name="ResultTab" Header="本次报告" IsEnabled="False">
-                <TextBox x:Name="ReportText" IsReadOnly="True" TextWrapping="Wrap" Padding="10"
-                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="报告正文" />
-            </TabItem>
-            <TabItem x:Name="TemplateManager" Header="管理报告模板">
-                <TabItem.Resources>
-                    <DataTemplate x:Key="TemplateCatalogRow">
-                        <Border Style="{StaticResource Surface}" Padding="10,8" Margin="0,0,0,6">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}"
-                                               TextWrapping="Wrap" Margin="0,3,0,0" />
+                <Border Style="{StaticResource Surface}" Padding="12,8" Margin="0,0,0,8">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button x:Name="PreviewButton" DockPanel.Dock="Right" Content="更新预览"
+                                    Padding="12,4" Click="RefreshClicked" />
+                            <TextBlock Text="报告范围" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <WrapPanel x:Name="PeriodFields" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                                <Label Target="{Binding ElementName=Period}" Content="周期" />
+                                <ComboBox x:Name="Period" Width="112" DisplayMemberPath="Label" SelectionChanged="PeriodChanged" />
+                            </StackPanel>
+                            <WrapPanel x:Name="ReferenceDateFields" Margin="0,0,0,4">
+                                <Button Content="‹" AutomationProperties.Name="上一周期" Click="PreviousPeriodClicked" Margin="0,0,4,0" />
+                                <DatePicker x:Name="ReferenceDate" Width="136" SelectedDateChanged="InputChanged"
+                                            AutomationProperties.Name="基准日期" />
+                                <Button Content="›" AutomationProperties.Name="下一周期" Click="NextPeriodClicked" Margin="4,0,4,0" />
+                                <Button Content="今天" Click="TodayClicked" />
+                            </WrapPanel>
+                        </WrapPanel>
+                        <WrapPanel x:Name="CustomFields" Visibility="Collapsed" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,10,4">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                                    <Label Target="{Binding ElementName=StartDate}" Content="开始" />
+                                    <DatePicker x:Name="StartDate" Width="136" SelectedDateChanged="InputChanged" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="EditRow" Content="编辑" Click="EditTemplateClicked" Margin="0,0,4,0"
-                                            AutomationProperties.Name="{Binding Label, StringFormat='编辑模板 {0}'}" />
-                                    <Button Content="复制" Click="CopyTemplateClicked"
-                                            AutomationProperties.Name="{Binding Label, StringFormat='复制模板 {0}'}" />
-                                    <Button x:Name="DeleteRow" Content="删除" Click="DeleteTemplateClicked" Margin="4,0,0,0"
-                                            AutomationProperties.Name="{Binding Label, StringFormat='删除模板 {0}'}" />
+                                <TextBox x:Name="StartClock" Width="106" Padding="4,3" Margin="6,0,0,0" Text="00:00"
+                                         ToolTip="24 小时制，可填写秒和 UTC 偏移量" AutomationProperties.Name="开始时间" TextChanged="InputChanged" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                                    <Label Target="{Binding ElementName=EndDate}" Content="结束" />
+                                    <DatePicker x:Name="EndDate" Width="136" SelectedDateChanged="InputChanged" />
                                 </StackPanel>
-                            </Grid>
-                        </Border>
-                        <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding Custom}" Value="{x:Null}">
-                                <Setter TargetName="EditRow" Property="Visibility" Value="Collapsed" />
-                                <Setter TargetName="DeleteRow" Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </DataTemplate.Triggers>
-                    </DataTemplate>
-                </TabItem.Resources>
-                <ScrollViewer x:Name="TemplateScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="10">
-                        <StackPanel x:Name="TemplateCatalog">
-                            <DockPanel Margin="0,0,0,10">
-                                <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="新建模板"
-                                        Style="{StaticResource PrimaryButton}" Click="NewTemplateClicked" Margin="8,0,0,0" />
-                                <TextBlock Text="报告模板" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBlock Text="内置模板" FontWeight="SemiBold" Margin="0,0,0,6" />
-                            <ItemsControl x:Name="BuiltInTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
-                            <TextBlock Text="我的模板" FontWeight="SemiBold" Margin="0,10,0,6" />
-                            <ItemsControl x:Name="CustomTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
-                            <Border x:Name="TemplateEmptyState" Style="{StaticResource Surface}" Padding="12">
-                                <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="还没有自定义模板" FontWeight="SemiBold" TextAlignment="Center" />
-                                    <TextBlock Text="新建模板，或复制内置模板后修改。" Style="{StaticResource SecondaryText}"
-                                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBox x:Name="EndClock" Width="106" Padding="4,3" Margin="6,0,0,0" Text="00:00"
+                                         ToolTip="24 小时制，可填写秒和 UTC 偏移量" AutomationProperties.Name="结束时间" TextChanged="InputChanged" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <Expander Header="筛选条件" Margin="0,0,0,6">
+                            <WrapPanel x:Name="FilterFields" Margin="0,6,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                                    <Label Target="{Binding ElementName=Category}" Content="归属" />
+                                    <ComboBox x:Name="Category" Width="116" DisplayMemberPath="Label" SelectionChanged="CategoryChanged" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
+                                    <Label Target="{Binding ElementName=Action}" Content="动作" />
+                                    <ComboBox x:Name="Action" Width="132" DisplayMemberPath="Label" SelectionChanged="InputChanged" />
+                                </StackPanel>
+                                <CheckBox x:Name="IncludePending" Content="纳入待确认" Margin="10,4" VerticalAlignment="Center"
+                                          Checked="InputChanged" Unchecked="InputChanged" />
+                            </WrapPanel>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="活动概览" Style="{StaticResource SectionHeading}" Margin="0,4,0,5" />
+                <TextBlock x:Name="RangeText" Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
+                <ItemsControl x:Name="DurationCards" Margin="0,0,0,2">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Surface}" Padding="8,5" Margin="0,0,4,4">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource SecondaryText}" />
+                                    <TextBlock Text="{Binding Duration}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="PreviewStatus" AutomationProperties.LiveSetting="Polite" Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
+            </StackPanel>
+            <Border DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="报告设置" Style="{StaticResource SectionHeading}" Margin="0,0,0,5" />
+                    <WrapPanel Margin="0,0,0,6">
+                        <Label Target="{Binding ElementName=TemplatePicker}" Content="报告模板" />
+                        <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" />
+                    </WrapPanel>
+                    <Expander x:Name="RequirementsExpander" Header="本次 AI 补充要求（选填）">
+                        <StackPanel Margin="0,6,0,0">
+                            <Grid>
+                                <TextBox x:Name="Requirements" Height="62" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
+                                         Padding="8,6" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次 AI 补充要求" />
+                                <TextBlock Text="例如：优先呈现课程练习，或将同主题记录放在一起。" Margin="9,7,10,0"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=Requirements}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <TextBlock Text="仅对本次报告生效。" Margin="0,4,0,0" Style="{StaticResource SecondaryText}" />
                         </StackPanel>
-                        <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
-                            <TextBlock x:Name="TemplateEditorHeading" Style="{StaticResource SectionHeading}" Margin="0,0,0,8" />
-                            <WrapPanel>
-                                <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
-                                <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
-                                <Label Content="基础结构" Target="{Binding ElementName=TemplateBase}" />
-                                <ComboBox x:Name="TemplateBase" Width="110" DisplayMemberPath="Label" Margin="0,0,0,4" />
-                            </WrapPanel>
-                            <Label Content="固定 AI 要求（选填）" Target="{Binding ElementName=TemplateInstructions}" />
-                            <TextBox x:Name="TemplateInstructions" Height="56" MaxLength="1000" TextWrapping="Wrap"
-                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-                            <WrapPanel Margin="0,6,0,0">
-                                <Button Content="保存模板" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="SaveTemplateClicked" />
-                                <Button Content="取消编辑" Click="CancelTemplateClicked" />
-                            </WrapPanel>
-                        </StackPanel>
-                        <TextBlock x:Name="TemplateStatus" Style="{StaticResource InlineStatus}"
-                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                    </Expander>
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" />
+                    <WrapPanel x:Name="GenerationFields" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="0,0,6,0" Click="GenerateLocalClicked" IsEnabled="False" />
+                        <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Click="GenerateAiClicked" IsEnabled="False" />
+                        <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="6,0,0,0"
+                                Visibility="Collapsed" Click="CancelGenerationClicked" />
+                    </WrapPanel>
+                    <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Border>
+            <TabControl x:Name="ReportTabs" KeyboardNavigation.TabIndex="1" MinHeight="160" Background="{DynamicResource SurfaceBrush}">
+                <TabItem x:Name="EvidenceTab" Header="活动依据">
+                    <DockPanel>
+                        <TextBlock x:Name="SelectedEvidence" DockPanel.Dock="Bottom" Margin="0,8,0,0" MaxHeight="64"
+                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                        <Grid>
+                            <DataGrid x:Name="EvidenceRows" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      SelectionMode="Single" HeadersVisibility="Column" RowHeaderWidth="0" GridLinesVisibility="Horizontal"
+                                      SelectionChanged="EvidenceChanged" AutomationProperties.Name="纳入报告的活动依据">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="编号" Binding="{Binding Number}" Width="52" />
+                                    <DataGridTextColumn Header="范围内起点" Binding="{Binding Start}" Width="154" />
+                                    <DataGridTextColumn Header="归属" Binding="{Binding Category}" Width="86" />
+                                    <DataGridTextColumn Header="活动摘要" Binding="{Binding Summary}" ElementStyle="{StaticResource TableText}" Width="*" MinWidth="154" />
+                                    <DataGridTextColumn Header="估算时长" Binding="{Binding Duration}" ElementStyle="{StaticResource TableText}" Width="103" />
+                                    <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="70" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel x:Name="EmptyEvidence" Visibility="Collapsed" VerticalAlignment="Center" Margin="10,32,10,6">
+                                <TextBlock Text="暂无活动记录" FontWeight="SemiBold" TextAlignment="Center" />
+                                <TextBlock Text="试试切换日期或调整筛选条件。" Style="{StaticResource SecondaryText}"
+                                           TextAlignment="Center" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="ResultTab" Header="本次报告" IsEnabled="False">
+                    <TextBox x:Name="ReportText" IsReadOnly="True" TextWrapping="Wrap" Padding="10"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="报告正文" />
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+        <DockPanel x:Name="TemplateManager" Margin="20" Visibility="Collapsed">
+            <DockPanel.Resources>
+                <DataTemplate x:Key="TemplateCatalogRow">
+                    <Border Style="{StaticResource Surface}" Padding="10,8" Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}"
+                                           TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="EditRow" Content="编辑" Click="EditTemplateClicked" Margin="0,0,4,0"
+                                        AutomationProperties.Name="{Binding Label, StringFormat='编辑模板 {0}'}" />
+                                <Button Content="复制" Click="CopyTemplateClicked"
+                                        AutomationProperties.Name="{Binding Label, StringFormat='复制模板 {0}'}" />
+                                <Button x:Name="DeleteRow" Content="删除" Click="DeleteTemplateClicked" Margin="4,0,0,0"
+                                        AutomationProperties.Name="{Binding Label, StringFormat='删除模板 {0}'}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Custom}" Value="{x:Null}">
+                            <Setter TargetName="EditRow" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="DeleteRow" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </DockPanel.Resources>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Button DockPanel.Dock="Right" Content="返回生成报告" Click="ReturnToReportClicked" Margin="8,0,0,0" />
+                <TextBlock Text="报告模板" Style="{StaticResource PageHeading}" VerticalAlignment="Center" />
+            </DockPanel>
+            <ScrollViewer x:Name="TemplateScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="10">
+                    <StackPanel x:Name="TemplateCatalog">
+                        <DockPanel Margin="0,0,0,10">
+                            <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="新建模板"
+                                    Style="{StaticResource PrimaryButton}" Click="NewTemplateClicked" Margin="8,0,0,0" />
+                            <TextBlock Text="模板目录" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="内置模板" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ItemsControl x:Name="BuiltInTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
+                        <TextBlock Text="我的模板" FontWeight="SemiBold" Margin="0,10,0,6" />
+                        <ItemsControl x:Name="CustomTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
+                        <Border x:Name="TemplateEmptyState" Style="{StaticResource Surface}" Padding="12">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="还没有自定义模板" FontWeight="SemiBold" TextAlignment="Center" />
+                                <TextBlock Text="新建模板，或复制内置模板后修改。" Style="{StaticResource SecondaryText}"
+                                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+                    <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
+                        <TextBlock x:Name="TemplateEditorHeading" Style="{StaticResource SectionHeading}" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
+                            <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
+                            <Label Content="基础结构" Target="{Binding ElementName=TemplateBase}" />
+                            <ComboBox x:Name="TemplateBase" Width="110" DisplayMemberPath="Label" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <Label Content="固定 AI 要求（选填）" Target="{Binding ElementName=TemplateInstructions}" />
+                        <TextBox x:Name="TemplateInstructions" Height="56" MaxLength="1000" TextWrapping="Wrap"
+                                 AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button Content="保存模板" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="SaveTemplateClicked" />
+                            <Button Content="取消编辑" Click="CancelTemplateClicked" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="TemplateStatus" Style="{StaticResource InlineStatus}"
+                               AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
 </UserControl>

@@ -87,13 +87,6 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
 
     private async void RefreshClicked(object sender, RoutedEventArgs args) => await RefreshAsync();
 
-    private void OpenTemplateCatalog(object sender, RoutedEventArgs args)
-    {
-        ReportTabs.SelectedItem = TemplateManager;
-        TemplateManager.Focus();
-        TemplateManager.BringIntoView();
-    }
-
     private async void PreviousPeriodClicked(object sender, RoutedEventArgs args) => await MoveReferenceDateAsync(-1);
 
     private async void NextPeriodClicked(object sender, RoutedEventArgs args) => await MoveReferenceDateAsync(1);

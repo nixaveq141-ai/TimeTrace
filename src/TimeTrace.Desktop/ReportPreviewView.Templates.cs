@@ -15,6 +15,32 @@ public partial class ReportPreviewView
     private IReadOnlyList<CustomReportTemplate> customTemplates = [];
     private Guid? editingTemplate;
     private bool templateReadFailed;
+    private double reportScrollOffset;
+
+    private void OpenTemplateCatalog(object sender, RoutedEventArgs args)
+    {
+        var host = (Window.GetWindow(this) as MainWindow)?.ReportPreviewHost;
+        reportScrollOffset = host?.VerticalOffset ?? 0;
+        ReportWorkspace.Visibility = Visibility.Collapsed;
+        TemplateManager.Visibility = Visibility.Visible;
+        host?.ScrollToTop();
+        TemplateScroll.ScrollToTop();
+        NewTemplateButton.Focus();
+    }
+
+    private void ReturnToReportClicked(object sender, RoutedEventArgs args)
+    {
+        CloseTemplateEditor();
+        ReturnToReport();
+    }
+
+    private void ReturnToReport()
+    {
+        TemplateManager.Visibility = Visibility.Collapsed;
+        ReportWorkspace.Visibility = Visibility.Visible;
+        OpenTemplateButton.Focus();
+        (Window.GetWindow(this) as MainWindow)?.ReportPreviewHost.ScrollToVerticalOffset(reportScrollOffset);
+    }
 
     private void LoadTemplates()
     {
@@ -95,8 +121,9 @@ public partial class ReportPreviewView
         var updated = editingTemplate is null ? customTemplates.Append(template)
             : customTemplates.Select(item => item.Id == template.Id ? template : item);
         if (!SaveTemplates(updated.ToArray(), template.Id)) return;
-        TemplateStatus.Text = "模板已保存并选中。";
+        TemplateStatus.Text = "";
         CloseTemplateEditor();
+        ReturnToReport();
     }
 
     private void DeleteTemplateClicked(object sender, RoutedEventArgs args)
