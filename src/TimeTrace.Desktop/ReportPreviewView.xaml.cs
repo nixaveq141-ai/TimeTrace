@@ -58,6 +58,11 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
         generation?.Cancel();
     }
 
+    internal void RefreshAfterActivityChange()
+    {
+        if (!IsGenerating && retry is null) _ = RefreshAsync();
+    }
+
     private void PeriodChanged(object sender, RoutedEventArgs args)
     {
         if (updating) return;

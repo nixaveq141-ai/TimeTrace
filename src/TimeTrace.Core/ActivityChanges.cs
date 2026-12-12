@@ -1,5 +1,7 @@
 namespace TimeTrace.Core;
 
+public sealed record ActivityRevision(string Id, int ExpectedRevision, ActivityChanges Changes, string Status);
+
 public sealed record ActivityChanges(DateTimeOffset Start, DateTimeOffset End, string TimeZone,
     string Category, string Summary, IReadOnlyList<ActivityTag> Tags)
 {

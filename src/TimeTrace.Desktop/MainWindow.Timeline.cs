@@ -43,6 +43,7 @@ public partial class MainWindow
             {
                 RequestOverviewRefresh(force: true);
                 reportHistoryView?.Refresh();
+                reportPreviewView?.RefreshAfterActivityChange();
                 await RefreshTimelineAsync();
             };
             TimelinePage.Content = view;

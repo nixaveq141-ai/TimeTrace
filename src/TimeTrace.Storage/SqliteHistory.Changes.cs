@@ -16,6 +16,31 @@ public sealed partial class SqliteHistory
         changes.Validate(allowPoint: true);
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
+        if (!ReviseActivity(connection, transaction, id, expectedRevision,
+                changes with { Summary = changes.Summary.Trim() }, changes.Status)) return false;
+        transaction.Commit();
+        return true;
+    }
+
+    public bool TryReviseActivities(IReadOnlyList<ActivityRevision> revisions)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var revision in revisions)
+        {
+            revision.Changes.Validate(allowPoint: true);
+            if (!ReviseActivity(connection, transaction, revision.Id, revision.ExpectedRevision,
+                    revision.Changes, revision.Status))
+                return false;
+        }
+        transaction.Commit();
+        return true;
+    }
+
+    private static bool ReviseActivity(Microsoft.Data.Sqlite.SqliteConnection connection,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction, string id, int expectedRevision,
+        ActivityChanges changes, string status)
+    {
         using var update = Command(connection, transaction, """
             UPDATE activities SET start_utc = $start, end_utc = $end, time_zone = $zone, category = $category,
                 summary = $summary, status = $status, is_user_revised = 1, revision = revision + 1
@@ -23,13 +48,12 @@ public sealed partial class SqliteHistory
               AND ($end > $start OR (end_utc = start_utc AND start_utc = $start));
             """, ("$id", id), ("$expected", expectedRevision), ("$start", changes.Start.UtcTicks),
             ("$end", changes.End.UtcTicks), ("$zone", changes.TimeZone), ("$category", changes.Category),
-            ("$summary", changes.Summary.Trim()), ("$status", changes.Status));
+            ("$summary", changes.Summary), ("$status", status));
         if (update.ExecuteNonQuery() != 1) return false;
 
         using var clear = Command(connection, transaction, "DELETE FROM activity_tags WHERE activity_id = $id;", ("$id", id));
         clear.ExecuteNonQuery();
         InsertActivityTags(connection, transaction, id, changes.Tags);
-        transaction.Commit();
         return true;
     }
 

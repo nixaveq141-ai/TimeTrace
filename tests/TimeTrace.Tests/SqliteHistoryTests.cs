@@ -11,6 +11,36 @@ public sealed class SqliteHistoryTests : IDisposable
     private static readonly DateTimeOffset Start = new(2026, 12, 8, 9, 0, 0, TimeSpan.FromHours(8));
 
     [Fact]
+    public void BatchRevisionIsAtomicAndLeavesUnselectedActivitiesUntouched()
+    {
+        var history = new SqliteHistory(databasePath);
+        var original = Activity();
+        Assert.True(history.TryAddActivity(original));
+        Assert.True(history.TryAddActivity(original with { Id = "A2" }));
+        Assert.True(history.TryAddActivity(original with { Id = "A3" }));
+        var changes = new ActivityChanges(original.Start, original.End, original.TimeZone,
+            ActivityCategories.Study, "新摘要", []);
+        var first = new ActivityRevision(original.Id, original.Revision, changes, changes.Status);
+        var second = first with { Id = "A2" };
+
+        Assert.False(history.TryReviseActivities([first, second with { ExpectedRevision = -1 }]));
+        var rolledBack = history.GetActivity(original.Id)!;
+        Assert.Equal(original.Revision, rolledBack.Revision);
+        Assert.Equal(original.Tags, rolledBack.Tags);
+        Assert.True(history.TryReviseActivities([first, second]));
+        foreach (var id in new[] { original.Id, "A2" })
+        {
+            var record = history.GetActivity(id)!;
+            Assert.Equal(original.Revision + 1, record.Revision);
+            Assert.Equal(ActivityCategories.Study, record.Category);
+            Assert.Empty(record.Tags);
+            Assert.True(record.IsUserRevised);
+        }
+        Assert.Equal(original.Revision, history.GetActivity("A3")!.Revision);
+        Assert.Equal(original.Summary, history.GetActivity("A3")!.Summary);
+    }
+
+    [Fact]
     public void ReopenPreservesActivityTagsReportAndSources()
     {
         var history = new SqliteHistory(databasePath);

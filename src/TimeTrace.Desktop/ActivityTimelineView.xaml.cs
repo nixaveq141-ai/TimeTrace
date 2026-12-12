@@ -141,6 +141,14 @@ public partial class ActivityTimelineView : System.Windows.Controls.UserControl
     private void RowChanged(object sender, RoutedEventArgs args)
     {
         if (RecordChoice is null) return;
+        if (Rows.SelectedItems.Count > 1)
+        {
+            RecordChoice.ItemsSource = null;
+            RecordChoice.Visibility = RecordChoiceLabel.Visibility = Visibility.Collapsed;
+            SelectedSummary.Text = $"已选 {Rows.SelectedItems.Count} 行，包含 {SelectedBatch().Length} 条原始活动。";
+            UpdateActions();
+            return;
+        }
         var row = Rows.SelectedItem as GridEntry;
         var options = row?.Entry.Records.Select(record => new RecordOption(record,
             $"{TimeZoneInfo.ConvertTime(record.Start, zone):MM-dd HH:mm:ss} · {record.Summary}")).ToArray() ?? [];
@@ -155,7 +163,25 @@ public partial class ActivityTimelineView : System.Windows.Controls.UserControl
 
     private void UpdateActions()
     {
-        if (EditButton is not null) EditButton.IsEnabled = DeleteButton.IsEnabled = SelectedRecord is not null;
+        if (EditButton is not null)
+            EditButton.IsEnabled = DeleteButton.IsEnabled = Rows.SelectedItems.Count == 1 && SelectedRecord is not null;
+        if (BatchButton is not null) BatchButton.IsEnabled = SelectedBatch().Length > 0;
+    }
+
+    private ActivityRecord[] SelectedBatch() => Rows.SelectedItems.OfType<GridEntry>()
+        .SelectMany(row => row.Entry.Records).DistinctBy(record => record.Id).ToArray();
+
+    private async void BatchClicked(object sender, RoutedEventArgs args)
+    {
+        var records = SelectedBatch();
+        if (records.Length == 0) return;
+        var dialog = new ActivityBatchWindow(history, records) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true)
+        {
+            await AfterWriteAsync();
+            if (!closed) ListStatus.Text = $"已更新 {dialog.UpdatedCount} 条活动。";
+        }
+        else if (dialog.HasConflict) await ReloadAsync();
     }
 
     private async void AddClicked(object sender, RoutedEventArgs args)

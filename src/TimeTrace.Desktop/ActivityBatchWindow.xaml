@@ -1,0 +1,40 @@
+<Window x:Class="TimeTrace.Desktop.ActivityBatchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="批量整理活动" Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource WorkspaceWindow}">
+    <StackPanel Margin="24">
+        <TextBlock Text="批量整理活动" Style="{StaticResource PageHeading}" />
+        <TextBlock x:Name="SelectionSummary" Style="{StaticResource SecondaryText}" Margin="0,6,0,12" />
+        <Label Content="操作" Target="{Binding ElementName=Operation}" />
+        <ComboBox x:Name="Operation" SelectionChanged="OperationChanged">
+            <ComboBoxItem Content="修改归属" />
+            <ComboBoxItem Content="添加动作标签" />
+            <ComboBoxItem Content="移除动作标签" />
+            <ComboBoxItem Content="确认待确认活动" />
+            <ComboBoxItem Content="替换摘要文字" />
+        </ComboBox>
+        <StackPanel x:Name="CategoryFields" Margin="0,8,0,0">
+            <Label Content="归属" Target="{Binding ElementName=Category}" />
+            <ComboBox x:Name="Category" DisplayMemberPath="Label" />
+        </StackPanel>
+        <StackPanel x:Name="TagFields" Margin="0,8,0,0" Visibility="Collapsed">
+            <Label Content="动作标签" Target="{Binding ElementName=ActionTag}" />
+            <ComboBox x:Name="ActionTag" DisplayMemberPath="Name" />
+        </StackPanel>
+        <TextBlock x:Name="ConfirmHint" Text="未归类的记录需要先设置归属。" Style="{StaticResource SecondaryText}"
+                   Margin="0,8,0,0" Visibility="Collapsed" />
+        <StackPanel x:Name="ReplaceFields" Margin="0,8,0,0" Visibility="Collapsed">
+            <Label Content="查找文字（区分大小写）" Target="{Binding ElementName=FindText}" />
+            <TextBox x:Name="FindText" MaxLength="500" />
+            <Label Content="替换为（可留空）" Target="{Binding ElementName=Replacement}" />
+            <TextBox x:Name="Replacement" MaxLength="500" />
+        </StackPanel>
+        <TextBlock x:Name="Status" Style="{StaticResource InlineStatus}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="CancelButton" Content="取消" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="ApplyButton" Content="应用修改" Click="ApplyClicked" IsDefault="True"
+                    Style="{StaticResource PrimaryButton}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

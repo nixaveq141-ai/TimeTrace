@@ -62,12 +62,14 @@
                         <Label x:Name="RecordChoiceLabel" Visibility="Collapsed" Target="{Binding ElementName=RecordChoice}" Content="合并时段中的原始记录" />
                         <ComboBox x:Name="RecordChoice" Visibility="Collapsed" Width="260" DisplayMemberPath="Label" SelectionChanged="RecordChanged" />
                     </StackPanel>
+                    <Button x:Name="BatchButton" Content="批量整理" Padding="10,4" Margin="8,0,0,0" Click="BatchClicked" IsEnabled="False"
+                            ToolTip="按住 Ctrl 或 Shift 多选，也可在列表中按 Ctrl+A 选中当前筛选结果。" />
                     <Button x:Name="EditButton" Content="编辑记录" Padding="10,4" Margin="8,0,0,0" Click="EditClicked" IsEnabled="False" />
                     <Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Content="删除记录" Padding="10,4" Margin="8,0,0,0" Click="DeleteClicked" IsEnabled="False" />
                 </WrapPanel>
             </StackPanel>
         </Border>
-        <DataGrid x:Name="Rows" KeyboardNavigation.TabIndex="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+        <DataGrid x:Name="Rows" KeyboardNavigation.TabIndex="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
                   SelectionUnit="FullRow" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal" SelectionChanged="RowChanged" RowHeaderWidth="0" AutomationProperties.Name="按日活动列表">
             <DataGrid.Columns>
