@@ -1,8 +1,28 @@
-# TimeTrace
+<div align="center">
+  <img src="docs/homepage/icon.png" width="112" height="112" alt="TimeTrace 图标">
+  <h1>TimeTrace</h1>
+  <p><strong>看见时间的去向。</strong></p>
+  <p>记录每天做过的事，回看工作和学习的时间分布，<br>把自己的活动记录整理成可编辑的日报、周报和月报。</p>
+  <p>
+    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/github/v/release/nixaveq141-ai/TimeTrace?label=Release&amp;color=0d655d" alt="最新正式版"></a>
+    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/badge/Windows-11%20x64-0d655d" alt="支持 Windows 11 x64"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0d655d" alt="MIT 许可证"></a>
+  </p>
+  <p>
+    <strong><a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 Windows 版</a></strong>
+    · <a href="https://timetrace.puearill.top/">访问官网</a>
+    · <a href="docs/quick-start.md">快速上手</a>
+    · <a href="docs/privacy.md">隐私说明</a>
+  </p>
+  <img src="docs/images/timetrace-overview.png" width="900" alt="TimeTrace 今日概览页面，显示记录状态、分类时长和活动条数">
+  <p>今日概览 · 示例数据</p>
+</div>
 
-TimeTrace 是一款 Windows 桌面活动记录工具。它帮你回看一天做了什么、各类活动花了多少时间，并把记录整理成可编辑的工作汇报或学习复盘。
+## TimeTrace 能做什么
 
-**[下载 Windows 11 x64 安装包](https://github.com/nixaveq141-ai/TimeTrace/releases/latest)** · [官网发布页](https://timetrace.puearill.top/) · [快速上手](docs/quick-start.md) · [隐私说明](docs/privacy.md)
+- **回看活动**。按日期查看时间线，补录线下活动，修正自动识别的分类。
+- **了解时间分布**。按工作、学习、娱乐与生活等类别查看估算时长，以及未观察时段。
+- **整理成稿**。按需要生成报告，核对活动依据后编辑，并导出 Markdown 或 TXT。
 
 ## 安装
 
