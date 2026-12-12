@@ -57,6 +57,7 @@ public partial class MainWindow
 
     private void ObserveTimeline(DesktopAvailability availability, TimeSpan? idle = null, bool foregroundBoundary = false)
     {
+        var now = DateTimeOffset.UtcNow;
         nint window = 0;
         string? application = null;
         string? status = null;
@@ -64,7 +65,7 @@ public partial class MainWindow
         {
             status = ActivityStatuses.Paused;
         }
-        else if (Recording.State == RecordingState.Recording)
+        else if (Recording.State == RecordingState.Recording && IsCapturePlanOpen(now))
         {
             status = availability switch
             {
@@ -99,7 +100,7 @@ public partial class MainWindow
             }
         }
 
-        var observations = timelineObserver.Observe(DateTimeOffset.UtcNow, Environment.TickCount64, TimeZoneInfo.Local.Id,
+        var observations = timelineObserver.Observe(now, Environment.TickCount64, TimeZoneInfo.Local.Id,
             status, window, application, foregroundBoundary);
         if (observations.Count == 0) return;
 

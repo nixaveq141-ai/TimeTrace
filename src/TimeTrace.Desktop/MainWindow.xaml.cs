@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializeUpdates();
         recordingPreferences = LoadRecordingPreferences();
+        LoadCapturePlan();
         InitializeSamplingDisplays();
         Recording = new CaptureSession(recordingPreferences.InitialState);
         Recording.Changed += RefreshRecordingStatus;

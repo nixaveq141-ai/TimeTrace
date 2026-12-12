@@ -34,6 +34,7 @@ public partial class MainWindow
     private async Task TickSamplingAsync()
     {
         var now = Environment.TickCount64;
+        RefreshCapturePlanWindow();
         if (displaySettingsNeedRefresh && now >= displayReadyAt)
             InitializeSamplingDisplays();
         pendingSamples.DiscardExpired(now);
@@ -89,6 +90,9 @@ public partial class MainWindow
         {
             return new("定时采集未运行", "定时采集未运行。");
         }
+
+        if (!IsCapturePlanOpen(DateTimeOffset.UtcNow))
+            return new("计划时段外", "定时采集将在下一个计划时段继续。");
 
         if (desktopMonitor is not { Availability: DesktopAvailability.Ready })
         {

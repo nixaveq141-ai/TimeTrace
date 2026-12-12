@@ -219,6 +219,34 @@
                                    AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
+                <Expander Header="计划采集" Margin="0,12,0,0">
+                    <StackPanel>
+                        <CheckBox x:Name="CapturePlanEnabled" Content="只在计划时段内自动采集" />
+                        <StackPanel IsEnabled="{Binding IsChecked, ElementName=CapturePlanEnabled}" Margin="0,6,0,0">
+                            <WrapPanel>
+                                <CheckBox x:Name="PlanMonday" Content="周一" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanTuesday" Content="周二" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanWednesday" Content="周三" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanThursday" Content="周四" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanFriday" Content="周五" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanSaturday" Content="周六" Margin="0,0,8,4" />
+                                <CheckBox x:Name="PlanSunday" Content="周日" Margin="0,0,8,4" />
+                            </WrapPanel>
+                            <WrapPanel Margin="0,4,0,0">
+                                <Label Content="开始时间" Target="{Binding ElementName=CapturePlanStart}" />
+                                <TextBox x:Name="CapturePlanStart" Width="78" MaxLength="5" Margin="0,0,10,4" />
+                                <Label Content="结束时间" Target="{Binding ElementName=CapturePlanEnd}" />
+                                <TextBox x:Name="CapturePlanEnd" Width="78" MaxLength="5" Margin="0,0,0,4" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock Text="使用设备本地时间。结束时间早于开始时间时，持续到次日。请先开始记录，暂停后需要手动恢复。"
+                                   Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                        <Button Content="保存采集计划" Click="SaveCapturePlanClicked" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" />
+                        <TextBlock x:Name="CapturePlanStatus" Style="{StaticResource InlineStatus}"
+                                   Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Expander>
                 <Expander Header="定时生成报告" Expanded="OpenReportSchedule" Margin="0,12,0,0">
                     <StackPanel>
                         <CheckBox x:Name="ScheduleEnabled" Content="启用定时生成报告" Click="ScheduleEnabledClicked" />

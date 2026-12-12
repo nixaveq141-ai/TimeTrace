@@ -7,6 +7,8 @@ public sealed record RecordingPreferences(bool RestoreState = false, RecordingSt
     int SamplingSeconds = SamplingSchedule.DefaultIntervalSeconds, int IdleSeconds = SamplingSchedule.DefaultIdleSeconds,
     string[]? DisplayIds = null, ModelProfile? CloudConsent = null, bool CloudContextConfirmed = false)
 {
+    public CapturePlan? CapturePlan { get; init; }
+
     public RecordingState InitialState => RestoreState && LastState is RecordingState.Recording or RecordingState.Paused
         ? LastState : RecordingState.NotStarted;
 
@@ -27,7 +29,8 @@ public sealed class RecordingPreferencesFile(string path)
         {
             using var input = File.OpenRead(path);
             var preferences = JsonSerializer.Deserialize<RecordingPreferences>(input);
-            return preferences is not null && SamplingSchedule.ValidIntervals(preferences.SamplingSeconds, preferences.IdleSeconds)
+            return preferences is not null && SamplingSchedule.ValidIntervals(preferences.SamplingSeconds, preferences.IdleSeconds) &&
+                preferences.CapturePlan is not { IsValid: false }
                 ? preferences : throw new JsonException("Invalid recording preferences.");
         }
         catch (FileNotFoundException)
