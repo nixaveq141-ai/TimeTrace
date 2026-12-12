@@ -34,6 +34,8 @@
 
 2026-12-12 发布 0.1.3。使用独立输出目录重新构建后，应用程序与程序集文件版本均为 0.1.3.0。153 项 xUnit 测试、发布载荷 WPF 冒烟、匿名 Release 查询和公开下载检查通过。安装包 SHA-256 为 `9CC9706CAEC35FBC49448D7C94818717A6A75D7FC26354D6FAE66975CC420117`。 [v0.1.3 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.3)
 
+2026-12-12 发布 0.1.4，包含 Ollama 安装包与推荐模型的低速切源。基于 `a3fe347` 生成自包含 Windows 11 x64 安装包。158 项 xUnit 通过、1 项凭据实测跳过，发布载荷 WPF 冒烟通过。匿名下载返回 HTTP 200，GitHub 文件摘要与本地 SHA-256 `0C36E3D70139ED5F7A0A05368CA200E4F9665448E9C013C87D688B0049292100` 一致。安装阶段由 Inno Setup 请求管理员授权，安装包未签名。实际多 GB 下载和新装后的推理仍待复验。 [v0.1.4 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.4)
+
 ## 长时间运行
 
 长时运行记录 Windows 构建、显示器、模型配置、采样间隔、任务数和进程内存走势。真实跨午夜的采集放在最后验收。
