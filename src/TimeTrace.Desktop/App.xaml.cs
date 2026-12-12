@@ -3,6 +3,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows;
 using TimeTrace.Core;
+using TimeTrace.Storage;
 using TimeTrace.Windows;
 using Forms = System.Windows.Forms;
 
@@ -39,6 +40,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        var restoreMessage = smokeTest ? null : ApplyHistoryRestore();
         var temporarySettingsPath = smokeTest
             ? Path.Combine(Path.GetTempPath(), $"TimeTrace-setup-{Guid.NewGuid():N}.json") : null;
         var temporaryRecordingPath = temporarySettingsPath is null ? null : $"{temporarySettingsPath}.recording";
@@ -46,6 +48,8 @@ public partial class App : System.Windows.Application
         var window = temporarySettingsPath is null ? new MainWindow() :
             new MainWindow(temporarySettingsPath, temporaryRecordingPath!, historyPath: smokeHistoryPath);
         MainWindow = window;
+        if (restoreMessage is not null)
+            window.Loaded += (_, _) => NoticeWindow.Inform(window, "恢复本地数据", restoreMessage);
         window.Closing += HideOnClose;
 
         var openItem = new Forms.ToolStripMenuItem("打开 TimeTrace", null, (_, _) => ShowMainWindow())
@@ -215,6 +219,24 @@ public partial class App : System.Windows.Application
             toggleItem.Enabled = window.Recording.State != RecordingState.Exiting;
             recognizeItem.Enabled = window.RecognizeNow.IsEnabled;
             trayMenu.Invalidate();
+        }
+    }
+
+    private static string? ApplyHistoryRestore()
+    {
+        try
+        {
+            var rollback = new HistoryBackup(TimeTrace.Desktop.MainWindow.DefaultHistoryPath).ApplyPendingRestore();
+            return rollback switch
+            {
+                null => null,
+                "" => "活动与报告已恢复。",
+                _ => $"活动与报告已恢复。恢复前的备份保存在：\n{rollback}"
+            };
+        }
+        catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error) || error is InvalidDataException)
+        {
+            return "无法完成恢复。请在设置中重新选择备份后再试。";
         }
     }
 

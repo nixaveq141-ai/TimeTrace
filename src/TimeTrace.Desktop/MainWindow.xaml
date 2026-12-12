@@ -274,6 +274,18 @@
                                    Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
+                <Expander Header="本地备份与恢复" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="备份活动记录、动作标签、报告和报告依据。恢复将在下次启动时替换这些数据，并保留恢复前的备份。"
+                                   Style="{StaticResource SecondaryText}" />
+                        <WrapPanel x:Name="BackupActions" Margin="0,8,0,0">
+                            <Button Content="创建备份" Click="ExportHistoryBackupClicked" Margin="0,0,8,4" />
+                            <Button Content="从备份恢复" Click="StageHistoryRestoreClicked" Margin="0,0,8,4" />
+                            <Button x:Name="CancelHistoryRestore" Content="取消待恢复" Click="CancelHistoryRestoreClicked" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <TextBlock x:Name="BackupStatus" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Expander>
                 <Expander Header="软件更新" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock x:Name="UpdateVersionText" Style="{StaticResource SecondaryText}" />
