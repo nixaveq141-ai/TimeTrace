@@ -149,7 +149,7 @@ public partial class ReportPreviewView
         PeriodFields.IsEnabled = CustomFields.IsEnabled = Category.IsEnabled = Action.IsEnabled =
             IncludePending.IsEnabled = TemplatePicker.IsEnabled = !active && retry is null;
         PreviewButton.IsEnabled = !active;
-        RequirementsTab.IsEnabled = !active && !retryCompleted;
+        Requirements.IsReadOnly = active || retryCompleted;
         TemplateManager.IsEnabled = !active && retry is null && templateFile is not null;
         CancelGeneration.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         NewReport.IsEnabled = !active;

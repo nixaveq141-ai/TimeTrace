@@ -87,14 +87,37 @@
         <Border DockPanel.Dock="Bottom" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local" Margin="0,10,0,0" Style="{StaticResource Surface}" Padding="12,8">
             <StackPanel>
                 <TextBlock Text="报告设置" Style="{StaticResource SectionHeading}" Margin="0,0,0,5" />
-                <WrapPanel x:Name="GenerationFields">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
-                        <Label Target="{Binding ElementName=TemplatePicker}" Content="报告模板" />
-                        <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" />
+                <WrapPanel Margin="0,0,0,6">
+                    <Label Target="{Binding ElementName=TemplatePicker}" Content="报告模板" />
+                    <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" />
+                </WrapPanel>
+                <Expander x:Name="RequirementsExpander" Header="本次 AI 补充要求（选填）">
+                    <StackPanel Margin="0,6,0,0">
+                        <Grid>
+                            <TextBox x:Name="Requirements" Height="62" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
+                                     Padding="8,6" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次 AI 补充要求" />
+                            <TextBlock Text="例如：优先呈现课程练习，或将同主题记录放在一起。" Margin="9,7,10,0"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=Requirements}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <TextBlock Text="仅对本次报告生效。" Margin="0,4,0,0" Style="{StaticResource SecondaryText}" />
                     </StackPanel>
-                    <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Margin="10,0,0,0" Click="GenerateAiClicked" IsEnabled="False" />
-                    <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="8,0,0,0" Click="GenerateLocalClicked" IsEnabled="False" />
-                    <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="8,0,0,0"
+                </Expander>
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" />
+                <WrapPanel x:Name="GenerationFields" HorizontalAlignment="Right" Margin="0,8,0,0">
+                    <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="0,0,6,0" Click="GenerateLocalClicked" IsEnabled="False" />
+                    <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Click="GenerateAiClicked" IsEnabled="False" />
+                    <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="6,0,0,0"
                             Visibility="Collapsed" Click="CancelGenerationClicked" />
                 </WrapPanel>
                 <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
@@ -202,14 +225,6 @@
                                    AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem x:Name="RequirementsTab" Header="本次 AI 补充要求">
-                <DockPanel Margin="10">
-                    <Label DockPanel.Dock="Top" Content="补充要求（选填）" Target="{Binding ElementName=Requirements}" />
-                    <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
-                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次 AI 补充要求"
-                             ToolTip="例如优先呈现课程练习，或将同主题记录放在一起。" />
-                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>
