@@ -97,7 +97,7 @@ public partial class MainWindow
         Screenshot? image = null;
         try
         {
-            privacy = new CapturePrivacyGuard(target, rules);
+            privacy = new CapturePrivacyGuard(target, rules, excludedWebsites);
             image = await captureScheduledFrame(privacy, token);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             EnsureScheduledEligible(batch.Profile, token);

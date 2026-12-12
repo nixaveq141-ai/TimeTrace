@@ -34,6 +34,8 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "TimeTrace", "excluded-applications.txt"));
     private string[]? excludedApplications;
+    private string[] excludedWebsites = [];
+    private const string WebsiteRulePrefix = "site:";
     private bool exclusionsDirty;
     private readonly ModelSettingsFile modelSettingsFile;
     private readonly ManagedOllama ollama = new();
@@ -419,8 +421,13 @@ public partial class MainWindow : Window
         try
         {
             var saved = exclusionsFile.Read();
-            ExcludedApplicationInput.Text = string.Join(Environment.NewLine, saved);
-            excludedApplications = ParseExclusions(saved);
+            var websites = saved.Where(line => line.StartsWith(WebsiteRulePrefix, StringComparison.Ordinal))
+                .Select(line => line[WebsiteRulePrefix.Length..]);
+            var applications = saved.Where(line => !line.StartsWith(WebsiteRulePrefix, StringComparison.Ordinal));
+            excludedWebsites = WebsiteExclusions.Parse(websites);
+            excludedApplications = ParseExclusions(applications);
+            ExcludedApplicationInput.Text = string.Join(Environment.NewLine, excludedApplications);
+            ExcludedWebsiteInput.Text = string.Join(Environment.NewLine, excludedWebsites);
             exclusionsDirty = false;
             ShowExclusionsStatus();
         }
@@ -453,8 +460,10 @@ public partial class MainWindow : Window
         try
         {
             var next = ParseExclusions(ExcludedApplicationInput.Text.Split('\n'));
-            exclusionsFile.Save(next);
+            var websites = WebsiteExclusions.Parse(ExcludedWebsiteInput.Text.Split('\n'));
+            exclusionsFile.Save(next.Concat(websites.Select(site => WebsiteRulePrefix + site)));
             excludedApplications = next;
+            excludedWebsites = websites;
             exclusionsDirty = false;
             ResetSampling();
             if (automaticCapture)
@@ -497,7 +506,7 @@ public partial class MainWindow : Window
 
     private void ShowExclusionsStatus()
     {
-        PrivacyStatus.Text = $"生效规则 · {excludedApplications?.Length ?? 0} 条";
+        PrivacyStatus.Text = $"生效规则 · 应用 {excludedApplications?.Length ?? 0} 条 · 网站 {excludedWebsites.Length} 条";
     }
 
     private void InvalidateDisplay(string reason)
@@ -643,6 +652,7 @@ public partial class MainWindow : Window
         var observedAt = Environment.TickCount64;
         ApplyExclusions.IsEnabled = false;
         ExcludedApplicationInput.IsEnabled = false;
+        ExcludedWebsiteInput.IsEnabled = false;
         CaptureEvent? source = null;
         try
         {
@@ -650,7 +660,7 @@ public partial class MainWindow : Window
             CaptureStatus.Text = "正在截取所选目标。";
             if (profile is not null)
                 source = CreateRecognitionSource(target, desktopMonitor?.GetCaptureApplication(target), activeRules, "Immediate");
-            using var privacy = new CapturePrivacyGuard(target, activeRules);
+            using var privacy = new CapturePrivacyGuard(target, activeRules, excludedWebsites);
             var image = await ScreenCapture.CaptureAsync(privacy, token);
             try
             {
@@ -701,6 +711,7 @@ public partial class MainWindow : Window
             recognizing = false;
             ApplyExclusions.IsEnabled = true;
             ExcludedApplicationInput.IsEnabled = true;
+            ExcludedWebsiteInput.IsEnabled = true;
         }
 
         void EnsureEligible()

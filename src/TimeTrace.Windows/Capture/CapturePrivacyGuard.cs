@@ -13,18 +13,22 @@ public sealed class CapturePrivacyException : InvalidOperationException
 public sealed class CapturePrivacyGuard : IDisposable
 {
     private readonly HashSet<string> excluded;
+    private readonly string[] excludedWebsites;
     private readonly WindowChanged callback;
     private readonly List<nint> hooks = [];
     private int invalidated;
+    private Dictionary<nint, string>? websiteSnapshot;
 
     // Create and dispose on the window's message-loop thread, which receives the WinEvents.
-    public CapturePrivacyGuard(CaptureTarget target, IEnumerable<string> excludedApplications)
+    public CapturePrivacyGuard(CaptureTarget target, IEnumerable<string> excludedApplications,
+        IEnumerable<string>? excludedWebsites = null)
     {
         Target = target;
         excluded = excludedApplications.Select(NormalizeApplication)
             .Where(name => name.Length != 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        this.excludedWebsites = WebsiteExclusions.Parse(excludedWebsites ?? []);
         callback = OnWindowChanged;
-        if (excluded.Count == 0)
+        if (excluded.Count == 0 && this.excludedWebsites.Length == 0)
         {
             return;
         }
@@ -36,6 +40,11 @@ public sealed class CapturePrivacyGuard : IDisposable
             Register(0x8000, 0x8003); // Create/destroy/show/hide.
             Register(0x800B, 0x800B); // Location change.
             Register(0x8017, 0x8018); // Cloak/uncloak.
+            if (this.excludedWebsites.Length > 0)
+            {
+                Register(0x8006, 0x8009); // Selection changes.
+                Register(0x800C, 0x800C); // Name (including window title).
+            }
             EnsureAllowed();
         }
         catch
@@ -55,7 +64,7 @@ public sealed class CapturePrivacyGuard : IDisposable
 
     public void EnsureAllowed()
     {
-        if (excluded.Count == 0)
+        if (excluded.Count == 0 && excludedWebsites.Length == 0)
         {
             return;
         }
@@ -65,9 +74,7 @@ public sealed class CapturePrivacyGuard : IDisposable
             throw Blocked();
         }
 
-        var bounds = Target.Monitor is { } monitor
-            ? new Rect { Left = monitor.Left, Top = monitor.Top, Right = monitor.Right, Bottom = monitor.Bottom }
-            : ReadBounds(Target.Handle);
+        var bounds = TargetBounds();
         if (!bounds.HasArea)
         {
             throw Unverified();
@@ -79,6 +86,8 @@ public sealed class CapturePrivacyGuard : IDisposable
         }
 
         var names = new Dictionary<uint, string?>();
+        var websites = new Dictionary<nint, string>();
+        var websiteBlocked = false;
         var blocked = false;
         var complete = CaptureTargets.EnumWindows((window, _) =>
         {
@@ -102,8 +111,19 @@ public sealed class CapturePrivacyGuard : IDisposable
             // Some Windows apps render inside a host-owned top-level window.
             blocked = name is null || excluded.Contains(name) ||
                 (name.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) && HasExcludedChild(window, names));
-            return !blocked;
+            if (!blocked && excludedWebsites.Length > 0 && BrowserWebsiteProbe.IsKnownBrowser(name!))
+            {
+                var host = BrowserWebsiteProbe.ReadHost(window, pid, name!);
+                websiteBlocked = host is null || excludedWebsites.Any(rule => WebsiteExclusions.Matches(host, rule));
+                if (host is not null) websites.Add(window, host);
+            }
+            return !blocked && !websiteBlocked;
         }, 0);
+        if (websiteBlocked)
+        {
+            Interlocked.Exchange(ref invalidated, 1);
+            throw WebsiteBlocked();
+        }
         if (blocked || Volatile.Read(ref invalidated) != 0)
         {
             throw Blocked();
@@ -112,6 +132,17 @@ public sealed class CapturePrivacyGuard : IDisposable
         if (!complete)
         {
             throw Unverified();
+        }
+
+        if (excludedWebsites.Length > 0)
+        {
+            var before = Interlocked.CompareExchange(ref websiteSnapshot, websites, null);
+            if (before is not null && (before.Count != websites.Count ||
+                websites.Any(item => !before.TryGetValue(item.Key, out var old) || old != item.Value)))
+            {
+                Interlocked.Exchange(ref invalidated, 1);
+                throw WebsiteBlocked();
+            }
         }
     }
 
@@ -139,13 +170,25 @@ public sealed class CapturePrivacyGuard : IDisposable
 
     private void OnWindowChanged(nint hook, uint eventId, nint window, int objectId, int childId, uint threadId, uint timestamp)
     {
-        if (window == 0 || objectId != 0 || childId != 0 || Volatile.Read(ref invalidated) != 0)
+        if (window == 0 || Volatile.Read(ref invalidated) != 0)
         {
             return;
         }
 
         // Child/host events can affect the pixels of a top-level window.
         var root = GetAncestor(window, 2);
+        var rootWindow = root != 0 ? root : window;
+        var windowEvent = objectId == 0 && childId == 0;
+        var selectionEvent = eventId is >= 0x8006 and <= 0x8009;
+        if (excludedWebsites.Length > 0 &&
+            (windowEvent || selectionEvent) &&
+            Volatile.Read(ref websiteSnapshot)?.ContainsKey(rootWindow) == true)
+        {
+            Interlocked.Exchange(ref invalidated, 1);
+            return;
+        }
+        if (!windowEvent) return;
+
         CaptureTargets.GetWindowThreadProcessId(window, out var pid);
         if (pid == 0 && threadId != 0)
         {
@@ -157,11 +200,14 @@ public sealed class CapturePrivacyGuard : IDisposable
         }
 
         // Use a latch, since a window can move or disappear before the next snapshot.
-        if (IsExcludedOrUnknown(pid))
+        var name = ReadApplication(pid);
+        if ((excluded.Count > 0 && (name is null || excluded.Contains(name))) ||
+            (excludedWebsites.Length > 0 && (name is null || BrowserWebsiteProbe.IsKnownBrowser(name)) &&
+                ReadBounds(rootWindow).Intersects(TargetBounds())))
         {
             Interlocked.Exchange(ref invalidated, 1);
         }
-        else if (root != 0 && root != window)
+        else if (excluded.Count > 0 && root != 0 && root != window)
         {
             CaptureTargets.GetWindowThreadProcessId(root, out var rootPid);
             if (IsExcludedOrUnknown(rootPid))
@@ -173,6 +219,10 @@ public sealed class CapturePrivacyGuard : IDisposable
 
     private bool IsExcludedOrUnknown(uint pid) =>
         ReadApplication(pid) is not { } name || excluded.Contains(name);
+
+    private Rect TargetBounds() => Target.Monitor is { } monitor
+        ? new Rect { Left = monitor.Left, Top = monitor.Top, Right = monitor.Right, Bottom = monitor.Bottom }
+        : ReadBounds(Target.Handle);
 
     private static string? ReadApplication(uint pid)
     {
@@ -211,7 +261,10 @@ public sealed class CapturePrivacyGuard : IDisposable
     }
 
     private static CapturePrivacyException Blocked() =>
-        new("隐私拦截：排除应用可能出现在本次画面中，已跳过整帧。");
+        new("隐私拦截：排除规则命中或窗口状态发生变化，已跳过整帧。");
+
+    private static CapturePrivacyException WebsiteBlocked() =>
+        new("隐私拦截：画面可能含有排除网站，或无法确认浏览器域名，已跳过整帧。");
 
     private static CapturePrivacyException Unverified() =>
         new("隐私拦截：无法确认截图目标或窗口状态，已跳过整帧。");

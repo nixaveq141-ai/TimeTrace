@@ -294,7 +294,7 @@
                                    AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
-                <Expander Header="排除应用" Margin="0,12,0,0">
+                <Expander Header="排除应用和网站" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock Text="每行一个可执行文件名，例如 notepad.exe。排除应用与目标画面重叠时，整个截图会被跳过。"
                                    Style="{StaticResource SecondaryText}" />
@@ -302,6 +302,11 @@
                                  AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                                  TextChanged="ExclusionsChanged"
                                  AutomationProperties.Name="要排除的应用可执行文件名" />
+                        <Label Content="排除网站" Target="{Binding ElementName=ExcludedWebsiteInput}" Margin="0,8,0,0" />
+                        <TextBlock Text="每行一个域名，例如 example.com，同时排除其子域名。Edge 和 Chrome 可按域名识别。已知浏览器无法确认域名时，会跳过含浏览器的截图。"
+                                   Style="{StaticResource SecondaryText}" />
+                        <TextBox x:Name="ExcludedWebsiteInput" Margin="0,6,0,0" Height="72"
+                                 AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextChanged="ExclusionsChanged" />
                         <Button x:Name="ApplyExclusions" Content="保存排除规则" Margin="0,8,0,0"
                                 HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}" Click="SaveExclusions" />
                         <TextBlock x:Name="PrivacyStatus" AutomationProperties.LiveSetting="Polite"
