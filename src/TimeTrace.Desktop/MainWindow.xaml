@@ -30,20 +30,25 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Border Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-            <StackPanel Margin="12,20">
-                <TextBlock Text="TimeTrace" Margin="10,0,0,24" FontSize="21" FontWeight="SemiBold" />
-                <RadioButton x:Name="OverviewNavigation" Content="今日概览" IsChecked="True"
-                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
-                <RadioButton x:Name="TodayTimelineButton" Content="活动时间线" Checked="OpenActivityTimeline"
-                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
-                <RadioButton x:Name="ReportPreviewButton" Content="生成报告" Checked="OpenReportPreview"
-                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
-                <RadioButton x:Name="ReportHistoryButton" Content="报告历史" Checked="OpenReportHistory"
-                             GroupName="Workspace" Style="{StaticResource NavigationPage}" />
-                <Separator Margin="8,12" />
-                <RadioButton x:Name="SettingsNavigation" Content="设置" GroupName="Workspace"
-                             Style="{StaticResource NavigationPage}" />
-            </StackPanel>
+            <DockPanel Margin="12,20">
+                <TextBlock DockPanel.Dock="Bottom" Margin="10,12,0,0" FontSize="12"
+                           Style="{StaticResource SecondaryText}"
+                           Text="{Binding Text, ElementName=UpdateVersionText}" />
+                <StackPanel>
+                    <TextBlock Text="TimeTrace" Margin="10,0,0,24" FontSize="21" FontWeight="SemiBold" />
+                    <RadioButton x:Name="OverviewNavigation" Content="今日概览" IsChecked="True"
+                                 GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                    <RadioButton x:Name="TodayTimelineButton" Content="活动时间线" Checked="OpenActivityTimeline"
+                                 GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                    <RadioButton x:Name="ReportPreviewButton" Content="生成报告" Checked="OpenReportPreview"
+                                 GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                    <RadioButton x:Name="ReportHistoryButton" Content="报告历史" Checked="OpenReportHistory"
+                                 GroupName="Workspace" Style="{StaticResource NavigationPage}" />
+                    <Separator Margin="8,12" />
+                    <RadioButton x:Name="SettingsNavigation" Content="设置" GroupName="Workspace"
+                                 Style="{StaticResource NavigationPage}" />
+                </StackPanel>
+            </DockPanel>
         </Border>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding IsChecked, ElementName=OverviewNavigation, Converter={StaticResource PageVisibility}}">
