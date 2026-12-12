@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TimeTrace 是 Windows 桌面活动记录工具，支持时间线、时长统计和 AI 报告。">
+  <title>TimeTrace · 看见时间的去向</title>
+  <link rel="icon" href="homepage/icon.png" type="image/png">
+  <link rel="stylesheet" href="homepage/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-row">
+      <a class="brand" href="./"><img src="homepage/icon.png" width="36" height="36" alt="">TimeTrace</a>
+      <nav aria-label="页面导航">
+        <a href="#features">功能</a><a href="#start">上手</a><a href="#privacy">隐私</a><a href="#faq">常见问题</a>
+      </nav>
+      <a class="header-download" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="shell hero">
+      <div class="hero-copy">
+        <p class="platform">WINDOWS 桌面应用</p>
+        <h1>看见时间<br>的<span>去向。</span></h1>
+        <p class="intro">记录做过的事，回看工作与学习的时间分布，用自己的活动记录写出日报、周报和月报。</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 Windows 版 <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="#features">查看功能</a>
+        </div>
+        <p class="requirements">Windows 11 x64 <span aria-hidden="true">·</span> 免费开源 <span aria-hidden="true">·</span> 支持本机 Ollama</p>
+      </div>
+      <figure class="preview" aria-labelledby="preview-caption">
+        <div class="preview-stage">
+          <div class="app">
+            <div class="app-title"><img src="homepage/icon.png" width="18" height="18" alt=""> TimeTrace <span aria-hidden="true">— ▫ ×</span></div>
+            <div class="app-body">
+              <div class="app-rail" aria-hidden="true"><strong>TimeTrace</strong><span class="current">今日概览</span><span>活动时间线</span><span>生成报告</span><span>报告历史</span><span>设置</span></div>
+              <div class="app-page">
+                <h2>今日概览</h2>
+                <div class="app-status"><span class="dot"></span>定时采集运行中</div>
+                <h3>今日估算时长</h3>
+                <div class="metrics">
+                  <div><span>工作</span><strong>2 小时 32 分</strong></div>
+                  <div><span>学习</span><strong>1 小时 15 分</strong></div>
+                  <div><span>娱乐 / 生活</span><strong>26 分钟</strong></div>
+                </div>
+                <div class="timeline-preview">
+                  <div><time>09:10</time><i></i><span>核对发布计划，更新项目文档</span></div>
+                  <div><time>11:05</time><i></i><span>复习概率论，整理习题笔记</span></div>
+                  <div><time>14:20</time><i></i><span>修订周报并确认活动依据</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption id="preview-caption">TimeTrace 今日概览与活动记录 · 示例数据</figcaption>
+      </figure>
+    </section>
+
+    <section id="features" class="shell section">
+      <div class="section-heading"><h2>从活动记录到一份报告</h2><p>回看做过什么、估算投入时长，再按日期和归属挑选报告要用的记录。</p></div>
+      <div class="feature-grid">
+        <article class="feature"><span class="feature-mark" aria-hidden="true">≡</span><h3>活动时间线</h3><p>按日期浏览和搜索活动。分类不准确时可以修正，线下工作和学习也可以手动补录。</p></article>
+        <article class="feature"><span class="feature-mark" aria-hidden="true">◷</span><h3>时长统计</h3><p>查看工作、学习、娱乐与生活等活动的估算时长，以及闲置和未观察时段。</p></article>
+        <article class="feature"><span class="feature-mark" aria-hidden="true">↗</span><h3>报告生成与导出</h3><p>生成前可核对活动依据，成稿可在报告历史中编辑，并导出为 Markdown 或 TXT。</p></article>
+      </div>
+    </section>
+
+    <section id="start" class="shell section start">
+      <div class="section-heading"><h2>三步开始记录</h2></div>
+      <ol>
+        <li><h3>安装 TimeTrace</h3><p>从 GitHub 下载 Windows 安装包，按提示安装。</p></li>
+        <li><h3>配置模型</h3><p>在设置中分别配置截图识别与报告生成，支持本机 Ollama 和自定义云端。</p></li>
+        <li><h3>点击开始记录</h3><p>回到今日概览开始记录。还没配置模型时，也可以通过补录生成本地事实汇总。</p></li>
+      </ol>
+      <a class="text-link" href="https://github.com/nixaveq141-ai/TimeTrace/blob/main/docs/quick-start.md">查看快速上手指南 <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section id="privacy" class="privacy">
+      <div class="shell privacy-inner">
+        <div><h2>你的活动，<br>由你决定怎么记录。</h2><a class="text-link" href="https://github.com/nixaveq141-ai/TimeTrace/blob/main/docs/privacy.md">阅读隐私说明 <span aria-hidden="true">↗</span></a></div>
+        <dl>
+          <div><dt>记录和报告保存在本机</dt><dd>截图在内存中处理。你可以从托盘暂停采集，也可以在设置中排除敏感应用。</dd></div>
+          <div><dt>支持本机模型</dt><dd>使用本机 Ollama 时，识别请求发送至本机服务。选择自定义云端时，截图识别和报告生成需要分别授权。</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="faq" class="shell section faq">
+      <div class="section-heading"><h2>常见问题</h2></div>
+      <div class="faq-list">
+        <details><summary>TimeTrace 支持什么系统？</summary><p>目前提供 Windows 11 x64 安装包。</p></details>
+        <details><summary>配置 AI 模型是必须的吗？</summary><p>自动截图识别需要支持图片输入的模型。也可以手动补录活动，并用「本地事实汇总」生成报告。</p></details>
+        <details><summary>关闭主窗口后，还会记录吗？</summary><p>关闭主窗口后，TimeTrace 会留在系统托盘。你可以在托盘暂停记录或退出应用。</p></details>
+        <details><summary>如何升级到新版本？</summary><p>在「设置 → 软件更新」检查新版。升级前从托盘退出当前版本，再运行新版安装包。</p></details>
+      </div>
+    </section>
+
+    <section class="shell final-cta">
+      <h2>开始记录你的下一天。</h2>
+      <a class="button primary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 Windows 版 <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <a class="brand" href="./"><img src="homepage/icon.png" width="29" height="29" alt="">TimeTrace</a>
+    <div><a href="https://github.com/nixaveq141-ai/TimeTrace">GitHub</a><a href="https://github.com/nixaveq141-ai/TimeTrace/issues">问题反馈</a><a href="https://github.com/nixaveq141-ai/TimeTrace/blob/main/LICENSE">MIT 许可证</a></div>
+  </footer>
+</body>
+</html>
