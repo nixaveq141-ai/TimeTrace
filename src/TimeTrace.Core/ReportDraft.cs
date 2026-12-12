@@ -5,12 +5,15 @@ namespace TimeTrace.Core;
 
 public enum ReportTemplate { Work, Study, TimeDistribution }
 
+public sealed record CustomReportTemplate(Guid Id, string Name, ReportTemplate BaseTemplate, string Instructions);
+
 public sealed record ReportTopic(int Number, string Section, string Category, IReadOnlyList<DateOnly> Days, string Summary,
     IReadOnlyList<string> Actions, IReadOnlyList<int> Sources, bool HasUserRecord);
 
-public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, TimeZoneInfo zone)
+public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, TimeZoneInfo zone, string? customTitle = null)
 {
     public ReportTemplate Template { get; } = template;
+    public string Title { get; } = customTitle ?? TemplateLabel(template);
 
     public static string TemplateLabel(ReportTemplate template) => template switch
     {
@@ -36,7 +39,7 @@ public sealed class ReportDraft(ReportPreview preview, ReportTemplate template, 
     public string Render(IReadOnlyList<IReadOnlyList<ReportTopic>>? organized = null)
     {
         var output = new StringBuilder()
-            .AppendLine(TemplateLabel(Template))
+            .AppendLine(Title)
             .AppendLine($"{Clock(preview.Range.Start)} 至 {Clock(preview.Range.End)}（结束时间不含）")
             .AppendLine($"活动依据 {preview.Evidence.Count} 条，纳入待确认 {preview.IncludedPendingCount}/{preview.PendingCount} 条。");
         if (Topics.Count == 0) return output.AppendLine("此范围没有符合筛选条件的活动。").ToString();

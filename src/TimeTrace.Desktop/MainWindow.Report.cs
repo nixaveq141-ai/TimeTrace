@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using TimeTrace.Core;
 using TimeTrace.Models;
+using TimeTrace.Storage;
 using TimeTrace.Windows.Security;
 
 namespace TimeTrace.Desktop;
@@ -32,7 +33,8 @@ public partial class MainWindow
         {
             RefreshDesktopStatus();
             var zone = retry is null ? TimeZoneInfo.Local : ReportHistoryView.StoredZone(retry.Report.TimeZone);
-            var view = new ReportPreviewView(History, zone, GenerateAiReportAsync, retry);
+            var templates = new ReportTemplateFile(Path.ChangeExtension(historyPath, ".report-templates.json"));
+            var view = new ReportPreviewView(History, zone, GenerateAiReportAsync, retry, templates);
             reportPreviewView?.CloseView();
             reportPreviewView = view;
             view.ReportHistoryChanged += () => reportHistoryView?.Refresh();

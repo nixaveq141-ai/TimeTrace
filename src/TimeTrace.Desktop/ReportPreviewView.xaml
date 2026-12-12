@@ -66,13 +66,40 @@
                 <WrapPanel x:Name="GenerationFields">
                     <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
                         <Label Target="{Binding ElementName=TemplatePicker}" Content="模板" />
-                        <ComboBox x:Name="TemplatePicker" Width="116" DisplayMemberPath="Label" />
+                        <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" SelectionChanged="TemplateChanged" />
                     </StackPanel>
                     <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Margin="10,0,0,0" Click="GenerateAiClicked" IsEnabled="False" />
                     <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="8,0,0,0" Click="GenerateLocalClicked" IsEnabled="False" />
                     <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="8,0,0,0"
                             Visibility="Collapsed" Click="CancelGenerationClicked" />
                 </WrapPanel>
+                <Expander x:Name="TemplateManager" Header="管理报告模板" Margin="0,4,0,0">
+                    <StackPanel Margin="0,4,0,4">
+                        <WrapPanel>
+                            <Button Content="新建模板" Margin="0,0,6,4" Click="NewTemplateClicked" />
+                            <Button x:Name="EditTemplateButton" Content="编辑所选" Margin="0,0,6,4" Click="EditTemplateClicked" IsEnabled="False" />
+                            <Button Content="复制所选" Margin="0,0,6,4" Click="CopyTemplateClicked" />
+                            <Button x:Name="DeleteTemplateButton" Content="删除所选" Margin="0,0,6,4" Click="DeleteTemplateClicked" IsEnabled="False" />
+                        </WrapPanel>
+                        <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
+                            <WrapPanel>
+                                <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
+                                <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
+                                <Label Content="基础结构" Target="{Binding ElementName=TemplateBase}" />
+                                <ComboBox x:Name="TemplateBase" Width="110" DisplayMemberPath="Label" Margin="0,0,0,4" />
+                            </WrapPanel>
+                            <Label Content="固定 AI 要求（选填）" Target="{Binding ElementName=TemplateInstructions}" />
+                            <TextBox x:Name="TemplateInstructions" Height="56" MaxLength="1000" TextWrapping="Wrap"
+                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="保存模板" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="SaveTemplateClicked" />
+                                <Button Content="取消编辑" Click="CancelTemplateClicked" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="TemplateStatus" Style="{StaticResource InlineStatus}"
+                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander>
                 <Expander Header="本次 AI 补充要求（选填）" Margin="0,4,0,0">
                     <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap"
                              MaxHeight="72" VerticalScrollBarVisibility="Auto"

@@ -1,5 +1,8 @@
 using TimeTrace.Core;
 using TimeTrace.Models;
+using TimeTrace.Storage;
+using System.IO;
+using System.Text.Json;
 using Xunit;
 
 namespace TimeTrace.Tests;
@@ -8,6 +11,37 @@ public sealed class ReportGenerationTests
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
     private static readonly ActivityTag Practice = BuiltInActivityTags.All.Single(tag => tag.Id == "practice");
+
+    [Fact]
+    public void CustomTemplateSnapshotSurvivesCatalogChanges()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"timetrace-templates-{Guid.NewGuid():N}.json");
+        try
+        {
+            var template = new CustomReportTemplate(Guid.NewGuid(), "课程练习复盘", ReportTemplate.Study, "优先呈现课程练习");
+            var catalog = new ReportTemplateFile(path);
+            Assert.Empty(catalog.Read());
+            catalog.Save([template]);
+            var loaded = Assert.Single(new ReportTemplateFile(path).Read());
+            Assert.Equal(template, loaded);
+            var selection = new ReportSelection(ReportPeriod.Day, null, null, null, false) { CustomTemplate = loaded };
+            var reportJson = JsonSerializer.Serialize(selection);
+            catalog.Save([loaded with { Name = "新名称", BaseTemplate = ReportTemplate.Work }]);
+            catalog.Save([]);
+
+            var snapshot = JsonSerializer.Deserialize<ReportSelection>(reportJson)!.CustomTemplate!;
+            Assert.Empty(catalog.Read());
+            Assert.Equal(template, snapshot);
+            var body = new ReportDraft(Preview(), snapshot.BaseTemplate, TimeZoneInfo.Utc, snapshot.Name).Render();
+            Assert.StartsWith(snapshot.Name, body);
+            Assert.Contains("观察到的练习", body);
+            Assert.Contains("[依据 3]", body);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
     [Fact]
     public void LocalReportsKeepDeduplicatedFactsAndStableSourceNumbers()

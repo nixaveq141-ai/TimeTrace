@@ -134,7 +134,11 @@ public partial class ReportHistoryView : System.Windows.Controls.UserControl
             source.CurrentSummary ?? source.ActivityId ?? "—", source.ActivityRevision,
             source.ActivityId is null ? "已删除" : source.CurrentRevision > source.ActivityRevision ? "已修订" : "可查看")).ToArray();
         DetailTabs.IsEnabled = true;
-        if (!isActive && selection is not null && ReadTemplate(report.TemplateVersion) is { } template)
+        var snapshot = selection?.CustomTemplate;
+        var matchingSnapshot = snapshot is not null && Enum.IsDefined(snapshot.BaseTemplate) &&
+            ReportPreviewView.CustomTemplateVersion(snapshot) == report.TemplateVersion;
+        var savedTemplate = matchingSnapshot ? snapshot!.BaseTemplate : ReadTemplate(report.TemplateVersion);
+        if (!isActive && selection is not null && savedTemplate is { } template)
         {
             if (report.Status == ReportStatuses.Completed)
                 regenerate = new ReportRetry(report, selection, template, AsNew: true);
@@ -205,7 +209,8 @@ public partial class ReportHistoryView : System.Windows.Controls.UserControl
             .Select(template => (ReportTemplate?)template).FirstOrDefault();
 
     private static string TemplateLabel(string version) =>
-        ReadTemplate(version) is { } template ? ReportDraft.TemplateLabel(template) : version;
+        ReadTemplate(version) is { } template ? ReportDraft.TemplateLabel(template)
+        : version.Split('/', 3) is ["custom", _, var name] ? name : version;
 
     internal static TimeZoneInfo StoredZone(string id)
     {

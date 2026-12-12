@@ -80,7 +80,11 @@ public static class ReportStatuses
     public const string Failed = "Failed";
 }
 
-public sealed record ReportSelection(ReportPeriod Period, string? Category, string? ActionId, string? ActionLabel, bool IncludePending);
+public sealed record ReportSelection(ReportPeriod Period, string? Category, string? ActionId, string? ActionLabel, bool IncludePending)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CustomReportTemplate? CustomTemplate { get; init; }
+}
 
 public sealed record ReportListItem(string Id, DateTimeOffset Start, DateTimeOffset End, string TimeZone,
     string TemplateVersion, string Status, DateTimeOffset? CreatedAt, DateTimeOffset? GeneratedAt)

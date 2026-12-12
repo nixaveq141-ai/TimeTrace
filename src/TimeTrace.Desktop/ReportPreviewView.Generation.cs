@@ -40,15 +40,19 @@ public partial class ReportPreviewView
         ClearDraft();
         GenerationStatus.Text = "正在生成报告…";
 
-        var template = ((TemplateOption)TemplatePicker.SelectedItem).Value;
+        var template = (TemplateOption)TemplatePicker.SelectedItem;
         var action = (FilterOption)Action.SelectedItem;
         var selection = retry?.Selection ?? new ReportSelection(((PeriodOption)Period.SelectedItem).Value,
-            Selected(Category.SelectedItem), action.Value, action.Value is null ? null : action.Label, IncludePending.IsChecked == true);
+            Selected(Category.SelectedItem), action.Value, action.Value is null ? null : action.Label, IncludePending.IsChecked == true)
+        {
+            CustomTemplate = template.Custom
+        };
         var localStart = TimeZoneInfo.ConvertTime(preview.Range.Start, zone);
         var report = new ReportRecord(Guid.NewGuid().ToString("N"), preview.Range.Start, preview.Range.End,
-            retry?.Report.TimeZone ?? zone.Id, JsonSerializer.Serialize(selection), TemplateVersion(template), "", ReportStatuses.Generating)
+            retry?.Report.TimeZone ?? zone.Id, JsonSerializer.Serialize(selection),
+            template.Custom is { } custom ? CustomTemplateVersion(custom) : TemplateVersion(template.Value), "", ReportStatuses.Generating)
         {
-            Title = $"{ReportDraft.TemplateLabel(template)} · {localStart:yyyy-MM-dd}"
+            Title = $"{template.Label} · {localStart:yyyy-MM-dd}"
         };
         if (unfinished is { } prior && prior.Start == report.Start && prior.End == report.End &&
             prior.FilterJson == report.FilterJson && prior.TemplateVersion == report.TemplateVersion)
@@ -58,6 +62,9 @@ public partial class ReportPreviewView
 
         var attempt = Guid.NewGuid().ToString("N");
         var requirements = Requirements.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(template.Custom?.Instructions))
+            requirements = requirements.Length == 0 ? template.Custom.Instructions
+                : $"模板要求：{template.Custom.Instructions}\n本次补充要求：{requirements}";
         string? body = null;
         var began = false;
         try
@@ -74,7 +81,7 @@ public partial class ReportPreviewView
             unfinished = report with { AttemptId = attempt };
             ReportHistoryChanged?.Invoke();
             request.Token.ThrowIfCancellationRequested();
-            var draft = await Task.Run(() => new ReportDraft(preview, template, zone), request.Token);
+            var draft = await Task.Run(() => new ReportDraft(preview, template.Value, zone, template.Custom?.Name), request.Token);
             var result = useAi
                 ? await generateReport(draft, requirements, request.Token)
                 : (await Task.Run(() => draft.Render(), request.Token), "已生成本地事实汇总。");
@@ -143,6 +150,7 @@ public partial class ReportPreviewView
             IncludePending.IsEnabled = TemplatePicker.IsEnabled = !active && retry is null;
         PreviewButton.IsEnabled = !active;
         Requirements.IsEnabled = !active && !retryCompleted;
+        TemplateManager.IsEnabled = !active && retry is null && templateFile is not null && !templateReadFailed;
         CancelGeneration.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         NewReport.IsEnabled = !active;
         AiButton.IsEnabled = LocalButton.IsEnabled = !active && !retryCompleted && currentPreview?.Evidence.Count > 0;
@@ -167,7 +175,13 @@ public partial class ReportPreviewView
             Action.SelectedItem = option;
         }
         IncludePending.IsChecked = item.Selection.IncludePending;
-        TemplatePicker.SelectedIndex = (int)item.Template;
+        if (item.Selection.CustomTemplate is { } custom)
+        {
+            var snapshot = new TemplateOption(item.Template, custom.Name, custom);
+            TemplatePicker.ItemsSource = new[] { snapshot };
+            TemplatePicker.SelectedItem = snapshot;
+        }
+        else TemplatePicker.SelectedIndex = (int)item.Template;
         Heading.Text = item.AsNew ? "重新生成并另存" : "重试报告";
         NewReport.Visibility = Visibility.Visible;
         SetGenerating(false);
@@ -183,5 +197,7 @@ public partial class ReportPreviewView
 
     internal static string TemplateVersion(ReportTemplate template) => $"{template}/1";
 
-    private sealed record TemplateOption(ReportTemplate Value, string Label);
+    internal static string CustomTemplateVersion(CustomReportTemplate template) => $"custom/{template.Id:N}/{template.Name}";
+
+    private sealed record TemplateOption(ReportTemplate Value, string Label, CustomReportTemplate? Custom = null);
 }

@@ -18,12 +18,14 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
     private bool updating = true;
     private int revision;
 
-    internal ReportPreviewView(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport, ReportRetry? retry = null)
+    internal ReportPreviewView(SqliteHistory history, TimeZoneInfo zone, ReportGenerator generateReport,
+        ReportRetry? retry = null, ReportTemplateFile? templateFile = null)
     {
         this.history = history;
         this.zone = zone;
         this.generateReport = generateReport;
         this.retry = retry;
+        this.templateFile = templateFile;
         unfinished = retry is { AsNew: false } ? retry.Report : null;
         InitializeComponent();
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
@@ -34,9 +36,7 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
             new(ReportPeriod.Day, "日报"), new(ReportPeriod.Week, "周报"),
             new(ReportPeriod.Month, "月报"), new(ReportPeriod.Custom, "自定义")
         };
-        TemplatePicker.ItemsSource = Enum.GetValues<ReportTemplate>()
-            .Select(template => new TemplateOption(template, ReportDraft.TemplateLabel(template))).ToArray();
-        TemplatePicker.SelectedIndex = 0;
+        LoadTemplates();
         Category.ItemsSource = new[] { All }.Concat(Categories);
         SetActionOptions([], null);
         Period.SelectedIndex = Category.SelectedIndex = 0;

@@ -141,7 +141,7 @@ public sealed class ModelConnectionTest : IDisposable
 
         var prompt = JsonSerializer.Serialize(new
         {
-            template = ReportDraft.TemplateLabel(draft.Template),
+            template = draft.Title,
             requirements,
             topics = draft.Topics.Select(topic => new { topic.Number, topic.Section, topic.Category, topic.Days, topic.Summary, topic.Actions })
         }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
