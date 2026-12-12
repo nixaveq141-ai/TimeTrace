@@ -90,14 +90,13 @@
     </section>
 
     <section id="updates" class="shell section">
-      <div class="section-heading">
-        <h2>版本与更新说明</h2>
-        <p id="published-version" aria-live="polite">查看当前发布版本及更新内容。</p>
-      </div>
-      <pre id="release-notes" hidden></pre>
-      <div class="actions">
-        <button id="check-release" class="button secondary" type="button" hidden>检查发布版本</button>
-        <a id="release-page" class="button primary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
+      <div class="release-card">
+        <div class="release-header">
+          <h2>版本与更新说明</h2>
+          <a id="release-page" class="button secondary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
+        </div>
+        <p id="published-version" class="release-version" aria-live="polite">正在读取版本信息…</p>
+        <div id="release-notes" class="release-notes" hidden></div>
       </div>
     </section>
 

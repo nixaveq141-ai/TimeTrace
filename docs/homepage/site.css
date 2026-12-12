@@ -83,7 +83,15 @@ h1 span { color: var(--green); }
 .section-heading { margin-bottom: 23px; }
 .section-heading h2, .privacy h2, .final-cta h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.22; letter-spacing: -.045em; }
 .section-heading p { margin-top: 10px; color: var(--muted); }
-#release-notes { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: white; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.release-card { padding: clamp(20px, 3.3vw, 38px); border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.release-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.release-header h2 { font-size: clamp(25px, 3vw, 36px); line-height: 1.25; letter-spacing: -.04em; }
+.release-header .button { min-height: 44px; color: var(--green); }
+.release-version { display: inline-block; margin-top: 14px; padding: 3px 9px; border-radius: 6px; background: var(--mint); color: var(--deep); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.release-notes { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.release-notes ul { margin: 0; padding-left: 1.25em; }
+.release-notes li::marker { color: var(--green); }
+.release-notes li + li, .release-notes p + p { margin-top: 6px; }
 .feature-grid, .start ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .feature { border: 1px solid var(--line); background: #fff; padding: 23px; border-radius: 10px; }
 .feature-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--mint); color: var(--green); font-size: 22px; font-weight: 650; }
