@@ -16,7 +16,12 @@
 body { margin: 0; line-height: 1.65; }
 h1, h2, h3, p, figure, dl, dd { margin: 0; }
 a { color: inherit; text-decoration: none; }
-a:hover { text-decoration: underline; text-underline-offset: .22em; }
+a, summary {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+a:hover, summary:hover { border-color: var(--deep); background: var(--mint); }
 a:focus-visible, summary:focus-visible { outline: 3px solid #a55421; outline-offset: 4px; }
 img { display: block; }
 [id] { scroll-margin-top: 24px; }
@@ -27,8 +32,9 @@ img { display: block; }
 .header-row, .footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .header-row { min-height: 72px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-size: 22px; font-weight: 750; letter-spacing: -.045em; }
-.header-row nav, .footer div { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.header-row nav, .footer div { display: flex; flex-wrap: wrap; gap: 8px 10px; }
 .header-row nav a, .footer div a, .header-download { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.brand, .header-row nav a, .footer div a, .header-download, .text-link { padding-inline: 9px; }
 .header-download { color: var(--green); gap: 6px; }
 
 .hero { display: grid; grid-template-columns: .85fr 1.27fr; gap: clamp(35px, 6vw, 90px); align-items: center; padding-block: 85px 90px; }
@@ -37,11 +43,11 @@ h1 { font-size: clamp(54px, 6.3vw, 96px); letter-spacing: -.08em; font-weight: 8
 h1 span { color: var(--green); }
 .intro { max-width: 25em; color: var(--muted); margin-top: 25px; font-size: 19px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 27px; }
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 9px 17px; border: 1px solid transparent; border-radius: 7px; font-weight: 700; transition: background-color .16s ease; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 9px 17px; font-weight: 700; }
 .button.primary { background: var(--green); color: white; }
-.button.primary:hover { background: var(--deep); text-decoration: none; }
+.button.primary:hover { background: var(--green); border-color: #092c26; box-shadow: inset 0 0 0 1px #092c26; }
 .button.secondary { border-color: var(--line); }
-.button.secondary:hover { background: var(--mint); text-decoration: none; }
+.button.secondary:hover { border-color: var(--deep); }
 .requirements { margin-top: 15px; font-size: 13px; color: var(--muted); }
 .requirements span { padding-inline: 4px; }
 
@@ -87,13 +93,14 @@ h1 span { color: var(--green); }
 .privacy { background: var(--deep); color: #f5fff5; padding-block: 54px; }
 .privacy-inner, .faq { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(25px, 6vw, 70px); }
 .privacy .text-link { color: #bdeccf; margin-top: 10px; }
+.privacy .text-link:hover { color: var(--deep); background: #bdeccf; border-color: var(--ink); }
 .privacy :focus-visible { outline-color: #ccefd6; }
 .privacy dl div { border-top: 1px solid #82b4a3; padding-block: 11px; }
 .privacy dt { font-weight: 750; margin-bottom: 4px; }
 .privacy dd { color: #d2e7df; }
 .faq-list { border-top: 1px solid var(--line); }
 details { border-bottom: 1px solid var(--line); }
-summary { cursor: pointer; min-height: 49px; padding: 11px 4px; font-weight: 700; }
+summary { cursor: pointer; min-height: 49px; padding: 11px 9px; font-weight: 700; }
 details p { padding: 0 4px 12px; }
 .final-cta { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 35px; background: var(--mint); border-radius: 12px; }
 .footer { min-height: 94px; }
@@ -109,7 +116,7 @@ details p { padding: 0 4px 12px; }
   .shell { width: calc(100% - 32px); }
   h1 br { display: initial; }
   .header-row { flex-wrap: wrap; gap: 0 12px; padding-top: 7px; }
-  .header-row nav { order: 1; flex-basis: 100%; gap: 4px 18px; font-size: 14px; }
+  .header-row nav { order: 1; flex-basis: 100%; gap: 4px; font-size: 14px; }
   .privacy-inner, .faq, .feature-grid, .start ol { grid-template-columns: 1fr; gap: 14px; }
   .app-body { grid-template-columns: 1fr; }
   .app-rail { display: none; }
@@ -119,4 +126,4 @@ details p { padding: 0 4px 12px; }
   .footer, .final-cta { flex-wrap: wrap; }
   .footer { gap: 0 16px; padding-block: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { a, summary { transition: none; } }
