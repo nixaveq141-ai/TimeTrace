@@ -71,6 +71,7 @@ public partial class MainWindow : Window
         ReadStartupRegistration();
         LoadExclusions();
         LoadModelSettings();
+        LoadReportSchedule();
         RefreshRecordingStatus();
         Loaded += (_, _) => RequestOverviewRefresh(force: true);
         IsVisibleChanged += (_, _) =>
@@ -95,6 +96,7 @@ public partial class MainWindow : Window
             }
 
             await TickSamplingAsync();
+            await TickReportScheduleAsync(DateTimeOffset.UtcNow);
             RequestOverviewRefresh();
         };
     }
@@ -120,6 +122,7 @@ public partial class MainWindow : Window
         InterruptCapture("正在退出，本次请求已取消。");
         (ModelSettingsPage.Content as ModelSettingsView)?.CancelRequests();
         reportPreviewView?.CloseView();
+        scheduledReportRequest?.Cancel();
         return Task.WhenAll(Recording.Stop(), overviewReadTask);
     }
 

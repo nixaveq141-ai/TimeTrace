@@ -23,7 +23,12 @@ public sealed class ReportTemplateFile(string path)
         catch (DirectoryNotFoundException) { return []; }
     }
 
-    public void Save(IReadOnlyList<CustomReportTemplate> templates)
+    public void Save(IReadOnlyList<CustomReportTemplate> templates) => ReportSettingsFile.Write(path, templates);
+}
+
+internal static class ReportSettingsFile
+{
+    internal static void Write<T>(string path, T value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
@@ -31,7 +36,7 @@ public sealed class ReportTemplateFile(string path)
         {
             using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
             {
-                JsonSerializer.Serialize(output, templates);
+                JsonSerializer.Serialize(output, value);
                 output.Flush(flushToDisk: true);
             }
             File.Move(temporary, path, overwrite: true);

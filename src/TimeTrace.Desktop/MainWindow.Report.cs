@@ -55,7 +55,7 @@ public partial class MainWindow
     {
         try
         {
-            reportHistoryView ??= new ReportHistoryView(History, () => reportPreviewView?.ActiveReportId,
+            reportHistoryView ??= new ReportHistoryView(History, () => reportPreviewView?.ActiveReportId ?? activeScheduledReportId,
                 item => ShowReportPreview(item), ShowReportSourceAsync);
             ReportHistoryPage.Content = reportHistoryView;
             reportHistoryView.Refresh();
