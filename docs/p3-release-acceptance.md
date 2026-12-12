@@ -4,13 +4,15 @@
 
 ## 构建安装包
 
-在仓库根目录使用与 `global.json` 匹配的 .NET SDK 和 Inno Setup 6.7 编译器。安装器按 Windows 用户安装，应用程序与用户数据使用不同目录。升级使用同一个安装标识。卸载默认保留记录、配置和凭据，用户可在交互卸载结束时打开数据目录。
+在仓库根目录使用与 `global.json` 匹配的 .NET SDK 和 Inno Setup 6.7 编译器。新版安装器要求管理员权限，默认安装到 Program Files。各 Windows 用户的历史、设置和凭据仍保存在各自的用户范围。卸载默认保留记录、配置和凭据。
 
 ```powershell
 ./tools/New-WindowsInstaller.ps1 -Version 0.1.1 -Compiler 'C:\Tools\Inno Setup 6\ISCC.exe'
 ```
 
 脚本输出安装包及 SHA-256。参见[快速上手](quick-start.md)和[隐私说明](privacy.md)。 [Inno Setup 下载](https://jrsoftware.org/isdl.php)
+
+签名构建需要在当前 Windows 用户证书存储中配置代码签名证书及其私钥，并安装 Windows SDK 的 SignTool。向构建脚本传入 `-SigningCertificateThumbprint` 和 `-SignTool` 路径。脚本会给安装包添加 SHA-256 Authenticode 签名和时间戳，验证通过后输出签名成品的 SHA-256。 [Microsoft SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-sign-a-file)
 
 ### GitHub 更新提醒
 

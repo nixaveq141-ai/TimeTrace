@@ -12,10 +12,10 @@
 AppId={{A4ABF6D7-C90A-49F8-A960-2BDFAF0782E5}
 AppName=TimeTrace
 AppVersion={#ReleaseVersion}
-DefaultDirName={localappdata}\Programs\TimeTrace
-PrivilegesRequired=lowest
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+DefaultDirName={autopf}\TimeTrace
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.22000
 DisableProgramGroupPage=yes
 SetupIconFile=..\src\TimeTrace.Desktop\Assets\TimeTrace.ico
@@ -39,7 +39,7 @@ Source: "..\docs\privacy.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Name: "{autoprograms}\TimeTrace"; Filename: "{app}\TimeTrace.Desktop.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\TimeTrace.Desktop.exe"; Description: "Open TimeTrace"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TimeTrace.Desktop.exe"; Description: "Open TimeTrace"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

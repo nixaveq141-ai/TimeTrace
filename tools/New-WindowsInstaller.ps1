@@ -3,6 +3,10 @@ param(
     [string]$Version = '0.1.0',
     [string]$DotNet = 'dotnet',
     [string]$Compiler = 'ISCC.exe',
+    [string]$SignTool = 'signtool.exe',
+    [ValidatePattern('^[0-9a-fA-F]{40}$')]
+    [string]$SigningCertificateThumbprint,
+    [uri]$TimestampServer = 'http://timestamp.digicert.com',
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$')]
     [string]$GitHubRepository = $env:GITHUB_REPOSITORY,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '../.dotnet-local/p3')
@@ -13,6 +17,13 @@ $project = Join-Path $PSScriptRoot '../src/TimeTrace.Desktop/TimeTrace.Desktop.c
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $publish = Join-Path $output "publish-$Version"
 $packages = Join-Path $output 'packages'
+if ($SigningCertificateThumbprint) {
+    $SignTool = (Get-Command $SignTool -CommandType Application -ErrorAction Stop).Source
+    $certificate = Get-Item -LiteralPath "Cert:/CurrentUser/My/$SigningCertificateThumbprint"
+    if (!$certificate.HasPrivateKey -or $certificate.NotAfter -le [DateTime]::Now) {
+        throw 'The signing certificate must have an accessible private key and be valid.'
+    }
+}
 # A fresh payload directory avoids carrying files from a previous publish into the installer.
 if (Test-Path -LiteralPath $publish) {
     throw "Publish directory already exists. Choose a new output directory: $publish"
@@ -28,4 +39,13 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with code $LASTEXITCODE"
 & $Compiler "/DReleaseVersion=$Version" "/DPublishDir=$publish" "/DPackageDir=$packages" (Join-Path $PSScriptRoot 'TimeTrace.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
 
-Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $packages "TimeTrace-$Version-win-x64-Setup.exe")
+$installer = Join-Path $packages "TimeTrace-$Version-win-x64-Setup.exe"
+if ($SigningCertificateThumbprint) {
+    & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr $TimestampServer.AbsoluteUri /td SHA256 $installer
+    if ($LASTEXITCODE -ne 0) { throw "SignTool sign exited with code $LASTEXITCODE" }
+
+    & $SignTool verify /pa /tw $installer
+    if ($LASTEXITCODE -ne 0) { throw "SignTool verify exited with code $LASTEXITCODE" }
+}
+
+Get-FileHash -Algorithm SHA256 -LiteralPath $installer
