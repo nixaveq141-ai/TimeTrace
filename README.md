@@ -1,58 +1,57 @@
 <div align="center">
-  <img src="docs/homepage/icon.png" width="112" height="112" alt="TimeTrace icon">
+  <img src="docs/homepage/icon.png" width="112" height="112" alt="TimeTrace 图标">
   <h1>TimeTrace</h1>
-  <p><strong>See where your time goes.</strong></p>
-  <p>Review your daily activity, see how you spend your time, and turn your records into editable daily, weekly, or monthly reports.</p>
+  <p><strong>看见时间的去向。</strong></p>
+  <p>记录每天做过的事，回看工作和学习的时间分布，<br>把自己的活动记录整理成可编辑的日报、周报和月报。</p>
   <p>
-    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/github/v/release/nixaveq141-ai/TimeTrace?label=Release&amp;color=0d655d" alt="Latest release"></a>
-    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/badge/Windows-11%20x64-0d655d" alt="Windows 11 x64"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0d655d" alt="MIT license"></a>
+    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/github/v/release/nixaveq141-ai/TimeTrace?label=Release&amp;color=0d655d" alt="最新正式版"></a>
+    <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/badge/Windows-11%20x64-0d655d" alt="支持 Windows 11 x64"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0d655d" alt="MIT 许可证"></a>
   </p>
-  <p>English · <a href="README.zh-CN.md">简体中文</a></p>
   <p>
-    <strong><a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">Download for Windows</a></strong>
-    · <a href="https://timetrace.puearill.top/">Website</a>
-    · <a href="docs/quick-start.md">Quick start (Chinese)</a>
-    · <a href="docs/privacy.md">Privacy (Chinese)</a>
+    <strong><a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 Windows 版</a></strong>
+    · <a href="https://timetrace.puearill.top/">访问官网</a>
+    · <a href="docs/quick-start.md">快速上手</a>
+    · <a href="docs/privacy.md">隐私说明</a>
   </p>
-  <img src="docs/images/timetrace-overview.png" width="900" alt="TimeTrace overview showing recording status, category durations, and activity counts">
-  <p>Today's overview with sample data</p>
+  <p><a href="README.en.md">English</a> · 简体中文</p>
+  <img src="docs/images/timetrace-overview.png" width="900" alt="TimeTrace 今日概览页面，显示记录状态、分类时长和活动条数">
+  <p>今日概览 · 示例数据</p>
 </div>
 
-## What TimeTrace does
+## TimeTrace 能做什么
 
-- **Review and organize activity.** Browse the timeline by date, add missing activities, correct categories, and update selected records in bulk.
-- **Understand your time.** See estimated time spent on work, study, leisure, and other activities, with unobserved time shown separately.
-- **Turn activity into reports.** Choose a date range and a built-in or custom template. Review the supporting records, edit the report, and export it to Markdown or TXT. Daily, weekly, and monthly reports can also run on a schedule.
-- **Control what gets captured.** Pick displays, weekdays, and hours. Exclude apps or websites. Back up and restore your activity and report history locally.
+- **回看活动**。按日期查看时间线，补录线下活动，修正自动识别的分类，也可批量整理选中的记录。
+- **了解时间分布**。按工作、学习、娱乐与生活等类别查看估算时长，以及未观察时段。
+- **整理成稿**。使用内置或自定义模板生成和编辑报告，核对活动依据，并导出 Markdown 或 TXT。日报、周报和月报也可定时生成。
+- **控制采集和数据**。选择显示器、星期和时段，排除应用或网站，也可在本机备份和恢复活动与报告。
 
-## Install
+## 安装
 
-Download `TimeTrace-<version>-win-x64-Setup.exe` from **Assets** on the latest release page. The installer requires Windows administrator approval. Once installed, open TimeTrace from the Start menu. [Latest release](https://github.com/nixaveq141-ai/TimeTrace/releases/latest)
+在下载页的 **Assets** 中选择 `TimeTrace-<版本>-win-x64-Setup.exe`。新版安装包需要通过 Windows 管理员授权。安装完成后，从 Windows 开始菜单打开 TimeTrace。
 
-## Get started
+## 第一次使用
 
-1. **Configure your models.** In Settings, configure screenshot recognition and report generation separately. Screenshot recognition requires a vision-capable model. You can use local Ollama or a custom cloud endpoint. Local setup reuses compatible installed models and tries mirrors when the official download is slow.
-2. **Start recording.** TimeTrace initially selects the displays it can detect. Start from Today's Overview and adjust the display selection or capture schedule in Settings.
-3. **Review the timeline.** Check activity categories and records awaiting confirmation. Add offline activities manually if you want them included.
-4. **Generate and export.** Select a date range, review the activities used as sources, and generate the report. Use Report History to edit or export it.
+1. **选模型。** 打开「设置 → 配置 AI 模型」，分别设置截图识别和报告生成。截图识别需要支持图片输入的模型。你可以一键配置本机 Ollama，也可以填写自定义云端接口。本机配置会复用兼容的已安装模型，缺少组件时优先从官方源下载，直连过慢会自动测速选镜像。
+2. **开始记录。** 首次运行默认选中当前可用的显示器。在「今日概览」点击「开始记录」。如需调整范围，可在「设置 → 定时采集设置」更改并保存。
+3. **回看和修正。** 在「活动时间线」按日期查看记录，修正分类、处理待确认项，也可以补录线下活动。
+4. **生成并导出。** 在「生成报告」选日报、周报、月报或自定义时段，核对活动依据后生成报告。在「报告历史」编辑标题和正文，或导出 Markdown 和 TXT。
 
-You can also skip model setup, add activities manually, and generate a local factual summary.
+如果想先体验报告功能，可以跳过模型设置，手动补录活动，再用「本地事实汇总」生成报告。
 
-## Capture and privacy
+## 采集与隐私
 
-- TimeTrace starts automatic capture after you start recording. Closing the main window leaves it in the system tray, where you can pause or exit.
-- Automatic capture checks the selected display containing the foreground window. Lock, sleep, idle, and exclusion rules can block a capture. Website filtering checks supported Chrome and Edge pages and skips captures when it cannot verify a known browser's domain. [Website exclusions (Chinese)](docs/p44-website-exclusions.md)
-- Screenshots are processed in memory. Activity and reports are stored locally. Local Ollama requests go to your local service. Custom cloud screenshot recognition and report generation require separate consent. [Privacy details (Chinese)](docs/privacy.md)
+- 只有开启记录后才会定时采集。关闭主窗口后，TimeTrace 会继续在托盘运行。想停止采集，可以从主窗口或托盘暂停记录，也可以从托盘退出。
+- 定时采集仅处理前台窗口所在的已选显示器。锁屏、睡眠或闲置期间会暂停。可在「设置 → 排除应用和网站」添加规则。Chrome 和 Edge 支持网站核验，已知浏览器无法确认域名时会跳过该次截图。 [网站排除说明](docs/p44-website-exclusions.md)
+- 截图在内存中处理，活动记录和报告保存在本机。使用本机 Ollama 时，识别请求发送至本机服务。配置自定义云端时，截图识别和报告生成需要分别授权。 [查看隐私说明](docs/privacy.md)
 
-## Update or uninstall
+## 更新与卸载
 
-TimeTrace checks for new releases at startup and from Settings. When an update is available, it shows release notes and a link to the release page. Exit TimeTrace from the tray before running a new installer.
+- **更新**。应用启动时会检查版本，发现新版会弹窗显示更新内容。也可在「设置 → 软件更新」手动检查。安装前从托盘退出旧版。
+- **卸载**。在 Windows「已安装的应用」中卸载 TimeTrace。卸载后保留历史和设置，便于重装后继续使用。
 
-Uninstall TimeTrace from Windows **Installed apps**. It keeps history and settings so they remain available if you reinstall.
+## 反馈与许可
 
-## Feedback and license
+遇到问题可以到 [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues) 提交反馈，请附上 TimeTrace 版本、Windows 版本和复现步骤，并去掉截图中的隐私信息。
 
-When reporting a problem, include your TimeTrace version, Windows version, and steps to reproduce it. Remove private information from screenshots. [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues)
-
-TimeTrace is released under the [MIT License](LICENSE).
+项目采用 [MIT 许可证](LICENSE)。
