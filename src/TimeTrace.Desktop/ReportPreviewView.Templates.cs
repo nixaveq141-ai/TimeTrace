@@ -19,11 +19,12 @@ public partial class ReportPreviewView
     private void LoadTemplates()
     {
         TemplateBase.ItemsSource = BuiltInTemplates;
+        BuiltInTemplateRows.ItemsSource = BuiltInTemplates;
         try { customTemplates = templateFile?.Read() ?? []; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             templateReadFailed = true;
-            TemplateActions.IsEnabled = false;
+            TemplateCatalog.IsEnabled = false;
             TemplateStatus.Text = "无法读取自定义模板。可以继续使用内置模板。";
         }
         TemplateManager.IsEnabled = templateFile is not null && retry is null;
@@ -32,16 +33,15 @@ public partial class ReportPreviewView
 
     private void RefreshTemplatePicker(Guid? selected = null)
     {
-        var options = BuiltInTemplates.Concat(customTemplates.Select(item => new TemplateOption(item.BaseTemplate, item.Name, item))).ToArray();
+        var previous = TemplatePicker.SelectedItem as TemplateOption;
+        var mine = customTemplates.Select(item => new TemplateOption(item.BaseTemplate, item.Name, item)).ToArray();
+        CustomTemplateRows.ItemsSource = mine;
+        TemplateEmptyState.Visibility = mine.Length == 0 && !templateReadFailed ? Visibility.Visible : Visibility.Collapsed;
+        var options = BuiltInTemplates.Concat(mine).ToArray();
         TemplatePicker.ItemsSource = options;
-        TemplatePicker.SelectedItem = options.FirstOrDefault(item => item.Custom?.Id == selected) ?? options[0];
-    }
-
-    private void TemplateChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (EditTemplateButton is null || DeleteTemplateButton is null) return;
-        EditTemplateButton.IsEnabled = DeleteTemplateButton.IsEnabled =
-            TemplatePicker.SelectedItem is TemplateOption { Custom: not null };
+        var requestedId = selected ?? previous?.Custom?.Id;
+        TemplatePicker.SelectedItem = mine.FirstOrDefault(item => item.Custom?.Id == requestedId)
+            ?? BuiltInTemplates[(int)(previous?.Value ?? ReportTemplate.Work)];
     }
 
     private void NewTemplateClicked(object sender, RoutedEventArgs args) =>
@@ -49,14 +49,14 @@ public partial class ReportPreviewView
 
     private void CopyTemplateClicked(object sender, RoutedEventArgs args)
     {
-        var item = (TemplateOption)TemplatePicker.SelectedItem;
+        if (sender is not FrameworkElement { DataContext: TemplateOption item }) return;
         var name = $"{item.Label[..Math.Min(item.Label.Length, 57)]} 副本";
         OpenTemplateEditor(item.Value, name, item.Custom?.Instructions ?? "");
     }
 
     private void EditTemplateClicked(object sender, RoutedEventArgs args)
     {
-        if (TemplatePicker.SelectedItem is TemplateOption { Custom: { } item })
+        if (sender is FrameworkElement { DataContext: TemplateOption { Custom: { } item } })
             OpenTemplateEditor(item.BaseTemplate, item.Name, item.Instructions, item.Id);
     }
 
@@ -67,7 +67,10 @@ public partial class ReportPreviewView
         TemplateBase.SelectedItem = BuiltInTemplates[(int)basis];
         TemplateInstructions.Text = instructions;
         TemplateStatus.Text = "";
+        TemplateEditorHeading.Text = id is null ? "新建模板" : "编辑模板";
+        TemplateCatalog.Visibility = Visibility.Collapsed;
         TemplateEditor.Visibility = Visibility.Visible;
+        TemplateScroll.ScrollToTop();
         TemplateName.Focus();
         TemplateName.SelectAll();
     }
@@ -98,13 +101,13 @@ public partial class ReportPreviewView
 
     private void DeleteTemplateClicked(object sender, RoutedEventArgs args)
     {
-        if (TemplatePicker.SelectedItem is not TemplateOption { Custom: { } selected } ||
+        if (sender is not FrameworkElement { DataContext: TemplateOption { Custom: { } selected } } ||
             !NoticeWindow.Confirm(Window.GetWindow(this), "删除模板", $"删除「{selected.Name}」？已生成的报告将保留。",
                 "删除模板", destructive: true))
             return;
         if (!SaveTemplates(customTemplates.Where(item => item.Id != selected.Id).ToArray(), null)) return;
         TemplateStatus.Text = "模板已删除。";
-        CloseTemplateEditor();
+        NewTemplateButton.Focus();
     }
 
     private bool SaveTemplates(IReadOnlyList<CustomReportTemplate> updated, Guid? selected)
@@ -126,6 +129,9 @@ public partial class ReportPreviewView
     private void CloseTemplateEditor()
     {
         TemplateEditor.Visibility = Visibility.Collapsed;
+        TemplateCatalog.Visibility = Visibility.Visible;
         editingTemplate = null;
+        TemplateScroll.ScrollToTop();
+        NewTemplateButton.Focus();
     }
 }

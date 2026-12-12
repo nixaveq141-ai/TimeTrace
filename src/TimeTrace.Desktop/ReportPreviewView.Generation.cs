@@ -199,5 +199,15 @@ public partial class ReportPreviewView
 
     internal static string CustomTemplateVersion(CustomReportTemplate template) => $"custom/{template.Id:N}/{template.Name}";
 
-    private sealed record TemplateOption(ReportTemplate Value, string Label, CustomReportTemplate? Custom = null);
+    private sealed record TemplateOption(ReportTemplate Value, string Label, CustomReportTemplate? Custom = null)
+    {
+        public string Description => Custom is { } custom
+            ? $"{ReportDraft.TemplateLabel(custom.BaseTemplate)}结构{(string.IsNullOrWhiteSpace(custom.Instructions) ? "" : " · 含固定 AI 要求")}"
+            : Value switch
+            {
+                ReportTemplate.Work => "整理观察到的工作事项和活动依据",
+                ReportTemplate.Study => "整理学习内容和课程练习",
+                _ => "按归属和动作汇总估算时长"
+            };
+    }
 }

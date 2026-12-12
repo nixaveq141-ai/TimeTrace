@@ -66,7 +66,7 @@
                 <WrapPanel x:Name="GenerationFields">
                     <StackPanel Orientation="Horizontal" Margin="0,0,8,4">
                         <Label Target="{Binding ElementName=TemplatePicker}" Content="模板" />
-                        <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" SelectionChanged="TemplateChanged" />
+                        <ComboBox x:Name="TemplatePicker" Width="160" DisplayMemberPath="Label" />
                     </StackPanel>
                     <Button x:Name="AiButton" Style="{StaticResource PrimaryButton}" Content="AI 生成" Padding="12,4" Margin="10,0,0,0" Click="GenerateAiClicked" IsEnabled="False" />
                     <Button x:Name="LocalButton" Content="本地事实汇总" Padding="12,4" Margin="8,0,0,0" Click="GenerateLocalClicked" IsEnabled="False" />
@@ -100,15 +100,59 @@
                          VerticalScrollBarVisibility="Auto" AutomationProperties.Name="报告正文" />
             </TabItem>
             <TabItem x:Name="TemplateManager" Header="管理报告模板">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <TabItem.Resources>
+                    <DataTemplate x:Key="TemplateCatalogRow">
+                        <Border Style="{StaticResource Surface}" Padding="10,8" Margin="0,0,0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource SecondaryText}"
+                                               TextWrapping="Wrap" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="EditRow" Content="编辑" Click="EditTemplateClicked" Margin="0,0,4,0"
+                                            AutomationProperties.Name="{Binding Label, StringFormat='编辑模板 {0}'}" />
+                                    <Button Content="复制" Click="CopyTemplateClicked"
+                                            AutomationProperties.Name="{Binding Label, StringFormat='复制模板 {0}'}" />
+                                    <Button x:Name="DeleteRow" Content="删除" Click="DeleteTemplateClicked" Margin="4,0,0,0"
+                                            AutomationProperties.Name="{Binding Label, StringFormat='删除模板 {0}'}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Custom}" Value="{x:Null}">
+                                <Setter TargetName="EditRow" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="DeleteRow" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </TabItem.Resources>
+                <ScrollViewer x:Name="TemplateScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="10">
-                        <WrapPanel x:Name="TemplateActions">
-                            <Button Content="新建模板" Margin="0,0,6,4" Click="NewTemplateClicked" />
-                            <Button x:Name="EditTemplateButton" Content="编辑所选" Margin="0,0,6,4" Click="EditTemplateClicked" IsEnabled="False" />
-                            <Button Content="复制所选" Margin="0,0,6,4" Click="CopyTemplateClicked" />
-                            <Button x:Name="DeleteTemplateButton" Content="删除所选" Margin="0,0,6,4" Click="DeleteTemplateClicked" IsEnabled="False" />
-                        </WrapPanel>
+                        <StackPanel x:Name="TemplateCatalog">
+                            <DockPanel Margin="0,0,0,10">
+                                <Button x:Name="NewTemplateButton" DockPanel.Dock="Right" Content="新建模板"
+                                        Style="{StaticResource PrimaryButton}" Click="NewTemplateClicked" Margin="8,0,0,0" />
+                                <TextBlock Text="报告模板" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Text="内置模板" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <ItemsControl x:Name="BuiltInTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
+                            <TextBlock Text="我的模板" FontWeight="SemiBold" Margin="0,10,0,6" />
+                            <ItemsControl x:Name="CustomTemplateRows" ItemTemplate="{StaticResource TemplateCatalogRow}" />
+                            <Border x:Name="TemplateEmptyState" Style="{StaticResource Surface}" Padding="12">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="还没有自定义模板" FontWeight="SemiBold" TextAlignment="Center" />
+                                    <TextBlock Text="新建模板，或复制内置模板后修改。" Style="{StaticResource SecondaryText}"
+                                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                         <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
+                            <TextBlock x:Name="TemplateEditorHeading" Style="{StaticResource SectionHeading}" Margin="0,0,0,8" />
                             <WrapPanel>
                                 <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
                                 <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
