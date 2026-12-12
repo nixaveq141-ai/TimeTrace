@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace TimeTrace.Desktop;
 
-internal sealed record AvailableRelease(Version Version, Uri Page);
+internal sealed record AvailableRelease(Version Version, Uri Page, string Notes);
 
 internal static class GitHubReleaseUpdates
 {
@@ -36,11 +36,13 @@ internal static class GitHubReleaseUpdates
         if (release.Assets?.Any(asset => asset.Name == name && asset.State == "uploaded") != true)
             throw new InvalidDataException("The Windows x64 installer is not attached.");
 
-        return new AvailableRelease(version, new Uri($"https://github.com/{repository}/releases/tag/{tag}"));
+        return new AvailableRelease(version, new Uri($"https://github.com/{repository}/releases/tag/{tag}"),
+            release.Body?.Trim() ?? "");
     }
 
     private sealed record Release(
         [property: JsonPropertyName("tag_name")] string? Tag,
+        string? Body,
         bool Draft,
         bool Prerelease,
         Asset[]? Assets);

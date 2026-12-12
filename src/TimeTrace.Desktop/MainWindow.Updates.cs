@@ -35,10 +35,11 @@ public partial class MainWindow
         try
         {
             availableUpdate = await GitHubReleaseUpdates.CheckAsync(updateClient, updateRepository, installedVersion);
-            var visibility = availableUpdate is null ? Visibility.Collapsed : Visibility.Visible;
-            UpdateNotice.Visibility = OpenUpdateButton.Visibility = visibility;
-            UpdateNoticeText.Text = availableUpdate is null ? "" : $"TimeTrace {availableUpdate.Version} 已发布";
-            UpdateStatusText.Text = availableUpdate is null ? "当前已是最新版本。" : UpdateNoticeText.Text;
+            OpenUpdateButton.Visibility = availableUpdate is null ? Visibility.Collapsed : Visibility.Visible;
+            UpdateStatusText.Text = availableUpdate is null ? "当前已是最新版本。" : $"TimeTrace {availableUpdate.Version} 已发布";
+            if (availableUpdate is { } release &&
+                NoticeWindow.ConfirmUpdate(this, installedVersion.ToString(3), release))
+                OpenUpdatePage(release);
         }
         catch (InvalidDataException)
         {
@@ -56,14 +57,18 @@ public partial class MainWindow
 
     private void OpenUpdatePage(object sender, RoutedEventArgs args)
     {
-        if (availableUpdate is null) return;
+        if (availableUpdate is { } release) OpenUpdatePage(release);
+    }
+
+    private void OpenUpdatePage(AvailableRelease release)
+    {
         try
         {
-            using var browser = Process.Start(new ProcessStartInfo(availableUpdate.Page.AbsoluteUri) { UseShellExecute = true });
+            using var browser = Process.Start(new ProcessStartInfo(release.Page.AbsoluteUri) { UseShellExecute = true });
         }
         catch (Win32Exception)
         {
-            NoticeWindow.Inform(this, "打开更新页面", $"请在浏览器打开 {availableUpdate.Page.AbsoluteUri}");
+            NoticeWindow.Inform(this, "打开更新页面", $"请在浏览器打开 {release.Page.AbsoluteUri}");
         }
     }
 }

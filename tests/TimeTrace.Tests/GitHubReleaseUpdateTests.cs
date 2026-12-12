@@ -20,7 +20,10 @@ public sealed class GitHubReleaseUpdateTests
         var release = await GitHubReleaseUpdates.CheckAsync(client, "demo/TimeTrace", new Version(0, 1, 1, 0));
         Assert.Equal(expected, release?.Version.ToString());
         if (expected is not null)
+        {
             Assert.Equal($"https://github.com/demo/TimeTrace/releases/tag/{tag}", release!.Page.AbsoluteUri);
+            Assert.Equal("修复历史记录\n- 改善导出", release.Notes);
+        }
     }
 
     [Theory]
@@ -51,7 +54,7 @@ public sealed class GitHubReleaseUpdateTests
             Assert.Equal("TimeTrace/0.1.1", request.Headers.UserAgent.ToString());
             var filename = installer ? $"TimeTrace-{tag.TrimStart('v')}-win-x64-Setup.exe" : "source.zip";
             var json = $$"""
-                {"tag_name":"{{tag}}","prerelease":{{(prerelease ? "true" : "false")}},
+                {"tag_name":"{{tag}}","body":"修复历史记录\n- 改善导出","prerelease":{{(prerelease ? "true" : "false")}},
                  "assets":[{"name":"{{filename}}","state":"uploaded","browser_download_url":"https://example.invalid/other.exe"}]}
                 """;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
