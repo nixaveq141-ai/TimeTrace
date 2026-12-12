@@ -1,4 +1,7 @@
 using TimeTrace.Core;
+using TimeTrace.Storage;
+using System.IO;
+using System.Text.Json;
 using Xunit;
 
 namespace TimeTrace.Tests;
@@ -6,6 +9,27 @@ namespace TimeTrace.Tests;
 public sealed class ReportScheduleTests
 {
     private static readonly DateTimeOffset Enabled = new(2026, 11, 1, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void LegacyPlanAndMultipleFrequenciesKeepIndependentRunMarkers()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"timetrace-schedule-{Guid.NewGuid():N}.json");
+        try
+        {
+            var now = new DateTimeOffset(2027, 2, 1, 10, 0, 0, TimeSpan.Zero);
+            var daily = Schedule(ReportPeriod.Day);
+            daily = daily with { LastRunId = daily.GetDue(now, TimeZoneInfo.Utc)!.Id };
+            File.WriteAllText(path, JsonSerializer.Serialize(daily));
+            var file = new ReportScheduleFile(path);
+            Assert.Equal(daily, Assert.Single(file.Read()));
+            file.Save([daily, Schedule(ReportPeriod.Week), Schedule(ReportPeriod.Month)]);
+            var plans = file.Read();
+            Assert.Equal(3, plans.Count);
+            Assert.Null(plans[0].GetDue(now, TimeZoneInfo.Utc));
+            Assert.Equal(2, plans.Skip(1).Select(plan => plan.GetDue(now, TimeZoneInfo.Utc)!.Id).Distinct().Count());
+        }
+        finally { File.Delete(path); }
+    }
 
     [Theory]
     [InlineData(ReportPeriod.Day, 2026, 12, 7, 2026, 12, 6)]

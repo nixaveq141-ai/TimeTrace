@@ -223,12 +223,12 @@
                     <StackPanel>
                         <CheckBox x:Name="ScheduleEnabled" Content="启用定时生成报告" Click="ScheduleEnabledClicked" />
                         <WrapPanel Margin="0,6,0,0">
-                            <Label Content="频率" Target="{Binding ElementName=SchedulePeriod}" />
-                            <ComboBox x:Name="SchedulePeriod" Width="170" Margin="0,0,10,4">
-                                <ComboBoxItem Content="每天生成昨天的日报" />
-                                <ComboBoxItem Content="每周一生成上周周报" />
-                                <ComboBoxItem Content="每月一日生成上月月报" />
-                            </ComboBox>
+                            <Label Content="频率（可多选）" Target="{Binding ElementName=ScheduleDaily}" />
+                            <CheckBox x:Name="ScheduleDaily" Content="日报（每天）" Margin="0,0,8,4" />
+                            <CheckBox x:Name="ScheduleWeekly" Content="周报（周一）" Margin="0,0,8,4" />
+                            <CheckBox x:Name="ScheduleMonthly" Content="月报（每月 1 日）" Margin="0,0,8,4" />
+                        </WrapPanel>
+                        <WrapPanel Margin="0,4,0,0">
                             <Label Content="本地时间" Target="{Binding ElementName=ScheduleTime}" />
                             <TextBox x:Name="ScheduleTime" Width="78" MaxLength="5" Margin="0,0,10,4"
                                      ToolTip="24 小时制，例如 09:00" />
@@ -238,7 +238,7 @@
                         <CheckBox x:Name="ScheduleAi" Content="使用已配置的 AI 模型成文" Margin="0,6,0,0"
                                   IsEnabled="{Binding IsChecked, ElementName=ScheduleEnabled}" />
                         <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="按设备本地时间运行，结果保存到报告历史。TimeTrace 关闭期间错过的任务，下次启动仅补最近一期。" />
+                                   Text="所选频率共用时间、模板和成文方式，结果保存到报告历史。TimeTrace 关闭期间错过的任务，下次启动每种频率仅补最近一期。" />
                         <Button Content="保存定时报告计划" Style="{StaticResource PrimaryButton}" Click="SaveReportScheduleClicked"
                                 HorizontalAlignment="Left" Margin="0,8,0,0" />
                         <TextBlock x:Name="ScheduleStatus" Style="{StaticResource InlineStatus}" TextWrapping="Wrap"

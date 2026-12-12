@@ -10,7 +10,7 @@ namespace TimeTrace.Desktop;
 public partial class MainWindow
 {
     private ReportScheduleFile? reportScheduleFile;
-    private ReportSchedule? reportSchedule;
+    private IReadOnlyList<ReportSchedule> reportSchedules = [];
     private CancellationTokenSource? scheduledReportRequest;
     private string? activeScheduledReportId;
     private DateTimeOffset scheduleCheckAfter;
@@ -18,13 +18,16 @@ public partial class MainWindow
     private void LoadReportSchedule()
     {
         reportScheduleFile = new ReportScheduleFile(Path.ChangeExtension(historyPath, ".report-schedule.json"));
-        try { reportSchedule = reportScheduleFile.Read(); }
+        try { reportSchedules = reportScheduleFile.Read(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             ScheduleStatus.Text = "无法读取定时报告计划。可以重新保存设置。";
         }
-        ScheduleEnabled.IsChecked = reportSchedule?.Enabled == true;
-        SchedulePeriod.SelectedIndex = (int)(reportSchedule?.Period ?? ReportPeriod.Day);
+        var reportSchedule = reportSchedules.FirstOrDefault();
+        ScheduleEnabled.IsChecked = reportSchedules.Any(schedule => schedule.Enabled);
+        ScheduleDaily.IsChecked = reportSchedules.Count == 0 || reportSchedules.Any(schedule => schedule.Period == ReportPeriod.Day);
+        ScheduleWeekly.IsChecked = reportSchedules.Any(schedule => schedule.Period == ReportPeriod.Week);
+        ScheduleMonthly.IsChecked = reportSchedules.Any(schedule => schedule.Period == ReportPeriod.Month);
         ScheduleTime.Text = (reportSchedule?.Time ?? new TimeOnly(9, 0)).ToString("HH:mm", CultureInfo.InvariantCulture);
         ScheduleAi.IsChecked = reportSchedule is { Enabled: true, UseAi: true };
     }
@@ -35,6 +38,7 @@ public partial class MainWindow
     private void OpenReportSchedule(object sender, RoutedEventArgs args)
     {
         var selected = ScheduleTemplate.SelectedItem as ScheduleTemplateOption;
+        var reportSchedule = reportSchedules.FirstOrDefault();
         var options = Enum.GetValues<ReportTemplate>().Select(template =>
             new ScheduleTemplateOption(template, ReportDraft.TemplateLabel(template), null)).ToList();
         try
@@ -71,36 +75,51 @@ public partial class MainWindow
         }
 
         var enabled = ScheduleEnabled.IsChecked == true;
-        var period = (ReportPeriod)SchedulePeriod.SelectedIndex;
+        var periods = new List<ReportPeriod>(3);
+        if (ScheduleDaily.IsChecked == true) periods.Add(ReportPeriod.Day);
+        if (ScheduleWeekly.IsChecked == true) periods.Add(ReportPeriod.Week);
+        if (ScheduleMonthly.IsChecked == true) periods.Add(ReportPeriod.Month);
+        if (enabled && periods.Count == 0)
+        {
+            ScheduleStatus.Text = "请至少选择一种报告频率。";
+            ScheduleDaily.Focus();
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
-        var since = enabled && reportSchedule is { Enabled: true } prior && prior.Period == period && prior.Time == time
-            ? prior.EnabledSince : now;
-        var schedule = new ReportSchedule(enabled, period, time, since, template.Template, template.Custom,
-            enabled && ScheduleAi.IsChecked == true, reportSchedule?.LastRunId);
-        if (!SaveReportSchedule(schedule)) return;
+        var schedules = periods.Select(period =>
+        {
+            var prior = reportSchedules.FirstOrDefault(item => item.Period == period);
+            var since = enabled && prior is { Enabled: true } && prior.Time == time ? prior.EnabledSince : now;
+            return new ReportSchedule(enabled, period, time, since, template.Template, template.Custom,
+                enabled && ScheduleAi.IsChecked == true, prior?.LastRunId);
+        }).ToArray();
+        if (!SaveReportSchedules(schedules)) return;
         scheduleCheckAfter = default;
         ScheduleStatus.Text = enabled ? "计划已保存。" : "定时生成已关闭。";
     }
 
-    private bool SaveReportSchedule(ReportSchedule schedule)
+    private bool SaveReportSchedules(IReadOnlyList<ReportSchedule> schedules)
     {
-        try { reportScheduleFile!.Save(schedule); }
+        try { reportScheduleFile!.Save(schedules); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             ScheduleStatus.Text = "无法保存定时报告计划，请重试。";
             return false;
         }
-        reportSchedule = schedule;
+        reportSchedules = schedules;
         return true;
     }
 
     private async Task TickReportScheduleAsync(DateTimeOffset now)
     {
         if (scheduledReportRequest is not null || reportPreviewView?.IsGenerating == true ||
-            reportSchedule is not { Enabled: true } schedule || now < scheduleCheckAfter)
+            now < scheduleCheckAfter)
             return;
         var zone = TimeZoneInfo.Local;
-        if (schedule.GetDue(now, zone) is not { } due) return;
+        var (schedule, pending) = reportSchedules.Select(item => (item, item.GetDue(now, zone)))
+            .FirstOrDefault(item => item.Item2 is not null);
+        if (pending is not { } due) return;
 
         scheduleCheckAfter = now.AddSeconds(20);
         using var request = new CancellationTokenSource();
@@ -115,7 +134,7 @@ public partial class MainWindow
             history = History;
             var preview = await Task.Run(() => history.GetReportPreview(due.Range, includePending: false), token);
             token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(reportSchedule, schedule)) return;
+            if (!reportSchedules.Any(item => ReferenceEquals(item, schedule))) return;
             var custom = schedule.CustomTemplate;
             var selection = new ReportSelection(schedule.Period, null, null, null, false) { CustomTemplate = custom };
             var date = TimeZoneInfo.ConvertTime(due.Range.Start, zone);
@@ -128,8 +147,14 @@ public partial class MainWindow
                 Title = $"{title} · {date:yyyy-MM-dd} · 定时"
             };
             began = await Task.Run(() => history.TryBeginReport(report, attempt, now, preview.Evidence), token);
-            if (ReferenceEquals(reportSchedule, schedule))
-                SaveReportSchedule(schedule with { LastRunId = due.Id });
+            if (reportSchedules.Any(item => ReferenceEquals(item, schedule)))
+            {
+                var marked = reportSchedules.Select(item => ReferenceEquals(item, schedule)
+                    ? item with { LastRunId = due.Id } : item).ToArray();
+                // The report row already protects against duplicate generation after restart.
+                if (!SaveReportSchedules(marked)) reportSchedules = marked;
+                scheduleCheckAfter = default;
+            }
             if (!began) return;
             ScheduleStatus.Text = "正在生成定时报告…";
             reportHistoryView?.Refresh();
