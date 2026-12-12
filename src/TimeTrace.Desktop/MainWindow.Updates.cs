@@ -36,7 +36,7 @@ public partial class MainWindow
         {
             availableUpdate = await GitHubReleaseUpdates.CheckAsync(updateClient, updateRepository, installedVersion);
             OpenUpdateButton.Visibility = availableUpdate is null ? Visibility.Collapsed : Visibility.Visible;
-            UpdateStatusText.Text = availableUpdate is null ? "当前已是最新版本。" : $"TimeTrace {availableUpdate.Version} 已发布";
+            UpdateStatusText.Text = availableUpdate is null ? "未发现可用更新。" : $"TimeTrace {availableUpdate.Version} 已发布";
             if (availableUpdate is { } release &&
                 NoticeWindow.ConfirmUpdate(this, installedVersion.ToString(3), release))
                 OpenUpdatePage(release);

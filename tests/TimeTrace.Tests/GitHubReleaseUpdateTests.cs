@@ -46,6 +46,44 @@ public sealed class GitHubReleaseUpdateTests
     public void AcceptsOnlyRepositorySlugs(string? input, bool expected) =>
         Assert.Equal(expected, GitHubReleaseUpdates.IsRepository(input));
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task TriesWebsiteThenGitHubThenMirrors(int workingSource)
+    {
+        string[] hosts = ["timetrace.puearill.top", "api.github.com", "cdn.jsdelivr.net", "fastly.jsdelivr.net", "gcore.jsdelivr.net"];
+        using var handler = new FallbackHandler(workingSource);
+        using var client = new HttpClient(handler);
+        var release = await GitHubReleaseUpdates.CheckAsync(client, "nixaveq141-ai/TimeTrace", new Version(0, 1, 2, 0));
+
+        Assert.Equal(hosts.Take(workingSource + 1), handler.RequestedHosts);
+        Assert.Equal("镜像更新说明", release?.Notes);
+        Assert.Equal("https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.3", release?.Page.AbsoluteUri);
+    }
+
+    private sealed class FallbackHandler(int workingSource) : HttpMessageHandler
+    {
+        internal List<string> RequestedHosts { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var attempt = RequestedHosts.Count;
+            RequestedHosts.Add(request.RequestUri!.Host);
+            if (attempt != workingSource)
+            {
+                if (attempt == 0) throw new TaskCanceledException("Simulated timeout");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {"tag_name":"v0.1.3","body":"镜像更新说明","assets":[{"name":"TimeTrace-0.1.3-win-x64-Setup.exe","state":"uploaded"}]}
+                    """, Encoding.UTF8, "application/json")
+            });
+        }
+    }
+
     private sealed class ReleaseHandler(string tag, bool installer = true, bool prerelease = false) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

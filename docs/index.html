@@ -7,6 +7,7 @@
   <title>TimeTrace · 看见时间的去向</title>
   <link rel="icon" href="homepage/icon.png" type="image/png">
   <link rel="stylesheet" href="homepage/site.css">
+  <script src="homepage/updates.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -14,7 +15,7 @@
     <div class="shell header-row">
       <a class="brand" href="./"><img src="homepage/icon.png" width="36" height="36" alt="">TimeTrace</a>
       <nav aria-label="页面导航">
-        <a href="#features">功能</a><a href="#start">上手</a><a href="#privacy">隐私</a><a href="#faq">常见问题</a>
+        <a href="#features">功能</a><a href="#start">上手</a><a href="#privacy">隐私</a><a href="#updates">版本</a><a href="#faq">常见问题</a>
       </nav>
       <a class="header-download" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 <span aria-hidden="true">↗</span></a>
     </div>
@@ -85,6 +86,18 @@
           <div><dt>记录和报告保存在本机</dt><dd>截图在内存中处理。你可以从托盘暂停采集，也可以在设置中排除敏感应用。</dd></div>
           <div><dt>支持本机模型</dt><dd>使用本机 Ollama 时，识别请求发送至本机服务。选择自定义云端时，截图识别和报告生成需要分别授权。</dd></div>
         </dl>
+      </div>
+    </section>
+
+    <section id="updates" class="shell section">
+      <div class="section-heading">
+        <h2>版本与更新说明</h2>
+        <p id="published-version" aria-live="polite">查看当前发布版本及更新内容。</p>
+      </div>
+      <pre id="release-notes" hidden></pre>
+      <div class="actions">
+        <button id="check-release" class="button secondary" type="button" hidden>检查发布版本</button>
+        <a id="release-page" class="button primary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 

@@ -16,13 +16,16 @@
 body { margin: 0; line-height: 1.65; }
 h1, h2, h3, p, figure, dl, dd { margin: 0; }
 a { color: inherit; text-decoration: none; }
-a, summary {
+a, summary, button {
   border: 1px solid transparent;
   border-radius: 8px;
   transition: background-color .16s ease, border-color .16s ease;
 }
-a:hover, summary:hover { border-color: var(--deep); background: var(--mint); }
-a:focus-visible, summary:focus-visible { outline: 3px solid #a55421; outline-offset: 4px; }
+a:hover, summary:hover, button:hover:not(:disabled) { border-color: var(--deep); background: var(--mint); }
+a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid #a55421; outline-offset: 4px; }
+button { font: inherit; color: inherit; background: transparent; cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+[hidden] { display: none !important; }
 img { display: block; }
 [id] { scroll-margin-top: 24px; }
 .shell { width: min(1160px, calc(100% - 80px)); margin-inline: auto; }
@@ -80,6 +83,7 @@ h1 span { color: var(--green); }
 .section-heading { margin-bottom: 23px; }
 .section-heading h2, .privacy h2, .final-cta h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.22; letter-spacing: -.045em; }
 .section-heading p { margin-top: 10px; color: var(--muted); }
+#release-notes { margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: white; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .feature-grid, .start ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .feature { border: 1px solid var(--line); background: #fff; padding: 23px; border-radius: 10px; }
 .feature-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--mint); color: var(--green); font-size: 22px; font-weight: 650; }
@@ -126,4 +130,4 @@ details p { padding: 0 4px 12px; }
   .footer, .final-cta { flex-wrap: wrap; }
   .footer { gap: 0 16px; padding-block: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { a, summary { transition: none; } }
+@media (prefers-reduced-motion: reduce) { a, summary, button { transition: none; } }

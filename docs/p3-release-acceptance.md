@@ -24,6 +24,10 @@
 
 发布正式 Release，标签使用 `v0.1.2`，上传 `TimeTrace-0.1.2-win-x64-Setup.exe`。标签、构建版本和附件文件名必须对应。应用只检查指定仓库的最新正式版。发现较新的 Windows x64 安装包后，弹窗显示版本号和 Release 正文，点击「前往发布页更新」打开该版本的官方页面。安装由用户发起。构建未指定仓库时，「软件更新」显示未配置。 [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
+正式仓库的版本检测依次使用 TimeTrace 官网、GitHub API、jsDelivr 默认节点、Fastly 节点和 Gcore 节点。每个来源最多尝试 4 秒。官网没有更高版本时会继续向 GitHub 核对，防止静态公告落后；GitHub 故障时再尝试 CDN。更新按钮始终指向该版本的 GitHub Release。
+
+每次发布正式 Release 并确认安装包已上传后，更新 [官网版本清单](homepage/update.json) 的 `tag_name`、`body` 和 `assets`，再推送到 `main`。Cloudflare Pages 构建会复制 `docs/homepage/`，网页更新区与客户端使用同一份文件。CDN 的清单可能因缓存稍晚更新。
+
 已验证构建可嵌入版本及仓库配置，模拟 Release 返回时只接受有对应安装包的较新正式版本。Release 构建、153 项 xUnit 及 WPF 冒烟通过。2026-12-11 发布 v0.1.2，匿名访问最新正式 Release 接口可读到安装包，公开下载链接返回 HTTP 200。已有 0.1.2 客户端的真实更新提示随下一正式版复验。 [v0.1.2 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.2)
 
 已构建 0.1.2 自包含安装包，隔离目录中从 0.1.1 升级后核对了随包 MIT 许可证、正式 GitHub 仓库元数据、WPF 冒烟和卸载。安装包 SHA-256 为 `35E4D1088813F0539A8DDC7A9801AE86D450CC4A5EFF12E74684EFC82B5D3426`。
