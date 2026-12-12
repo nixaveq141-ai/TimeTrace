@@ -23,10 +23,10 @@ public partial class ReportPreviewView
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             templateReadFailed = true;
-            TemplateManager.IsExpanded = true;
+            TemplateActions.IsEnabled = false;
             TemplateStatus.Text = "无法读取自定义模板。可以继续使用内置模板。";
         }
-        TemplateManager.IsEnabled = templateFile is not null && retry is null && !templateReadFailed;
+        TemplateManager.IsEnabled = templateFile is not null && retry is null;
         RefreshTemplatePicker();
     }
 

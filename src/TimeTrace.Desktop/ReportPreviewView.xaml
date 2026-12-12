@@ -73,39 +73,6 @@
                     <Button x:Name="CancelGeneration" Content="取消生成" Padding="12,4" Margin="8,0,0,0"
                             Visibility="Collapsed" Click="CancelGenerationClicked" />
                 </WrapPanel>
-                <Expander x:Name="TemplateManager" Header="管理报告模板" Margin="0,4,0,0">
-                    <StackPanel Margin="0,4,0,4">
-                        <WrapPanel>
-                            <Button Content="新建模板" Margin="0,0,6,4" Click="NewTemplateClicked" />
-                            <Button x:Name="EditTemplateButton" Content="编辑所选" Margin="0,0,6,4" Click="EditTemplateClicked" IsEnabled="False" />
-                            <Button Content="复制所选" Margin="0,0,6,4" Click="CopyTemplateClicked" />
-                            <Button x:Name="DeleteTemplateButton" Content="删除所选" Margin="0,0,6,4" Click="DeleteTemplateClicked" IsEnabled="False" />
-                        </WrapPanel>
-                        <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
-                            <WrapPanel>
-                                <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
-                                <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
-                                <Label Content="基础结构" Target="{Binding ElementName=TemplateBase}" />
-                                <ComboBox x:Name="TemplateBase" Width="110" DisplayMemberPath="Label" Margin="0,0,0,4" />
-                            </WrapPanel>
-                            <Label Content="固定 AI 要求（选填）" Target="{Binding ElementName=TemplateInstructions}" />
-                            <TextBox x:Name="TemplateInstructions" Height="56" MaxLength="1000" TextWrapping="Wrap"
-                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
-                            <WrapPanel Margin="0,6,0,0">
-                                <Button Content="保存模板" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="SaveTemplateClicked" />
-                                <Button Content="取消编辑" Click="CancelTemplateClicked" />
-                            </WrapPanel>
-                        </StackPanel>
-                        <TextBlock x:Name="TemplateStatus" Style="{StaticResource InlineStatus}"
-                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Expander>
-                <Expander Header="本次 AI 补充要求（选填）" Margin="0,4,0,0">
-                    <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap"
-                             MaxHeight="72" VerticalScrollBarVisibility="Auto"
-                             AutomationProperties.Name="本次 AI 补充要求"
-                             ToolTip="例如优先呈现课程练习，或将同主题记录放在一起。" />
-                </Expander>
                 <TextBlock x:Name="GenerationStatus" Margin="0,6,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </Border>
@@ -131,6 +98,43 @@
             <TabItem x:Name="ResultTab" Header="本次报告" IsEnabled="False">
                 <TextBox x:Name="ReportText" IsReadOnly="True" TextWrapping="Wrap" Padding="10"
                          VerticalScrollBarVisibility="Auto" AutomationProperties.Name="报告正文" />
+            </TabItem>
+            <TabItem x:Name="TemplateManager" Header="管理报告模板">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <WrapPanel x:Name="TemplateActions">
+                            <Button Content="新建模板" Margin="0,0,6,4" Click="NewTemplateClicked" />
+                            <Button x:Name="EditTemplateButton" Content="编辑所选" Margin="0,0,6,4" Click="EditTemplateClicked" IsEnabled="False" />
+                            <Button Content="复制所选" Margin="0,0,6,4" Click="CopyTemplateClicked" />
+                            <Button x:Name="DeleteTemplateButton" Content="删除所选" Margin="0,0,6,4" Click="DeleteTemplateClicked" IsEnabled="False" />
+                        </WrapPanel>
+                        <StackPanel x:Name="TemplateEditor" Visibility="Collapsed">
+                            <WrapPanel>
+                                <Label Content="模板名称" Target="{Binding ElementName=TemplateName}" />
+                                <TextBox x:Name="TemplateName" Width="175" MaxLength="60" Margin="0,0,6,4" />
+                                <Label Content="基础结构" Target="{Binding ElementName=TemplateBase}" />
+                                <ComboBox x:Name="TemplateBase" Width="110" DisplayMemberPath="Label" Margin="0,0,0,4" />
+                            </WrapPanel>
+                            <Label Content="固定 AI 要求（选填）" Target="{Binding ElementName=TemplateInstructions}" />
+                            <TextBox x:Name="TemplateInstructions" Height="56" MaxLength="1000" TextWrapping="Wrap"
+                                     AcceptsReturn="True" VerticalScrollBarVisibility="Auto" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="保存模板" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="SaveTemplateClicked" />
+                                <Button Content="取消编辑" Click="CancelTemplateClicked" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="TemplateStatus" Style="{StaticResource InlineStatus}"
+                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="RequirementsTab" Header="本次 AI 补充要求">
+                <DockPanel Margin="10">
+                    <Label DockPanel.Dock="Top" Content="补充要求（选填）" Target="{Binding ElementName=Requirements}" />
+                    <TextBox x:Name="Requirements" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次 AI 补充要求"
+                             ToolTip="例如优先呈现课程练习，或将同主题记录放在一起。" />
+                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>
