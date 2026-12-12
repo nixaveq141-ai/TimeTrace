@@ -1,11 +1,11 @@
 {
-  "tag_name": "v0.1.5",
-  "body": "- 双击安装包时由 Windows 请求管理员授权。\n- 升级时默认沿用已登记的安装目录，也能识别其他固定磁盘上的常规安装目录。",
+  "tag_name": "v0.2.0",
+  "body": "- 支持自定义报告模板和定时生成日报、周报、月报。\n- 新增按星期和时段的计划采集，以及 Chrome、Edge 网站排除。\n- 活动时间线支持批量修改，活动与报告可在本地备份和恢复。\n- 重组报告页和模板管理，并调整主窗口默认尺寸。",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "TimeTrace-0.1.5-win-x64-Setup.exe",
+      "name": "TimeTrace-0.2.0-win-x64-Setup.exe",
       "state": "uploaded"
     }
   ]
