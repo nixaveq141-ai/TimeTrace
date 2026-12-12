@@ -40,6 +40,21 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with code $LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
 
 $installer = Join-Path $packages "TimeTrace-$Version-win-x64-Setup.exe"
+# Inno elevates its inner setup process, but Windows Explorer reads the outer loader manifest.
+# Use the reserved spaces in its manifest to keep the PE resource and Inno overlay offsets intact.
+$bytes = [IO.File]::ReadAllBytes($installer)
+$encoding = [Text.Encoding]::GetEncoding(28591)
+$loader = $encoding.GetString($bytes)
+$manifestLevel = [regex]::Matches($loader, '<requestedExecutionLevel level="asInvoker" {12,}(?=uiAccess="false")')
+if ($manifestLevel.Count -ne 1) {
+    throw 'Cannot uniquely locate the padded Inno Setup loader manifest; the installer was not signed.'
+}
+$match = $manifestLevel[0]
+$requiredLevel = '<requestedExecutionLevel level="requireAdministrator"'
+$replacement = $encoding.GetBytes($requiredLevel.PadRight($match.Length))
+[Array]::Copy($replacement, 0, $bytes, $match.Index, $replacement.Length)
+[IO.File]::WriteAllBytes($installer, $bytes)
+
 if ($SigningCertificateThumbprint) {
     & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr $TimestampServer.AbsoluteUri /td SHA256 $installer
     if ($LASTEXITCODE -ne 0) { throw "SignTool sign exited with code $LASTEXITCODE" }
