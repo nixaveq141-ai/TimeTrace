@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Resource Include="$(ApplicationIcon)" />
+    <EmbeddedResource Include="Assets/Gemma3-4b.manifest.json" LogicalName="TimeTrace.Gemma3-4b.manifest.json" />
     <InternalsVisibleTo Include="TimeTrace.Tests" />
     <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" Condition="'$(GitHubRepository)' != ''" />
   </ItemGroup>

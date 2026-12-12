@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
-using System.Net.Http.Json;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -20,10 +19,10 @@ internal sealed class ManagedOllama : IDisposable
     private const string Version = "0.40.21";
     private readonly string root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TimeTrace", "Ollama");
-    private readonly HttpClient client = new(new HttpClientHandler
+    private readonly HttpClient downloadClient = new(new HttpClientHandler { UseCookies = false })
     {
-        UseProxy = false, AllowAutoRedirect = false, UseCookies = false
-    });
+        Timeout = Timeout.InfiniteTimeSpan
+    };
     private readonly SemaphoreSlim gate = new(1);
     private Process? server;
     private bool disposed;
@@ -52,9 +51,10 @@ internal sealed class ManagedOllama : IDisposable
         await gate.WaitAsync(token);
         try
         {
-            await StartAsync(RequireRuntime(), token);
+            var runtime = RequireRuntime();
+            await StartAsync(runtime, token);
             using var connection = new ModelConnectionTest();
-            await ResolveModelAsync(connection, task, progress, token);
+            await ResolveModelAsync(connection, runtime.Models, task, progress, token);
         }
         finally
         {
@@ -72,7 +72,7 @@ internal sealed class ManagedOllama : IDisposable
             var runtime = FindRuntime() ?? await DownloadRuntimeAsync(progress, token);
             await StartAsync(runtime, token);
             using var connection = new ModelConnectionTest();
-            var selected = await ResolveModelAsync(connection, task, progress, token);
+            var selected = await ResolveModelAsync(connection, runtime.Models, task, progress, token);
 
             progress.Report($"正在用示例数据测试 {selected}…");
             var profile = new ModelProfile(ModelProvider.Ollama, Address, selected,
@@ -91,7 +91,7 @@ internal sealed class ManagedOllama : IDisposable
         }
     }
 
-    private async Task<string> ResolveModelAsync(ModelConnectionTest connection, ModelTask task,
+    private async Task<string> ResolveModelAsync(ModelConnectionTest connection, string models, ModelTask task,
         IProgress<string> progress, CancellationToken token)
     {
         var installed = await connection.ListInstalledAsync(Address, token);
@@ -100,8 +100,9 @@ internal sealed class ManagedOllama : IDisposable
         if (selected is not null) return selected;
 
         progress.Report($"正在下载 {Model}（约 3.35 GB）…");
-        await PullModelAsync(progress, token);
-        return Model;
+        var tag = installed.Contains(Model, StringComparer.OrdinalIgnoreCase) ? "4b-timetrace" : "4b";
+        await DownloadModelAsync(models, tag, progress, token);
+        return $"gemma3:{tag}";
     }
 
     internal async Task EnsureRunningAsync(ModelProfile profile, CancellationToken token)
@@ -173,40 +174,15 @@ internal sealed class ManagedOllama : IDisposable
         Directory.CreateDirectory(staging);
         try
         {
-            using var download = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
             var url = $"https://github.com/ollama/ollama/releases/download/v{Version}/ollama-windows-{arch}.zip";
-            using var response = await download.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
-            response.EnsureSuccessStatusCode();
-            var length = response.Content.Headers.ContentLength;
+            var mirrors = new[] { "ghfast.top", "ghproxy.net", "gh-proxy.com", "gh.llkk.cc" }
+                .Select(host => new Uri($"https://{host}/{url}")).ToArray();
             var archive = Path.Combine(staging, "ollama.zip");
-            await using (var input = await response.Content.ReadAsStreamAsync(token))
-            await using (var output = File.Create(archive))
-            {
-                var buffer = new byte[128 * 1024];
-                int count;
-                long received = 0;
-                var lastUpdate = Stopwatch.StartNew();
-                progress.Report(length is > 0 ? $"正在下载 Ollama（{length.Value / 1e9:F2} GB）…" : "正在下载 Ollama…");
-                while ((count = await input.ReadAsync(buffer, token)) != 0)
-                {
-                    await output.WriteAsync(buffer.AsMemory(0, count), token);
-                    received += count;
-                    if (length is > 0 && lastUpdate.ElapsedMilliseconds >= 250)
-                    {
-                        progress.Report($"正在下载 Ollama… {received / (double)length.Value:P0}");
-                        lastUpdate.Restart();
-                    }
-                }
-            }
+            await new OllamaDownload(downloadClient).FetchAsync(new Uri(url), mirrors, archive, checksum,
+                size: null, "Ollama", progress, token);
 
-            progress.Report("正在验证并解压 Ollama…");
+            progress.Report("正在解压 Ollama…");
             var extracted = Path.Combine(staging, "runtime");
-            await using (var stream = File.OpenRead(archive))
-            {
-                var actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, token));
-                if (!actual.Equals(checksum, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Ollama 下载校验失败，请重试。");
-            }
             await Task.Run(() => ZipFile.ExtractToDirectory(archive, extracted), token);
             token.ThrowIfCancellationRequested();
             if (!File.Exists(Path.Combine(extracted, "ollama.exe")))
@@ -276,31 +252,55 @@ internal sealed class ManagedOllama : IDisposable
         }
     }
 
-    private async Task PullModelAsync(IProgress<string> progress, CancellationToken token)
+    private async Task DownloadModelAsync(string models, string tag, IProgress<string> progress, CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Address}/api/pull")
+        // The bundled official manifest fixes the digest and size of every layer, including the vision projector.
+        using var resource = typeof(ManagedOllama).Assembly.GetManifestResourceStream("TimeTrace.Gemma3-4b.manifest.json")!;
+        using var manifestBytes = new MemoryStream();
+        await resource.CopyToAsync(manifestBytes, token);
+        var manifest = manifestBytes.ToArray();
+        using var document = JsonDocument.Parse(manifest);
+        var definition = document.RootElement;
+        var blobs = Directory.CreateDirectory(Path.Combine(models, "blobs")).FullName;
+        var staging = Directory.CreateDirectory(Path.Combine(models, $"timetrace-download-{Guid.NewGuid():N}")).FullName;
+        var downloader = new OllamaDownload(downloadClient);
+        var hosts = new[] { "registry.ollama.com", "ollama.com", "ollama.ac.cn", "ollama.com.tw" };
+        try
         {
-            Content = JsonContent.Create(new { model = Model, stream = true })
-        };
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        response.EnsureSuccessStatusCode();
-        await using var body = await response.Content.ReadAsStreamAsync(token);
-        using var reader = new StreamReader(body);
-        var lastUpdate = Stopwatch.StartNew();
-        while (await reader.ReadLineAsync(token) is { } line)
-        {
-            using var message = JsonDocument.Parse(line);
-            var state = message.RootElement;
-            if (state.TryGetProperty("error", out _)) break;
-            if (state.TryGetProperty("status", out var status) && status.GetString() == "success") return;
-            if (lastUpdate.ElapsedMilliseconds >= 250 && state.TryGetProperty("completed", out var complete) &&
-                state.TryGetProperty("total", out var total) && total.GetInt64() > 0)
+            foreach (var layer in definition.GetProperty("layers").EnumerateArray().Prepend(definition.GetProperty("config")))
             {
-                progress.Report($"正在下载 {Model}… {complete.GetInt64() / (double)total.GetInt64():P0}");
-                lastUpdate.Restart();
+                var digest = layer.GetProperty("digest").GetString()!;
+                var checksum = digest["sha256:".Length..];
+                var size = layer.GetProperty("size").GetInt64();
+                var filename = $"sha256-{checksum}";
+                var target = Path.Combine(blobs, filename);
+                if (File.Exists(target) && new FileInfo(target).Length == size)
+                {
+                    await using var existing = File.OpenRead(target);
+                    if (Convert.ToHexString(await SHA256.HashDataAsync(existing, token))
+                        .Equals(checksum, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                }
+
+                var route = $"/v2/library/gemma3/blobs/{digest}";
+                var partial = Path.Combine(staging, filename);
+                await downloader.FetchAsync(new Uri($"https://registry.ollama.ai{route}"),
+                    hosts.Select(host => new Uri($"https://{host}{route}")).ToArray(), partial, checksum,
+                    size, Model, progress, token);
+                File.Move(partial, target, overwrite: true);
             }
+
+            var manifestDirectory = Directory.CreateDirectory(Path.Combine(models, "manifests",
+                "registry.ollama.ai", "library", "gemma3")).FullName;
+            var stagedManifest = Path.Combine(staging, "manifest");
+            await File.WriteAllBytesAsync(stagedManifest, manifest, token);
+            token.ThrowIfCancellationRequested();
+            File.Move(stagedManifest, Path.Combine(manifestDirectory, tag), overwrite: true);
         }
-        throw new IOException("模型未下载完成，请检查网络和磁盘空间后重试。");
+        finally
+        {
+            Directory.Delete(staging, recursive: true);
+        }
     }
 
     private void Stop()
@@ -321,7 +321,7 @@ internal sealed class ManagedOllama : IDisposable
     {
         disposed = true;
         Stop();
-        client.Dispose();
+        downloadClient.Dispose();
     }
 
     private sealed record Runtime(string Executable, string Models);
