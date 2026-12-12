@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializeUpdates();
         recordingPreferences = LoadRecordingPreferences();
+        InitializeSamplingDisplays();
         Recording = new CaptureSession(recordingPreferences.InitialState);
         Recording.Changed += RefreshRecordingStatus;
         RestoreRecording.IsChecked = recordingPreferences.RestoreState;
@@ -147,7 +148,7 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             StartupStatus.Text = "无法读取启动偏好，本次从记录未开启状态启动。";
-            return new RecordingPreferences();
+            return new RecordingPreferences(DisplayIds: []);
         }
     }
 

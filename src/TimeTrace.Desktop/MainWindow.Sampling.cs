@@ -11,9 +11,31 @@ public partial class MainWindow
     private readonly SamplingSchedule samplingSchedule = new();
     private bool displaySettingsNeedRefresh;
 
+    private void InitializeSamplingDisplays()
+    {
+        if (recordingPreferences.DisplayIds is not null) return;
+
+        var displayIds = ListAvailableSamplingDisplays().Select(target => target.DisplayId!).ToArray();
+        if (displayIds.Length == 0) return;
+
+        recordingPreferences = recordingPreferences with
+        {
+            DisplayIds = displayIds, CloudConsent = null, CloudContextConfirmed = false
+        };
+        SaveRecordingPreferences(recordingPreferences);
+    }
+
+    private static IReadOnlyList<CaptureTarget> ListAvailableSamplingDisplays()
+    {
+        var displays = CaptureTargets.ListDisplays();
+        return CaptureTargets.SelectDisplays(displays, displays.Select(target => target.DisplayId).OfType<string>());
+    }
+
     private async Task TickSamplingAsync()
     {
         var now = Environment.TickCount64;
+        if (displaySettingsNeedRefresh && now >= displayReadyAt)
+            InitializeSamplingDisplays();
         pendingSamples.DiscardExpired(now);
         if (displaySettingsNeedRefresh && SamplingSettings.IsExpanded && IsVisible && now >= displayReadyAt)
         {
@@ -131,8 +153,7 @@ public partial class MainWindow
     private void RefreshSamplingDisplays(string[] selection)
     {
         displaySettingsNeedRefresh = false;
-        var displays = CaptureTargets.ListDisplays();
-        var available = CaptureTargets.SelectDisplays(displays, displays.Select(target => target.DisplayId).OfType<string>());
+        var available = ListAvailableSamplingDisplays();
         SamplingDisplays.ItemsSource = available;
         foreach (var target in CaptureTargets.SelectDisplays(available, selection))
         {
