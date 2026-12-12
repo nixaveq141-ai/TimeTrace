@@ -1,11 +1,11 @@
 {
-  "tag_name": "v0.1.4",
-  "body": "- Ollama 安装包和推荐模型优先从官方源下载，直连太慢时自动测速并切换到最快可用线路。\n- 下载支持切源续传和 SHA-256 校验，已有兼容模型时优先复用。\n- 官网直接展示版本号和更新说明。",
+  "tag_name": "v0.1.5",
+  "body": "- 双击安装包时由 Windows 请求管理员授权。\n- 升级时默认沿用已登记的安装目录，也能识别其他固定磁盘上的常规安装目录。",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "TimeTrace-0.1.4-win-x64-Setup.exe",
+      "name": "TimeTrace-0.1.5-win-x64-Setup.exe",
       "state": "uploaded"
     }
   ]
