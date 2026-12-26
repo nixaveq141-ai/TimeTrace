@@ -58,3 +58,7 @@ v0.1.5 修复安装器入口的管理员权限声明，生成后、签名前更�
 v0.1.5 安装包已公开发布，下载返回 HTTP 200，GitHub 摘要与本地 SHA-256 一致。安装包未签名。 [v0.1.5 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.5)
 
 v0.2.0 已公开发布。基于 0fb6d48，最近一轮 179 项测试通过、1 项凭据测试跳过。自包含载荷启动和安装器管理员权限验证通过，匿名下载 HTTP 200，文件未签名。SHA-256：FA491E11CCB0A3D964AE47571FF37A9909961800C45898933D05259A953FDA0F。真实跨午夜连续采集仍待实测。 [v0.2.0 发布页](https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.2.0)
+
+## v1.0.0 发布流程
+
+Windows release candidate 工作流接受版本号和是否发布。工作流运行 Release 测试，验证 Inno Setup 安装工具的签名，构建自包含安装包，在 GitHub Windows 运行器中验证全新安装和从正式 v0.2.0 升级，并校验模拟用户数据文件在升级前后的哈希。通过后上传安装包及 SHA-256；启用发布时，以当前提交创建对应版本标签和 Release。冒烟使用隔离数据，不涵盖真人账号、真实邮件及具体本地历史回读。

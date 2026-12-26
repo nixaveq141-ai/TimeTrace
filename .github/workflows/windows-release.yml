@@ -1,0 +1,108 @@
+name: Windows release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v prefix
+        required: true
+      publish:
+        description: Publish the validated build as a GitHub Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ inputs.version }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Run Release tests
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release version' }
+          dotnet test TimeTrace.slnx -c Release
+          exit $LASTEXITCODE
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $bootstrap = Join-Path $env:RUNNER_TEMP 'inno-6.7.4.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $bootstrap
+          $signature = Get-AuthenticodeSignature -LiteralPath $bootstrap
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Pyrsys|Jordan Russell') {
+            throw 'Unexpected Inno Setup signature'
+          }
+          $compilerDir = Join-Path $env:RUNNER_TEMP 'inno'
+          $setup = Start-Process -FilePath $bootstrap -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $compilerDir)) -Wait -PassThru
+          if ($setup.ExitCode) { throw "Inno Setup installation exited with $($setup.ExitCode)" }
+          ./tools/New-WindowsInstaller.ps1 -Version $env:RELEASE_VERSION -Compiler (Join-Path $compilerDir 'ISCC.exe') -OutputDirectory release-output
+      - name: Validate fresh install and v0.2.0 upgrade
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP 'TimeTrace-0.2.0-win-x64-Setup.exe'
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.0/TimeTrace-0.2.0-win-x64-Setup.exe" -OutFile $old
+          if ((Get-FileHash -LiteralPath $old).Hash -ne 'FA491E11CCB0A3D964AE47571FF37A9909961800C45898933D05259A953FDA0F') {
+            throw 'Unexpected v0.2.0 installer hash'
+          }
+          $new = (Resolve-Path "release-output/packages/TimeTrace-$env:RELEASE_VERSION-win-x64-Setup.exe").Path
+          $install = Join-Path $env:RUNNER_TEMP 'TimeTrace-install-test'
+          $silent = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-')
+          function Invoke-CheckedProcess([string]$Executable, [string[]]$Arguments) {
+            $p = Start-Process -FilePath $Executable -ArgumentList $Arguments -Wait -PassThru
+            if ($p.ExitCode) { throw "$Executable exited with $($p.ExitCode)" }
+          }
+          function Assert-InstalledVersion([string]$Expected) {
+            $app = Join-Path $install 'TimeTrace.Desktop.exe'
+            if ((Get-Item -LiteralPath $app).VersionInfo.FileVersion -ne "$Expected.0") {
+              throw "Installed version differs from $Expected"
+            }
+            Invoke-CheckedProcess $app @('--smoke-test')
+          }
+          Invoke-CheckedProcess $new ($silent + ('/DIR="{0}"' -f $install))
+          Assert-InstalledVersion $env:RELEASE_VERSION
+          Invoke-CheckedProcess (Join-Path $install 'unins000.exe') $silent
+          Invoke-CheckedProcess $old ($silent + ('/DIR="{0}"' -f $install))
+          Assert-InstalledVersion '0.2.0'
+          $userData = Join-Path $env:LOCALAPPDATA 'TimeTrace'
+          New-Item -ItemType Directory -Force -Path $userData | Out-Null
+          $markers = 'history.db','model-settings.json','preferences.json' | ForEach-Object {
+            $file = Join-Path $userData $_
+            Set-Content -LiteralPath $file -Value "Upgrade preservation fixture: $_"
+            Get-FileHash -LiteralPath $file
+          }
+          Invoke-CheckedProcess $new $silent
+          Assert-InstalledVersion $env:RELEASE_VERSION
+          foreach ($marker in $markers) {
+            if ((Get-FileHash -LiteralPath $marker.Path).Hash -ne $marker.Hash) {
+              throw "Upgrade changed the local data fixture: $($marker.Path)"
+            }
+          }
+          $hash = (Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path $new -Leaf)" | Set-Content -Encoding ascii -LiteralPath "$new.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TimeTrace-${{ inputs.version }}-win-x64
+          path: release-output/packages/*
+          if-no-files-found: error
+      - name: Publish verified installer
+        if: inputs.publish
+        shell: pwsh
+        run: |
+          $tag = "v$env:RELEASE_VERSION"
+          $setup = "release-output/packages/TimeTrace-$env:RELEASE_VERSION-win-x64-Setup.exe"
+          $notes = "docs/releases/$tag.md"
+          if (!(Test-Path -LiteralPath $notes)) { throw "Missing release notes: $notes" }
+          gh release create $tag $setup "$setup.sha256" --target $env:GITHUB_SHA --title "TimeTrace $tag" --notes-file $notes
+          exit $LASTEXITCODE
