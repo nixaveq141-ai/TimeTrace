@@ -107,3 +107,4 @@
 新增可选账号备份服务，见 docs/cloud-storage.md。node server/test.mjs 模拟邮件和密钥服务验证注册、登录、上传、重置、旧会话拒绝和恢复通过。生产部署待配置。
 本地管理见 docs/privacy.md。Release 测试 179 通过、凭据实机测试 1 跳过。目录迁移、归档清理和空间回收待实机验收。
 桌面设置接入可选邮箱账号、密码重置及手动云备份和重启恢复。Release 179 项通过，凭据实测 1 跳过，WPF smoke=0。真实 HTTPS、SMTP、KMS 与桌面端全流程联调未完成。
+云备份改用本机托管主密钥及 systemd 凭据，移除 AWS 依赖。node server/test.mjs 验证包装、账号绑定、篡改拒绝与账号重置恢复通过。真实投递待联调。

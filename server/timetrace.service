@@ -1,0 +1,25 @@
+[Unit]
+Description=TimeTrace cloud backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=timetrace
+Group=timetrace
+WorkingDirectory=/opt/timetrace/server
+EnvironmentFile=/etc/timetrace/smtp.env
+Environment=DATABASE=/var/lib/timetrace/history.sqlite
+LoadCredential=backup-master.key:/etc/timetrace/backup-master.key
+ExecStart=/usr/local/bin/node /opt/timetrace/server/start.mjs
+UMask=0077
+StateDirectory=timetrace
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target
