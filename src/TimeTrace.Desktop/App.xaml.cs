@@ -40,6 +40,11 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (!smokeTest)
+        {
+            try { TimeTrace.Desktop.MainWindow.ApplyLocation(); }
+            catch { NoticeWindow.Inform(null,"迁移未完成","仍使用原库。请检查待恢复任务，或重新选择空目录。"); }
+        }
         var restoreMessage = smokeTest ? null : ApplyHistoryRestore();
         var temporarySettingsPath = smokeTest
             ? Path.Combine(Path.GetTempPath(), $"TimeTrace-setup-{Guid.NewGuid():N}.json") : null;

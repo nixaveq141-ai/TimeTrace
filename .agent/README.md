@@ -105,3 +105,4 @@
 - 2026-12-12 按用户要求将默认 README 切回简体中文，英文版移至 README.en.md，核对两份文档的语言入口、相对链接及图片。
 - 将当前源码许可切换为 [MITNC-1.1](../LICENSE)，采用 the-shop/mitnc v1.1 原文并保留项目署名。已核对中英文 README、官网及安装脚本的 LICENSE 引用，git diff --check 通过。旧版发布记录保留原许可说明。
 新增可选账号备份服务，见 docs/cloud-storage.md。node server/test.mjs 模拟邮件和密钥服务验证注册、登录、上传、重置、旧会话拒绝和恢复通过。生产部署待配置。
+本地管理见 docs/privacy.md。Release 测试 179 通过、凭据实机测试 1 跳过。目录迁移、归档清理和空间回收待实机验收。

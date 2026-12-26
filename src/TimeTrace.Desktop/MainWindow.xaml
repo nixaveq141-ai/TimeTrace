@@ -274,6 +274,20 @@
                                    Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
+                <Expander Header="存储空间管理" Expanded="ShowSpace" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="保留天数（0 为永久）。保存后按需手动执行清理。归档为未加密的完整备份，可从本地备份与恢复导入。" TextWrapping="Wrap"/>
+                        <TextBox x:Name="KeepDays" AutomationProperties.Name="保留天数" Text="0"/>
+                        <WrapPanel x:Name="SpaceActions">
+                            <Button Content="保存策略" Click="ManageSpace" Tag="save"/>
+                            <Button Content="归档并清理" Click="ManageSpace" Tag="clean"/>
+                            <Button Content="仅归档" Click="ManageSpace" Tag="archive"/>
+                            <Button Content="回收数据库空间" Click="ManageSpace" Tag="vacuum"/>
+                            <Button Content="迁移到空目录" Click="ManageSpace" Tag="move"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="SpaceStatus" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Expander>
                 <Expander Header="本地备份与恢复" Margin="0,12,0,0">
                     <StackPanel>
                         <TextBlock Text="备份活动记录、动作标签、报告和报告依据。恢复将在下次启动时替换这些数据，并保留恢复前的备份。"

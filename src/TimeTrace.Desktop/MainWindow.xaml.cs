@@ -46,9 +46,6 @@ public partial class MainWindow : Window
         Interval = TimeSpan.FromSeconds(1)
     };
 
-    internal static string DefaultHistoryPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TimeTrace", "history.db");
-
     public MainWindow() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "TimeTrace", "model-settings.json"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "TimeTrace", "recording-preferences.json"), historyPath: DefaultHistoryPath)
