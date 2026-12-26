@@ -1,0 +1,15 @@
+[Unit]
+Description=Export an encrypted TimeTrace database snapshot to R2
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/timetrace/r2-backup.env
+ExecStart=/opt/timetrace/server/r2-backup.sh
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+TimeoutStartSec=30min

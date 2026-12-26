@@ -39,3 +39,11 @@ snapshot_dir=$(mktemp -d /root/timetrace-backup.XXXXXXXX)
 Ubuntu 可使用免费 age 将 SQLite 一致快照和原 32 字节主密钥分别加密到两个不同的 age 公钥。公钥可交给服务器，解密私钥应由备份负责人在服务器外保管。验证时，对照服务器原件的 SHA-256 与受控环境内存中回读的明文 SHA-256，临时明文快照应在导出后清除。
 
 使用 Windows DPAPI 保管 age 私钥时，通常需要原 Windows 用户和设备才能解锁。复制 .age 文件及 DPAPI 文件不能替代可移机的恢复安排。若要防 Windows 电脑也丢失，应另行将 age 私钥加密存入独立且可恢复的位置，并验证在另一台设备可解密。
+
+### R2 定时异地备份
+
+在 Ubuntu 安装 age 和 rclone。使用仅授权指定私有桶的 R2 凭据配置 rclone 远端 tt-r2，配置路径 /etc/timetrace/r2.conf，归 root 并设 0600。将 R2_BUCKET、DATABASE_RECIPIENT、MASTER_KEY_RECIPIENT 写入 /etc/timetrace/r2-backup.env，其中两个 age 收件人公钥须对应分别保管的解密私钥。
+
+安装 server/r2-backup.sh 到 /opt/timetrace/server/，以及 server/timetrace-r2-backup.service、server/timetrace-r2-backup.timer 到 /etc/systemd/system/。首次运行时，在受控 root 会话中载入并导出上述环境变量，再执行 r2-backup.sh --include-master-key。此命令将主密钥密文写入 keys/，数据库密文写入 database/。以后仅在更换需独立保管的主密钥或公钥时重新执行此选项。定时器每天 UTC 03:00 在线生成 SQLite 一致快照，验证完整性、加密上传，并下载核对密文 SHA-256。首次手动执行 systemctl start timetrace-r2-backup.service 验证成功后，可执行 systemctl enable --now timetrace-r2-backup.timer。查看结果使用 journalctl -u timetrace-r2-backup.service。服务器停机期间无法导出，恢复以最近一次成功上传为准。
+
+在 R2 控制台为 database/ 前缀配置 7 天过期规则。脚本只创建新对象，不会主动删除历史。keys/ 不应套用短期过期规则。当前配套的私钥受原 Windows 账户 DPAPI 保护，若需在 Windows 设备丢失后恢复，须另行备妥可移机的私钥副本。
