@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/github/v/release/nixaveq141-ai/TimeTrace?label=Release&amp;color=0d655d" alt="最新正式版"></a>
     <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/badge/Windows-11%20x64-0d655d" alt="支持 Windows 11 x64"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0d655d" alt="MIT 许可证"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.1-0d655d" alt="MITNC-1.1 许可证"></a>
   </p>
   <p>
     <strong><a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">下载 Windows 版</a></strong>
@@ -54,4 +54,4 @@
 
 遇到问题可以到 [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues) 提交反馈，请附上 TimeTrace 版本、Windows 版本和复现步骤，并去掉截图中的隐私信息。
 
-项目采用 [MIT 许可证](LICENSE)。
+本版本采用 [MIT + No Capture 许可证（MITNC-1.1）](LICENSE)，公开源代码，允许符合许可条件的主体商用。排除条款见许可证第 2 节。

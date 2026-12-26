@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/github/v/release/nixaveq141-ai/TimeTrace?label=Release&amp;color=0d655d" alt="Latest release"></a>
     <a href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest"><img src="https://img.shields.io/badge/Windows-11%20x64-0d655d" alt="Windows 11 x64"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0d655d" alt="MIT license"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.1-0d655d" alt="MITNC-1.1 license"></a>
   </p>
   <p>English · <a href="README.md">简体中文</a></p>
   <p>
@@ -55,4 +55,4 @@ Uninstall TimeTrace from Windows **Installed apps**. It keeps history and settin
 
 When reporting a problem, include your TimeTrace version, Windows version, and steps to reproduce it. Remove private information from screenshots. [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues)
 
-TimeTrace is released under the [MIT License](LICENSE).
+This version of TimeTrace is available under the [MIT + No Capture License (MITNC-1.1)](LICENSE). Commercial use is permitted subject to the license terms, including the exclusions in Section 2.
