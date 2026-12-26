@@ -63,3 +63,4 @@ v0.2.0 已公开发布。基于 0fb6d48，最近一轮 179 项测试通过、1 �
 
 Windows release candidate 工作流接受版本号和是否发布。工作流运行 Release 测试，验证 Inno Setup 安装工具的签名，构建自包含安装包，在 GitHub Windows 运行器中验证全新安装和从正式 v0.2.0 升级，并校验模拟用户数据文件在升级前后的哈希。通过后上传安装包及 SHA-256；启用发布时，以当前提交创建对应版本标签和 Release。冒烟使用隔离数据，不涵盖真人账号、真实邮件及具体本地历史回读。
 v1.0.0 已公开发布。GitHub Actions 51921726450 的 Release 测试、全新安装、v0.2.0 升级及模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 e776957a2442543e8f94d3709f139541d1f047e6140f6e8d5d0d2668a4388bec。
+v1.0.1 已公开发布。GitHub Actions 51922864032 的 Release 测试、全新安装、v1.0.0 升级和模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 afa01bbdaa1d89dfd6c766a85fae06af3f02bd072f2bbaefc3e7afe6087527b9。

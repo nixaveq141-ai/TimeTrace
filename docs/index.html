@@ -95,16 +95,15 @@
           <a class="button secondary" href="https://github.com/nixaveq141-ai/TimeTrace/releases/latest">前往发布页 <span aria-hidden="true">↗</span></a>
         </div>
         <!-- release-notes:start -->
-        <p class="release-version">最新版本 v1.0.0</p>
+        <p class="release-version">最新版本 v1.0.1</p>
         <div class="release-notes">
-          <p>TimeTrace v1.0.0</p>
+          <p>TimeTrace v1.0.1</p>
           <ul>
-            <li>新增邮箱注册、登录和找回密码。升级后首次打开需要登录一次，普通退出应用会保留登录状态。</li>
-            <li>云备份上传默认关闭。可手动上传、恢复和删除当前账号的完整云备份。备份不含截图原图，服务器可解密活动历史和报告。</li>
-            <li>注册和重置密码时需确认新密码，验证码重发间隔为 120 秒。</li>
-            <li>新增本地存储空间管理、自定义存储路径、保留策略、历史归档和数据库空间回收。</li>
+            <li>新增每日自动云备份。在「设置 → 账号与云备份」中选择「每天自动上传云备份」并确认后开启，默认关闭。程序在托盘运行时也可以备份。</li>
+            <li>每次成功上传后间隔 24 小时。程序关闭期间错过的备份会在重新打开后补传；网络失败时稍后重试。</li>
+            <li>自动和手动上传均使用完整的历史和报告快照，覆盖该账号的上一份云备份。仍可点击「立即上传」。从本机删除云备份时，会同时关闭本机的自动上传。</li>
           </ul>
-          <p>Windows 11 x64 自包含安装包。升级前可先创建本地备份。安装包未签名，安装时可能显示 Windows 的发布者提示。</p>
+          <p>Windows 11 x64 自包含安装包。安装包未签名，安装时可能显示 Windows 的发布者提示。</p>
         </div>
         <!-- release-notes:end -->
       </div>
