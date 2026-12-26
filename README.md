@@ -55,4 +55,4 @@
 遇到问题可以到 [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues) 提交反馈，请附上 TimeTrace 版本、Windows 版本和复现步骤，并去掉截图中的隐私信息。
 
 本版本采用 [MIT + No Capture 许可证（MITNC-1.1）](LICENSE)，公开源代码，允许符合许可条件的主体商用。排除条款见许可证第 2 节。
-在「设置 → 存储空间管理」管理历史库。可选的「账号与云备份」需要[自行部署服务](docs/cloud-storage.md)，默认关闭上传。请先阅读[隐私说明](docs/privacy.md)。
+在「设置 → 存储空间管理」管理历史库。桌面启动时须登录 TimeTrace 账号。云备份默认关闭上传。参见[服务部署](docs/cloud-storage.md)。请先阅读[隐私说明](docs/privacy.md)。

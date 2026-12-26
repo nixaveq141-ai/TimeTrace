@@ -40,6 +40,20 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        AccountSession? account = null;
+        if (!smokeTest)
+        {
+            var signIn = new SignInWindow();
+            MainWindow = signIn;
+            instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+            if (signIn.ShowDialog() != true || signIn.Session is not { } authenticated)
+            {
+                Shutdown();
+                return;
+            }
+            account = authenticated;
+        }
+
         if (!smokeTest)
         {
             try { TimeTrace.Desktop.MainWindow.ApplyLocation(); }
@@ -53,6 +67,7 @@ public partial class App : System.Windows.Application
         var window = temporarySettingsPath is null ? new MainWindow() :
             new MainWindow(temporarySettingsPath, temporaryRecordingPath!, historyPath: smokeHistoryPath);
         MainWindow = window;
+        if (account is not null) window.SetAccount(account);
         if (restoreMessage is not null)
             window.Loaded += (_, _) => NoticeWindow.Inform(window, "恢复本地数据", restoreMessage);
         window.Closing += HideOnClose;
@@ -99,7 +114,7 @@ public partial class App : System.Windows.Application
                 ShowMainWindow();
             }
         };
-        instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+        if (smokeTest) instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
 
         if (smokeTest)
         {
@@ -282,6 +297,8 @@ public partial class App : System.Windows.Application
             }
         }
     }
+
+    internal void SignOut() => ExitApplication();
 
     private async void ExitApplication(int exitCode = 0)
     {

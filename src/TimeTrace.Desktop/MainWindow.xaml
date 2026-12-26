@@ -274,47 +274,40 @@
                                    Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
-                <Expander Header="账号与云备份（可选）" Margin="0,12,0,0">
-                    <StackPanel x:Name="AccountPanel">
-                        <TextBlock TextWrapping="Wrap" Text="仅使用可信的 HTTPS 服务。服务端能读取历史和报告。邮箱验证可重置密码并恢复备份。"/>
-                        <TextBlock Text="服务器地址（https://）"/>
-                        <TextBox x:Name="ServerAddress" AutomationProperties.Name="服务器地址"/>
-                        <TextBlock Text="邮箱"/>
-                        <TextBox x:Name="AccountMail" AutomationProperties.Name="邮箱"/>
-                        <TextBlock Text="密码或新密码（12–256 位）"/>
-                        <PasswordBox x:Name="AccountSecret" AutomationProperties.Name="账号密码" MaxLength="256"/>
-                        <WrapPanel>
-                            <Button Content="登录" Tag="login" Click="AccountClick"/>
-                            <Button Content="退出账号" Tag="logout" Click="AccountClick"/>
-                            <Button Content="发送注册验证码" Tag="registerCode" Click="AccountClick"/>
-                            <Button Content="发送重置验证码" Tag="resetCode" Click="AccountClick"/>
-                        </WrapPanel>
-                        <TextBlock Text="邮箱验证码"/>
-                        <TextBox x:Name="AccountPin" AutomationProperties.Name="邮箱验证码" MaxLength="8"/>
-                        <WrapPanel>
-                            <Button Content="验证并注册" Tag="register" Click="AccountClick"/>
-                            <Button Content="重置密码" Tag="reset" Click="AccountClick"/>
-                        </WrapPanel>
-                        <CheckBox x:Name="AllowUpload" Content="允许本次登录手动上传历史与报告" IsEnabled="False"/>
-                        <WrapPanel>
-                            <Button Content="上传并替换云备份" Click="AccountClick" Tag="upload" IsEnabled="{Binding IsChecked, ElementName=AllowUpload}"/>
-                            <Button Content="从云备份恢复" Click="AccountClick" Tag="download"/>
+                <Expander Header="账号与云备份" Margin="0,12,0,0">
+                    <StackPanel x:Name="AccountPanel" Margin="0,8,0,0">
+                        <TextBlock x:Name="AccountEmail" FontWeight="SemiBold"/>
+                        <TextBlock Margin="0,8,0,12" TextWrapping="Wrap" Text="默认关闭上传。云备份包含完整历史和报告，服务器可以解密。"/>
+                        <CheckBox x:Name="AllowUpload" Content="允许本次登录手动上传历史与报告"/>
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="上传并替换云备份" Click="AccountClick" Tag="upload" Margin="0,0,8,8" IsEnabled="{Binding IsChecked, ElementName=AllowUpload}"/>
+                            <Button Content="从云备份恢复" Click="AccountClick" Tag="download" Margin="0,0,8,8"/>
+                            <Button Content="退出账号并关闭" Click="AccountClick" Tag="logout" Margin="0,0,0,8"/>
                         </WrapPanel>
                         <TextBlock x:Name="AccountStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                 </Expander>
                 <Expander Header="存储空间管理" Expanded="ShowSpace" Margin="0,12,0,0">
-                    <StackPanel>
-                        <TextBlock Text="保留天数（0 为永久）。保存后按需手动执行清理。归档为未加密的完整备份，可从本地备份与恢复导入。" TextWrapping="Wrap"/>
-                        <TextBox x:Name="KeepDays" AutomationProperties.Name="保留天数" Text="0"/>
-                        <WrapPanel x:Name="SpaceActions">
-                            <Button Content="保存策略" Click="ManageSpace" Tag="save"/>
-                            <Button Content="归档并清理" Click="ManageSpace" Tag="clean"/>
-                            <Button Content="仅归档" Click="ManageSpace" Tag="archive"/>
-                            <Button Content="回收数据库空间" Click="ManageSpace" Tag="vacuum"/>
-                            <Button Content="迁移到空目录" Click="ManageSpace" Tag="move"/>
-                        </WrapPanel>
-                        <TextBlock x:Name="SpaceStatus" TextWrapping="Wrap"/>
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="当前位置与占用" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="SpaceStatus" TextWrapping="Wrap" Margin="0,6,0,16"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <StackPanel x:Name="SpaceActions">
+                            <TextBlock Text="保留策略" FontWeight="SemiBold"/>
+                            <TextBlock Text="保留天数设为 0 可永久保留。清理由你手动执行。" Margin="0,6,0,8" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <TextBox x:Name="KeepDays" Width="96" AutomationProperties.Name="保留天数" Text="0" Margin="0,0,8,8"/>
+                                <Button Content="保存策略" Click="ManageSpace" Tag="save" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <TextBlock Text="归档与清理" FontWeight="SemiBold" Margin="0,10,0,0"/>
+                            <TextBlock Text="归档是未加密的完整备份，可在「本地备份与恢复」中导入。" Margin="0,6,0,8" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <Button Content="仅归档" Click="ManageSpace" Tag="archive" Margin="0,0,8,8"/>
+                                <Button Content="归档并清理" Click="ManageSpace" Tag="clean" Margin="0,0,8,8"/>
+                                <Button Content="回收数据库空间" Click="ManageSpace" Tag="vacuum" Margin="0,0,8,8"/>
+                            </WrapPanel>
+                            <Button Content="迁移到空目录" Click="ManageSpace" Tag="move" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
                 <Expander Header="本地备份与恢复" Margin="0,12,0,0">
