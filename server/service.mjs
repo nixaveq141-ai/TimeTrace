@@ -11,7 +11,8 @@ const codeCooldownMs = 120_000
 
 export function service(path, mail, keys, now = Date.now) {
   const db = new DatabaseSync(path)
-  db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,wrapped BLOB);
+  db.exec(`PRAGMA secure_delete=ON;
+    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,wrapped BLOB);
     CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY,iv BLOB,tag BLOB,data BLOB);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,salt TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
@@ -40,7 +41,7 @@ export function service(path, mail, keys, now = Date.now) {
       const route = req.url
       limit(req.socket.remoteAddress, 120)
       const tokenHash = digest(req.headers.authorization ?? '')
-      const backup = ['/upload','/download'].includes(route)
+      const backup = ['/upload','/download','/delete-backup'].includes(route)
       const session = backup || ['/session','/logout'].includes(route) ? findSession.get(tokenHash) : null
       if (route === '/logout') {
         deleteSession.run(tokenHash)
@@ -59,6 +60,11 @@ export function service(path, mail, keys, now = Date.now) {
       const body = Buffer.concat(parts)
       if (backup) {
         const {id} = session
+        if (route === '/delete-backup') {
+          if (!findSession.get(tokenHash)) return res.writeHead(401).end()
+          db.prepare('DELETE FROM backups WHERE id=?').run(id)
+          return res.writeHead(204).end()
+        }
         const user = db.prepare('SELECT wrapped,salt FROM users WHERE id=?').get(id)
         const key = await keys.open(id,user.wrapped)
         try {
@@ -73,6 +79,7 @@ export function service(path, mail, keys, now = Date.now) {
             return res.end('OK')
           }
           const row = db.prepare('SELECT * FROM backups WHERE id=?').get(id)
+          if (!row) return res.writeHead(404).end()
           const c = createDecipheriv('aes-256-gcm',key,row.iv)
           c.setAAD(Buffer.from(id))
           c.setAuthTag(row.tag)

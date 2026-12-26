@@ -9,3 +9,27 @@
 服务只监听 127.0.0.1:8787。配置 HTTPS 反向代理、有效证书、按客户端 IP 限流和 256 MiB 请求上限，关闭请求正文落盘缓存与敏感日志。后端按连接地址限流，代理后共享限额。验证码驻内存。SQLite 仅保存会话令牌摘要，会话跨服务重启保留，主动退出或密码重置时撤销。大快照处理需要多倍内存，适合小规模试用。上线前验证邮件投递、资源上限、访问控制与灾备。
 注册和重置接受 6 至 256 个字符的密码。桌面注册和重置要求再次输入密码并在客户端检查一致性。
 注册及密码重置共用每邮箱 120 秒的验证码重发间隔。SQLite 持久化冷却期限，提前请求返回 429 和 Retry-After，桌面端显示倒计时。
+
+## 删除用户的云备份
+
+桌面端在「设置 → 账号与云备份」提供「删除云备份」。确认后只删除当前登录账号在活动数据库中的快照。账号、本地历史、已下载的恢复文件及其他账号不受影响。同一请求可安全重试，删除后下载接口返回 404。SQLite 开启 secure_delete 清理删除记录占用的页内容。独立保管的灾备副本可能仍含删除前的数据，须限定访问与保留期限。恢复较旧快照时，应核实恢复点之后的删除请求并在重新开放前处理。
+
+## 服务器灾备
+
+在受控的 root 会话中使用 SQLite 在线备份接口创建一致快照。以下命令创建同机暂存文件，需另行加密转移到服务器外。暂存路径由 mktemp 创建，退出前应确认独立备份可读并按运维流程清理暂存文件。
+
+```sh
+umask 077
+snapshot_dir=$(mktemp -d /root/timetrace-backup.XXXXXXXX)
+/usr/local/bin/node --input-type=module -e '
+  import { DatabaseSync, backup } from "node:sqlite";
+  const db = new DatabaseSync("/var/lib/timetrace/history.sqlite", { readOnly: true });
+  try { await backup(db, process.argv[1]); } finally { db.close(); }
+' "$snapshot_dir/history.sqlite"
+```
+
+记录快照时间和对应的主密钥版本。原始主密钥位于 /etc/timetrace/backup-master.key，单独加密备份到独立位置。数据库快照与其解密所需的主密钥分开保管。SMTP 配置和 systemd 单元按部署流程单独准备。
+
+先在隔离目录还原两个文件，对 SQLite 执行 PRAGMA integrity_check，用正确主密钥验证测试账号的快照可读取。正式恢复应安排维护窗口，停止应用，保留现有数据库、侧车文件和主密钥作为回滚副本。在还原副本中清除 sessions，避免旧会话重新生效。检查回滚副本妥当后，将验证过的数据库放入 /var/lib/timetrace/history.sqlite，归 timetrace 用户且权限 0600。确保旧的 SQLite 侧车文件没有与还原库混用。按原权限还原主密钥，再启动服务并验证账号登录及备份读取。
+
+运行 node server/test.mjs 可复现隔离演练。它创建合成账号和快照，使用 SQLite 在线备份 API 导出，复制快照与独立主密钥到新路径并移除原测试库，检查恢复库完整性，验证错误主密钥无法解密，最后用恢复的主密钥读回相同内容。

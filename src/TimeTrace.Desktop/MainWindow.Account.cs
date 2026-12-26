@@ -39,16 +39,20 @@ public partial class MainWindow
         }
         if (session is not { } account) return;
         var upload = action == "upload";
+        var delete = action == "delete-backup";
         if (!BackupActions.IsEnabled || !SpaceActions.IsEnabled)
         { AccountStatus.Text = "请等待本地操作结束。"; return; }
         if (upload && AllowUpload.IsChecked != true) return;
         var backup = new HistoryBackup(historyPath);
         if (action=="download" && backup.HasPendingRestore)
         { AccountStatus.Text="请先处理已有的待恢复任务。"; return; }
-        if (!NoticeWindow.Confirm(this,upload?"替换云备份":"恢复全部历史",
-            $"{account.Email} · {AccountSession.Server.Host}\n"+(upload?
-            "上传本机完整活动库和报告，覆盖该账号旧备份。服务器可解密，电脑上的其他使用者的记录也可能包含在内。":
-            "完全退出并重启后将替换本机历史和报告，不会合并。"),upload?"确认上传":"准备恢复",true)) return;
+        var (title, detail, confirm) = action switch
+        {
+            "upload" => ("替换云备份", "上传本机完整活动库和报告，覆盖该账号旧备份。服务器可解密，电脑上的其他使用者的记录也可能包含在内。", "确认上传"),
+            "delete-backup" => ("删除云备份", "删除此账号当前的云备份。此操作无法撤销，本机历史、账号和已经下载的待恢复快照会保留。", "删除云备份"),
+            _ => ("恢复全部历史", "完全退出并重启后将替换本机历史和报告，不会合并。", "准备恢复")
+        };
+        if (!NoticeWindow.Confirm(this, title, $"{account.Email} · {AccountSession.Server.Host}\n{detail}", confirm, true)) return;
         var temp = Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".timetrace-backup");
         AccountPanel.IsEnabled=false;
         BackupActions.IsEnabled=SpaceActions.IsEnabled=false;
@@ -71,6 +75,11 @@ public partial class MainWindow
                 AccountStatus.Text = "登录已失效，请退出登录后重新打开 TimeTrace。";
                 return;
             }
+            if (action == "download" && response.StatusCode == HttpStatusCode.NotFound)
+            {
+                AccountStatus.Text = "此账号目前没有可恢复的云备份。";
+                return;
+            }
             response.EnsureSuccessStatusCode();
             if (action=="download")
             {
@@ -78,7 +87,7 @@ public partial class MainWindow
                 await Task.Run(()=>backup.StageRestore(temp));
                 UpdateBackupStatus();
             }
-            AccountStatus.Text = upload ? "云备份已更新。" :
+            AccountStatus.Text = delete ? "此账号已无云备份。" : upload ? "云备份已更新。" :
                 "已准备恢复，请从托盘退出并重启。可在本地备份与恢复中取消。";
         }
         catch { AccountStatus.Text = "操作失败。请检查网络或退出后重新登录。"; }
