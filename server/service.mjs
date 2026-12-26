@@ -10,15 +10,20 @@ const deny = () => { throw Error('denied') }
 export function service(path, mail, keys) {
   const db = new DatabaseSync(path)
   db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,wrapped BLOB);
-    CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY,iv BLOB,tag BLOB,data BLOB)`)
-  const codes = new Map(), sessions = new Map(), limits = new Map()
+    CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY,iv BLOB,tag BLOB,data BLOB);
+    CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,salt TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id)`)
+  const codes = new Map(), limits = new Map()
+  const findSession = db.prepare(`SELECT u.id,u.email,u.salt FROM sessions s
+    JOIN users u ON u.id=s.user_id AND u.salt=s.salt WHERE s.token_hash=?`)
+  const deleteSession = db.prepare('DELETE FROM sessions WHERE token_hash=?')
   function limit(key, max) {
     const slot = limits.get(key) ?? {until: Date.now()+600000, count:0}
     if (++slot.count > max) deny()
     limits.set(key, slot)
   }
   const timer = setInterval(() => {
-    for (const map of [codes,sessions,limits])
+    for (const map of [codes,limits])
       for (const [key,item] of map) if (item.until <= Date.now()) map.delete(key)
   }, 30000).unref()
   let active = 0
@@ -30,9 +35,16 @@ export function service(path, mail, keys) {
       if (req.method !== 'POST') deny()
       const route = req.url
       limit(req.socket.remoteAddress, 120)
-      const session = sessions.get(digest(req.headers.authorization ?? ''))
+      const tokenHash = digest(req.headers.authorization ?? '')
       const backup = ['/upload','/download'].includes(route)
-      if (backup && (!session || session.until <= Date.now())) deny()
+      const session = backup || ['/session','/logout'].includes(route) ? findSession.get(tokenHash) : null
+      if (route === '/logout') {
+        deleteSession.run(tokenHash)
+        return res.writeHead(204).end()
+      }
+      if (route === '/session')
+        return session ? res.end(session.email) : res.writeHead(401).end()
+      if (backup && !session) return res.writeHead(401).end()
       const parts = []
       let total = 0
       for await (const part of req) {
@@ -46,7 +58,7 @@ export function service(path, mail, keys) {
         const user = db.prepare('SELECT wrapped,salt FROM users WHERE id=?').get(id)
         const key = await keys.open(id,user.wrapped)
         try {
-          if (user.salt !== session.salt || session.until <= Date.now()) deny()
+          if (!findSession.get(tokenHash)) return res.writeHead(401).end()
           if (route === '/upload') {
             if (body.subarray(0,16).toString() !== 'SQLite format 3\0') deny()
             const iv = randomBytes(12)
@@ -82,7 +94,7 @@ export function service(path, mail, keys) {
         const hash = await derive(password,user?.salt ?? randomUUID())
         if (!user || !timingSafeEqual(hash,user.hash)) deny()
         const token = randomBytes(32).toString('hex')
-        sessions.set(digest('Bearer '+token),{id:user.id,salt:user.salt,until:Date.now()+3600000})
+        db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest('Bearer '+token),user.id,user.salt)
         return res.end(token)
       }
       const item = codes.get(email)
@@ -94,6 +106,7 @@ export function service(path, mail, keys) {
         db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(id,email,salt,hash,await keys.create(id))
       } else {
         db.prepare('UPDATE users SET salt=?,hash=? WHERE id=?').run(salt,hash,user.id)
+        db.prepare('DELETE FROM sessions WHERE user_id=? AND salt<>?').run(user.id,salt)
       }
       res.end('OK')
     } catch { res.writeHead(400).end('Request failed') }

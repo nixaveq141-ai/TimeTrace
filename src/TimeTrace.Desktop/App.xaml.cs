@@ -19,7 +19,7 @@ public partial class App : System.Windows.Application
     private bool exiting;
     private ResourceDictionary? highContrastTheme;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -40,18 +40,22 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        AccountSession? account = null;
+        var account = smokeTest ? null : await AccountSignInStore.RestoreAsync();
         if (!smokeTest)
         {
-            var signIn = new SignInWindow();
-            MainWindow = signIn;
-            instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
-            if (signIn.ShowDialog() != true || signIn.Session is not { } authenticated)
+            if (account is null)
             {
-                Shutdown();
-                return;
+                var signIn = new SignInWindow();
+                MainWindow = signIn;
+                instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+                if (signIn.ShowDialog() != true || signIn.Session is not { } authenticated)
+                {
+                    Shutdown();
+                    return;
+                }
+                account = authenticated;
             }
-            account = authenticated;
+            else instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
         }
 
         if (!smokeTest)
@@ -127,7 +131,7 @@ public partial class App : System.Windows.Application
         window.Show();
         if (!smokeTest)
         {
-            Dispatcher.BeginInvoke(window.ShowFirstModelSetup);
+            _ = Dispatcher.BeginInvoke(window.ShowFirstModelSetup);
             _ = window.CheckForUpdatesAsync();
         }
 

@@ -48,7 +48,7 @@ public partial class SignInWindow : Window
         };
         Verification.Visibility = next == "login" ? Visibility.Collapsed : Visibility.Visible;
         PasswordHint.Visibility = Verification.Visibility;
-        Confirmation.Visibility = next == "register" ? Visibility.Visible : Visibility.Collapsed;
+        Confirmation.Visibility = Verification.Visibility;
         SignInLink.Visibility = Verification.Visibility;
         RegisterLink.Visibility = ResetLink.Visibility = next == "login" ? Visibility.Visible : Visibility.Collapsed;
         Secret.Clear();
@@ -90,7 +90,7 @@ public partial class SignInWindow : Window
             Secret.Focus();
             return;
         }
-        if (!codeOnly && mode == "register" && password != RepeatSecret.Password)
+        if (!codeOnly && mode != "login" && password != RepeatSecret.Password)
         {
             ShowStatus("两次输入的密码不一致。", true);
             RepeatSecret.Focus();
@@ -120,7 +120,13 @@ public partial class SignInWindow : Window
                     ShowStatus("服务器返回了无效的登录凭据。", true);
                     return;
                 }
-                Session = new(email, token);
+                var account = new AccountSession(email, token);
+                try { AccountSignInStore.Save(account); }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    NoticeWindow.Inform(this, "无法记住登录状态", "本次仍可使用，下次启动时需要重新登录。");
+                }
+                Session = account;
                 Secret.Clear();
                 DialogResult = true;
             }

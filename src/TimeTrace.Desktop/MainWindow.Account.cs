@@ -1,6 +1,6 @@
 using System.IO;
 using System.Net.Http;
-using System.Net.Http.Json;
+using System.Net;
 using System.Windows;
 using TimeTrace.Storage;
 
@@ -20,6 +20,20 @@ public partial class MainWindow
         var action = (string)((System.Windows.Controls.Button)sender).Tag;
         if (action=="logout")
         {
+            if (!BackupActions.IsEnabled || !SpaceActions.IsEnabled) return;
+            try { AccountSignInStore.Clear(); }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                AccountStatus.Text = "无法清除 Windows 保存的登录状态，请重试。";
+                return;
+            }
+            AccountPanel.IsEnabled = false;
+            if (session is { } signedIn)
+            {
+                try { await AccountSignInStore.RevokeAsync(signedIn); }
+                catch (Exception error) when (error is HttpRequestException or OperationCanceledException) { }
+            }
+            session = null;
             ((App)System.Windows.Application.Current).SignOut();
             return;
         }
@@ -52,6 +66,11 @@ public partial class MainWindow
                 request.Content = new StreamContent(File.OpenRead(temp));
             }
             using var response = await AccountSession.Client.SendAsync(request);
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                AccountStatus.Text = "登录已失效，请退出登录后重新打开 TimeTrace。";
+                return;
+            }
             response.EnsureSuccessStatusCode();
             if (action=="download")
             {
