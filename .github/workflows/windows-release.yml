@@ -48,13 +48,13 @@ jobs:
           $setup = Start-Process -FilePath $bootstrap -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $compilerDir)) -Wait -PassThru
           if ($setup.ExitCode) { throw "Inno Setup installation exited with $($setup.ExitCode)" }
           ./tools/New-WindowsInstaller.ps1 -Version $env:RELEASE_VERSION -Compiler (Join-Path $compilerDir 'ISCC.exe') -OutputDirectory release-output
-      - name: Validate fresh install and v0.2.0 upgrade
+      - name: Validate fresh install and v1.0.0 upgrade
         shell: pwsh
         run: |
-          $old = Join-Path $env:RUNNER_TEMP 'TimeTrace-0.2.0-win-x64-Setup.exe'
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.2.0/TimeTrace-0.2.0-win-x64-Setup.exe" -OutFile $old
-          if ((Get-FileHash -LiteralPath $old).Hash -ne 'FA491E11CCB0A3D964AE47571FF37A9909961800C45898933D05259A953FDA0F') {
-            throw 'Unexpected v0.2.0 installer hash'
+          $old = Join-Path $env:RUNNER_TEMP 'TimeTrace-1.0.0-win-x64-Setup.exe'
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.0.0/TimeTrace-1.0.0-win-x64-Setup.exe" -OutFile $old
+          if ((Get-FileHash -LiteralPath $old).Hash -ne 'E776957A2442543E8F94D3709F139541D1F047E6140F6E8D5D0D2668A4388BEC') {
+            throw 'Unexpected v1.0.0 installer hash'
           }
           $new = (Resolve-Path "release-output/packages/TimeTrace-$env:RELEASE_VERSION-win-x64-Setup.exe").Path
           $install = Join-Path $env:RUNNER_TEMP 'TimeTrace-install-test'
@@ -74,7 +74,7 @@ jobs:
           Assert-InstalledVersion $env:RELEASE_VERSION
           Invoke-CheckedProcess (Join-Path $install 'unins000.exe') $silent
           Invoke-CheckedProcess $old ($silent + ('/DIR="{0}"' -f $install))
-          Assert-InstalledVersion '0.2.0'
+          Assert-InstalledVersion '1.0.0'
           $userData = Join-Path $env:LOCALAPPDATA 'TimeTrace'
           New-Item -ItemType Directory -Force -Path $userData | Out-Null
           $markers = 'history.db','model-settings.json','preferences.json' | ForEach-Object {
