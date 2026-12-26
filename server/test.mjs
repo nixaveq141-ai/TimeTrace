@@ -5,7 +5,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {localKeys} from './local-keys.mjs'
-let code,token=''
+let code,token='',sent=0,time=Date.now()
 const key=randomBytes(32)
 const keys=localKeys(key)
 const wrapped=keys.create('account-a')
@@ -17,7 +17,7 @@ modified[modified.length-1]^=1
 assert.throws(()=>keys.open('account-a',modified))
 const folder=mkdtempSync(join(tmpdir(),'timetrace-session-'))
 async function start() {
-  const server=service(join(folder,'test.sqlite'),(_,pin)=>{code=pin},keys)
+  const server=service(join(folder,'test.sqlite'),(_,pin)=>{code=pin; sent++},keys,()=>time)
   server.listen(0,'127.0.0.1')
   await new Promise(resolve=>server.once('listening',resolve))
   return server
@@ -30,6 +30,7 @@ async function post(route,body,expected=200){
   const r=await fetch('http://127.0.0.1:'+app.address().port+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+token},
     body:body??JSON.stringify({email,password,code})})
   assert.equal(r.status,expected,route)
+  if (expected===429) assert.equal(r.headers.get('retry-after'),'1')
   return r.text()
 }
 try {
@@ -47,7 +48,12 @@ try {
   await post('logout','',204)
   await post('session','',401)
   token=await post('login')
+  time+=119_000
+  await post('code',JSON.stringify({email,purpose:'reset'}),429)
+  assert.equal(sent,1)
+  time+=1000
   await post('code',JSON.stringify({email,purpose:'reset'}))
+  assert.equal(sent,2)
   password='new-test-password'
   await post('reset')
   await post('session','',401)

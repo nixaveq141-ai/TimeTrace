@@ -38,7 +38,7 @@
                         <StackPanel x:Name="Verification" Visibility="Collapsed">
                             <Label Content="邮箱验证码" Target="{Binding ElementName=Pin}" Style="{StaticResource FieldLabel}"/>
                             <DockPanel Margin="0,0,0,16">
-                                <Button DockPanel.Dock="Right" MinHeight="44" Margin="8,0,0,0"
+                                <Button x:Name="CodeButton" DockPanel.Dock="Right" MinHeight="44" MinWidth="132" Margin="8,0,0,0"
                                         Click="SendCode" Content="发送验证码"/>
                                 <TextBox x:Name="Pin" MinHeight="44" MaxLength="8" VerticalContentAlignment="Center"
                                          AutomationProperties.Name="邮箱验证码"/>

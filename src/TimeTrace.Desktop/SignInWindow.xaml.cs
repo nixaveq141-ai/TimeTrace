@@ -1,6 +1,8 @@
 using System.Net.Http;
+using System.Net;
 using System.Net.Http.Json;
 using System.Windows;
+using System.Windows.Threading;
 using Button = System.Windows.Controls.Button;
 
 namespace TimeTrace.Desktop;
@@ -17,6 +19,8 @@ public partial class SignInWindow : Window
 {
     private string mode = "login";
     private readonly CancellationTokenSource closing = new();
+    private readonly DispatcherTimer codeTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private DateTimeOffset codeAvailableAt;
     internal AccountSession? Session { get; private set; }
 
     public SignInWindow()
@@ -24,7 +28,12 @@ public partial class SignInWindow : Window
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height;
         Loaded += (_, _) => Email.Focus();
-        Closed += (_, _) => closing.Cancel();
+        codeTimer.Tick += (_, _) => UpdateCodeButton();
+        Closed += (_, _) =>
+        {
+            codeTimer.Stop();
+            closing.Cancel();
+        };
     }
 
     private void ChangeMode(object sender, RoutedEventArgs e)
@@ -67,8 +76,24 @@ public partial class SignInWindow : Window
     private void Submit(object sender, RoutedEventArgs e) => _ = SendAsync(false);
     private void SendCode(object sender, RoutedEventArgs e) => _ = SendAsync(true);
 
+    private void UpdateCodeButton()
+    {
+        var remaining = (int)Math.Ceiling((codeAvailableAt - DateTimeOffset.UtcNow).TotalSeconds);
+        CodeButton.IsEnabled = remaining <= 0;
+        CodeButton.Content = remaining > 0 ? $"{remaining} 秒后重发" : "发送验证码";
+        if (remaining <= 0) codeTimer.Stop();
+    }
+
+    private void StartCodeCooldown(TimeSpan duration)
+    {
+        codeAvailableAt = DateTimeOffset.UtcNow.Add(duration);
+        UpdateCodeButton();
+        codeTimer.Start();
+    }
+
     private async Task SendAsync(bool codeOnly)
     {
+        if (codeOnly && codeAvailableAt > DateTimeOffset.UtcNow) return;
         var email = Email.Text.Trim().ToLowerInvariant();
         var password = Secret.Password;
         var code = Pin.Text.Trim();
@@ -97,6 +122,7 @@ public partial class SignInWindow : Window
             return;
         }
 
+        if (codeOnly) StartCodeCooldown(TimeSpan.FromSeconds(120));
         Form.IsEnabled = false;
         ShowStatus(codeOnly ? "正在请求验证码…" : "正在提交…");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
@@ -107,6 +133,14 @@ public partial class SignInWindow : Window
             request.Content = codeOnly ? JsonContent.Create(new { email, purpose = mode })
                 : JsonContent.Create(new { email, password, code });
             using var response = await AccountSession.Client.SendAsync(request, timeout.Token);
+            if (codeOnly && response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                var delay = response.Headers.RetryAfter?.Delta;
+                if (delay is { } remaining && remaining > TimeSpan.Zero)
+                    StartCodeCooldown(remaining);
+                ShowStatus("验证码请求过于频繁，请在倒计时结束后重试。", true);
+                return;
+            }
             response.EnsureSuccessStatusCode();
             if (codeOnly)
             {

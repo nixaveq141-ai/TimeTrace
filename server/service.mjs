@@ -7,12 +7,15 @@ const derive = (password, salt) => promisify(scrypt)(password, salt, 32, {N:1310
 const digest = value => createHash('sha256').update(value).digest('hex')
 const deny = () => { throw Error('denied') }
 
-export function service(path, mail, keys) {
+const codeCooldownMs = 120_000
+
+export function service(path, mail, keys, now = Date.now) {
   const db = new DatabaseSync(path)
   db.exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,wrapped BLOB);
     CREATE TABLE IF NOT EXISTS backups(id TEXT PRIMARY KEY,iv BLOB,tag BLOB,data BLOB);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,salt TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id)`)
+    CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS code_cooldowns(email TEXT PRIMARY KEY,until_ms INTEGER NOT NULL)`)
   const codes = new Map(), limits = new Map()
   const findSession = db.prepare(`SELECT u.id,u.email,u.salt FROM sessions s
     JOIN users u ON u.id=s.user_id AND u.salt=s.salt WHERE s.token_hash=?`)
@@ -23,6 +26,7 @@ export function service(path, mail, keys) {
     limits.set(key, slot)
   }
   const timer = setInterval(() => {
+    db.prepare('DELETE FROM code_cooldowns WHERE until_ms<=?').run(now())
     for (const map of [codes,limits])
       for (const [key,item] of map) if (item.until <= Date.now()) map.delete(key)
   }, 30000).unref()
@@ -81,11 +85,22 @@ export function service(path, mail, keys) {
       const user = db.prepare('SELECT * FROM users WHERE email=?').get(email)
       if (route === '/code') {
         if (!['register','reset'].includes(purpose)) deny()
+        const requestedAt = now()
+        const previous = db.prepare('SELECT until_ms FROM code_cooldowns WHERE email=?').get(email)
+        if (previous && previous.until_ms > requestedAt) {
+          res.setHeader('Retry-After',Math.ceil((previous.until_ms-requestedAt)/1000))
+          return res.writeHead(429).end('Try again later')
+        }
         limit('mail:'+email,3)
+        db.prepare('INSERT OR REPLACE INTO code_cooldowns VALUES(?,?)').run(email,requestedAt+codeCooldownMs)
         if (Boolean(user) === (purpose==='reset')) {
           const pin = String(randomInt(10000000,100000000))
           codes.set(email,{pin,purpose,until:Date.now()+600000,tries:0})
-          await mail(email,pin,purpose)
+          try { await mail(email,pin,purpose) }
+          catch (error) {
+            if (codes.get(email)?.pin === pin) codes.delete(email)
+            throw error
+          }
         }
         return res.end('OK')
       }
