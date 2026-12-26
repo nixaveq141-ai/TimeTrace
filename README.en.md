@@ -56,4 +56,4 @@ Uninstall TimeTrace from Windows **Installed apps**. It keeps history and settin
 When reporting a problem, include your TimeTrace version, Windows version, and steps to reproduce it. Remove private information from screenshots. [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues)
 
 This version of TimeTrace is available under the [MIT + No Capture License (MITNC-1.1)](LICENSE). Commercial use is permitted subject to the license terms, including the exclusions in Section 2.
-Sign in to TimeTrace before opening the desktop workspace. Settings includes local storage management and optional [cloud backup](docs/cloud-storage.md). Upload is off by default. The server can decrypt snapshots. Restore replaces local history.
+Sign in to TimeTrace before opening the desktop workspace. Settings includes local storage management and optional [cloud backup](docs/cloud-storage.md). Automatic upload is off by default. The server can decrypt snapshots. Restore replaces local history.

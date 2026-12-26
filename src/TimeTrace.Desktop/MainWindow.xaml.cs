@@ -126,7 +126,7 @@ public partial class MainWindow : Window
         (ModelSettingsPage.Content as ModelSettingsView)?.CancelRequests();
         reportPreviewView?.CloseView();
         scheduledReportRequest?.Cancel();
-        return Task.WhenAll(Recording.Stop(), overviewReadTask);
+        return Task.WhenAll(Recording.Stop(), overviewReadTask, StopAutoCloudBackup());
     }
 
     internal string ToggleRecordingLabel => Recording.State switch
