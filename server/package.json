@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@aws-sdk/client-kms": "^3.1197.0",
+    "nodemailer": "^11.3.0"
+  }
+}

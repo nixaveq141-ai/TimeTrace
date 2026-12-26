@@ -5,3 +5,4 @@ obj/
 .nuget-local/
 TestResults/
 *.user
+server/node_modules/
