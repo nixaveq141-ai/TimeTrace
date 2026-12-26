@@ -16,7 +16,7 @@ const app=service(':memory:',(_,pin)=>{code=pin},keys)
 app.listen(0,'127.0.0.1')
 await new Promise(resolve=>app.once('listening',resolve))
 const email='test@example.org'
-let password='old-test-password'
+let password='five5'
 async function post(route,body,expected=200){
   const r=await fetch('http://127.0.0.1:'+app.address().port+'/'+route,{method:'POST',headers:{Authorization:'Bearer '+token},
     body:body??JSON.stringify({email,password,code})})
@@ -25,6 +25,8 @@ async function post(route,body,expected=200){
 }
 try {
   await post('code',JSON.stringify({email,purpose:'register'}))
+  await post('register',undefined,400)
+  password='six123'
   await post('register')
   token=await post('login')
   const snapshot='SQLite format 3\0test'

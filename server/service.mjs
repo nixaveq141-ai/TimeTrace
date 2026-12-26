@@ -77,7 +77,7 @@ export function service(path, mail, keys) {
         }
         return res.end('OK')
       }
-      if (typeof password !== 'string' || password.length<12 || password.length>256) deny()
+      if (typeof password !== 'string' || password.length<6 || password.length>256) deny()
       if (route === '/login') {
         const hash = await derive(password,user?.salt ?? randomUUID())
         if (!user || !timingSafeEqual(hash,user.hash)) deny()
