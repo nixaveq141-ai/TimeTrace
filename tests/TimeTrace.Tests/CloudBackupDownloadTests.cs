@@ -25,6 +25,34 @@ public sealed class CloudBackupDownloadTests
     }
 
     [Fact]
+    public async Task UploadReportsProgressAndPreservesTheBody()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            byte[] bytes = [1, 2, 3];
+            await File.WriteAllBytesAsync(path, bytes, TestContext.Current.CancellationToken);
+            var progress = new UploadProgress();
+            using var upload = new CloudBackupUpload(File.OpenRead(path), progress);
+            using var received = new MemoryStream();
+            Assert.Equal(bytes.Length, upload.Headers.ContentLength);
+            await upload.CopyToAsync(received, TestContext.Current.CancellationToken);
+            Assert.Equal(bytes, received.ToArray());
+            Assert.Equal(100, progress.Percent);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => upload.CopyToAsync(received, cancellation.Token));
+        }
+        finally { File.Delete(path); }
+    }
+
+    private sealed class UploadProgress : IProgress<int>
+    {
+        public int Percent { get; private set; }
+        public void Report(int value) => Percent = value;
+    }
+
+    [Fact]
     public async Task CopiesAResponseAndHonorsCancellation()
     {
         var destination = Path.Combine(Path.GetTempPath(), $"timetrace-download-{Guid.NewGuid():N}");

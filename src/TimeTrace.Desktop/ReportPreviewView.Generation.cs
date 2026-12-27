@@ -5,7 +5,7 @@ using FilterOption = TimeTrace.Desktop.ActivityTimelineView.FilterOption;
 
 namespace TimeTrace.Desktop;
 
-internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template, bool AsNew = false);
+internal sealed record ReportRetry(ReportRecord Report, ReportSelection Selection, ReportTemplate Template);
 
 public partial class ReportPreviewView
 {
@@ -20,15 +20,19 @@ public partial class ReportPreviewView
     private bool retryCompleted;
 
     internal bool IsGenerating => generation is not null;
+    internal Task GenerationTask { get; private set; } = Task.CompletedTask;
     internal string? ActiveReportId { get; private set; }
     internal event Action? ReportHistoryChanged;
     internal event Action? NewReportRequested;
 
     private void NewReportClicked(object sender, RoutedEventArgs args) => NewReportRequested?.Invoke();
-    private async void GenerateAiClicked(object sender, RoutedEventArgs args) => await GenerateAsync(useAi: true);
+    private async void GenerateAiClicked(object sender, RoutedEventArgs args) => await StartGenerationAsync(useAi: true);
 
-    private async void GenerateLocalClicked(object sender, RoutedEventArgs args) => await GenerateAsync(useAi: false);
+    private async void GenerateLocalClicked(object sender, RoutedEventArgs args) => await StartGenerationAsync(useAi: false);
     private void CancelGenerationClicked(object sender, RoutedEventArgs args) => generation?.Cancel();
+
+    private Task StartGenerationAsync(bool useAi) => GenerationTask.IsCompleted
+        ? GenerationTask = GenerateAsync(useAi) : GenerationTask;
 
     private async Task GenerateAsync(bool useAi)
     {
@@ -57,8 +61,6 @@ public partial class ReportPreviewView
         if (unfinished is { } prior && prior.Start == report.Start && prior.End == report.End &&
             prior.FilterJson == report.FilterJson && prior.TemplateVersion == report.TemplateVersion)
             report = report with { Id = prior.Id, AttemptId = prior.AttemptId };
-        if (retry is not null && unfinished is { } resumed)
-            report = resumed;
 
         var attempt = Guid.NewGuid().ToString("N");
         var requirements = Requirements.Text.Trim();
@@ -74,7 +76,12 @@ public partial class ReportPreviewView
                 report.AttemptId), request.Token);
             if (!began)
             {
-                if (!request.IsCancellationRequested) GenerationStatus.Text = "报告任务已变化，请从报告历史重新打开。";
+                if (!request.IsCancellationRequested)
+                {
+                    unfinished = null;
+                    currentPreview = null;
+                    GenerationStatus.Text = "报告任务或活动依据已变化，请更新预览后重新生成。";
+                }
                 return;
             }
 
@@ -182,7 +189,7 @@ public partial class ReportPreviewView
             TemplatePicker.SelectedItem = snapshot;
         }
         else TemplatePicker.SelectedIndex = (int)item.Template;
-        Heading.Text = item.AsNew ? "重新生成并另存" : "重试报告";
+        Heading.Text = "重新预览并生成新报告";
         NewReport.Visibility = Visibility.Visible;
         SetGenerating(false);
     }

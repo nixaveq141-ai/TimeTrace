@@ -45,6 +45,7 @@ public sealed class ReportScheduleTests
         Assert.Equal(new DateTimeOffset(startYear, startMonth, startDay, 0, 0, 0, TimeSpan.Zero), due.Range.Start);
         Assert.Equal(boundary, due.Range.End);
         Assert.NotEqual(due.Id, schedule.GetDue(boundary.AddHours(8), TimeZoneInfo.Utc)!.Id);
+        Assert.Null((schedule with { LastRunId = due.Id }).GetDue(boundary.AddHours(8), TimeZoneInfo.Utc));
         Assert.Null((schedule with { LastRunId = due.Id }).GetDue(boundary.AddHours(12), TimeZoneInfo.Utc));
         Assert.Null((schedule with { EnabledSince = boundary.AddHours(10) }).GetDue(boundary.AddHours(10), TimeZoneInfo.Utc));
     }

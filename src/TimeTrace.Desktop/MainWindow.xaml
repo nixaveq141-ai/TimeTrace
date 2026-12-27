@@ -278,6 +278,7 @@
                   <StackPanel>
                     <StackPanel x:Name="AccountPanel" Margin="0,8,0,0">
                         <TextBlock x:Name="AccountEmail" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="AccountConnectionStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock Margin="0,8,0,12" TextWrapping="Wrap" Text="自动备份默认关闭。备份包含完整历史和报告，并会替换该账号的上一份云备份。"/>
                         <CheckBox x:Name="AutoCloudBackup" Content="每天自动上传云备份" Click="AutoCloudBackupClicked"/>
                         <TextBlock x:Name="AutoCloudStatus" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
@@ -290,7 +291,7 @@
                         </WrapPanel>
                         <TextBlock x:Name="AccountStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
-                    <Button x:Name="CancelCloudDownload" Content="取消下载" Click="CancelCloudDownloadClicked"
+                    <Button x:Name="CancelCloudTransfer" Content="取消下载" Click="CancelCloudTransferClicked"
                             Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                   </StackPanel>
                 </Expander>

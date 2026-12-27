@@ -25,8 +25,11 @@ public sealed record ReportSchedule(bool Enabled, ReportPeriod Period, TimeOnly 
             };
             due = AtTime(boundary, zone);
         }
-        var id = FormattableString.Invariant($"scheduled-{Period}-{boundary:yyyyMMdd}");
-        return due < EnabledSince || id == LastRunId ? null
+        var prefix = $"scheduled-{Period}-";
+        var id = FormattableString.Invariant($"{prefix}{boundary:yyyyMMdd}");
+        var alreadyCovered = LastRunId is { } last && last.Length == prefix.Length + 8 &&
+            last.StartsWith(prefix, StringComparison.Ordinal) && string.CompareOrdinal(id, last) <= 0;
+        return due < EnabledSince || alreadyCovered ? null
             : new ScheduledReport(id, ReportRange.ForDate(Period, boundary.AddDays(-1), zone));
     }
 

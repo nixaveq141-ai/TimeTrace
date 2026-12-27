@@ -49,7 +49,7 @@ public partial class MainWindow
 
     private async Task RunBackupOperationAsync(Action operation, string? message)
     {
-        if (!BackupActions.IsEnabled || !SpaceActions.IsEnabled)
+        if (stopping || !BackupActions.IsEnabled || !SpaceActions.IsEnabled)
         {
             BackupStatus.Text = "请等待当前备份或存储操作结束后再试。";
             return;
@@ -58,7 +58,8 @@ public partial class MainWindow
         BackupStatus.Text = "正在处理本地数据…";
         try
         {
-            await Task.Run(operation);
+            localBackupTask = Task.Run(operation);
+            await localBackupTask;
             UpdateBackupStatus();
             if (message is not null) BackupStatus.Text = message;
         }

@@ -99,7 +99,11 @@ public partial class MainWindow
             return new ReportSchedule(enabled, period, time, since, template.Template, template.Custom,
                 enabled && ScheduleAi.IsChecked == true, prior?.LastRunId);
         }).ToArray();
-        if (!SaveReportSchedules(schedules)) return;
+        if (!reportSchedules.SequenceEqual(schedules))
+        {
+            if (!SaveReportSchedules(schedules)) return;
+            scheduledReportRequest?.Cancel();
+        }
         scheduleCheckAfter = default;
         ScheduleStatus.Text = enabled ? "计划已保存。" : "定时生成已关闭。";
     }
@@ -118,7 +122,7 @@ public partial class MainWindow
 
     private async Task TickReportScheduleAsync(DateTimeOffset now)
     {
-        if (scheduledReportRequest is not null || reportPreviewView?.IsGenerating == true ||
+        if (stopping || scheduledReportRequest is not null || reportPreviewView?.IsGenerating == true ||
             now < scheduleCheckAfter)
             return;
         var zone = TimeZoneInfo.Local;
@@ -152,7 +156,9 @@ public partial class MainWindow
                 Title = $"{title} · {date:yyyy-MM-dd} · 定时"
             };
             began = await Task.Run(() => history.TryBeginReport(report, attempt, now, preview.Evidence), token);
-            if (reportSchedules.Any(item => ReferenceEquals(item, schedule)))
+            token.ThrowIfCancellationRequested();
+            if ((began || await Task.Run(() => history.GetReport(due.Id) is not null, token)) &&
+                reportSchedules.Any(item => ReferenceEquals(item, schedule)))
             {
                 var marked = reportSchedules.Select(item => ReferenceEquals(item, schedule)
                     ? item with { LastRunId = due.Id } : item).ToArray();

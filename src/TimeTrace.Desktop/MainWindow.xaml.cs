@@ -93,13 +93,20 @@ public partial class MainWindow : Window
         };
         desktopRefresh.Tick += async (_, _) =>
         {
+            if (stopping) return;
             if (IsVisible || Recording.IsBusy || Recording.State is RecordingState.Recording or RecordingState.Paused)
             {
                 RefreshDesktopStatus();
             }
 
             await TickSamplingAsync();
-            await TickReportScheduleAsync(DateTimeOffset.UtcNow);
+            if (stopping) return;
+            if (scheduledReportTask.IsCompleted)
+            {
+                scheduledReportTask = TickReportScheduleAsync(DateTimeOffset.UtcNow);
+                await scheduledReportTask;
+            }
+            if (stopping) return;
             RequestOverviewRefresh();
         };
     }
@@ -120,13 +127,31 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool stopping;
+    private Task? stopTask;
+    private Task scheduledReportTask = Task.CompletedTask;
+    private Task localBackupTask = Task.CompletedTask;
+    private Task storageMaintenanceTask = Task.CompletedTask;
+    private Task manualCloudTask = Task.CompletedTask;
+
     internal Task StopRecording()
     {
+        if (stopTask is not null) return stopTask;
+        stopping = true;
+        IsEnabled = false;
+        desktopRefresh.Stop();
+        accountRefresh.Stop();
+        accountRefreshRequest?.Cancel();
         InterruptCapture("正在退出，本次请求已取消。");
         (ModelSettingsPage.Content as ModelSettingsView)?.CancelRequests();
         reportPreviewView?.CloseView();
         scheduledReportRequest?.Cancel();
-        return Task.WhenAll(Recording.Stop(), overviewReadTask, StopAutoCloudBackup());
+        manualCloudRequest?.Cancel();
+        var recording = Recording.Stop();
+        ObserveTimeline(DesktopAvailability.Ready);
+        return stopTask = Task.WhenAll(recording, overviewReadTask, StopAutoCloudBackup(),
+            scheduledReportTask, reportPreviewView?.GenerationTask ?? Task.CompletedTask,
+            localBackupTask, storageMaintenanceTask, manualCloudTask);
     }
 
     internal string ToggleRecordingLabel => Recording.State switch

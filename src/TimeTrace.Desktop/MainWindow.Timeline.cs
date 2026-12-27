@@ -9,6 +9,7 @@ namespace TimeTrace.Desktop;
 public partial class MainWindow
 {
     private readonly TimelineObserver timelineObserver = new();
+    private readonly TimelineObservationWrites observationWrites = new();
     private string? savedObservationId;
     private int timelineQueryVersion;
     private ActivityTimelineView? activityTimelineView;
@@ -103,12 +104,10 @@ public partial class MainWindow
 
         var observations = timelineObserver.Observe(now, Environment.TickCount64, TimeZoneInfo.Local.Id,
             status, window, application, foregroundBoundary);
-        if (observations.Count == 0) return;
-
         try
         {
-            History.SaveTimelineObservations(observations);
-            savedObservationId = status == ActivityStatuses.Unknown ? timelineObserver.CurrentId : null;
+            if (observationWrites.Save(observations, batch => History.SaveTimelineObservations(batch)))
+                savedObservationId = status == ActivityStatuses.Unknown ? timelineObserver.CurrentId : null;
         }
         catch (Exception error) when (IsHistoryFailure(error))
         {

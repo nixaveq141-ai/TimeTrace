@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Drawing;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using TimeTrace.Core;
@@ -17,6 +18,7 @@ public partial class App : System.Windows.Application
     private TrayContextMenu? trayMenu;
     private string? smokeHistoryPath;
     private bool exiting;
+    private bool activationPending;
     private ResourceDictionary? highContrastTheme;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -40,14 +42,16 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var account = smokeTest ? null : await AccountSignInStore.RestoreAsync();
+        if (!smokeTest) instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+        var restored = smokeTest ? default : await AccountSignInStore.RestoreAsync();
+        var account = restored.Session;
         if (!smokeTest)
         {
             if (account is null)
             {
                 var signIn = new SignInWindow();
                 MainWindow = signIn;
-                instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
+                activationPending = false;
                 if (signIn.ShowDialog() != true || signIn.Session is not { } authenticated)
                 {
                     Shutdown();
@@ -55,7 +59,6 @@ public partial class App : System.Windows.Application
                 }
                 account = authenticated;
             }
-            else instance.Listen(() => Dispatcher.BeginInvoke(ShowMainWindow));
         }
 
         if (!smokeTest)
@@ -71,7 +74,12 @@ public partial class App : System.Windows.Application
         var window = temporarySettingsPath is null ? new MainWindow() :
             new MainWindow(temporarySettingsPath, temporaryRecordingPath!, historyPath: smokeHistoryPath);
         MainWindow = window;
-        if (account is not null) window.SetAccount(account);
+        if (account is not null) window.SetAccount(account, restored.Check);
+        if (activationPending)
+        {
+            activationPending = false;
+            window.Loaded += (_, _) => ShowMainWindow();
+        }
         if (restoreMessage is not null)
             window.Loaded += (_, _) => NoticeWindow.Inform(window, "恢复本地数据", restoreMessage);
         window.Closing += HideOnClose;
@@ -279,6 +287,11 @@ public partial class App : System.Windows.Application
         {
             return;
         }
+        if (MainWindow is null)
+        {
+            activationPending = true;
+            return;
+        }
 
         MainWindow.Show();
         if (MainWindow.WindowState == WindowState.Minimized)
@@ -297,12 +310,18 @@ public partial class App : System.Windows.Application
             exiting = true;
             if (MainWindow is MainWindow window)
             {
-                _ = window.StopRecording();
+                _ = ObserveSessionEndingAsync(window);
             }
         }
     }
 
     internal void SignOut() => ExitApplication();
+
+    private static async Task ObserveSessionEndingAsync(MainWindow window)
+    {
+        try { await window.StopRecording(); }
+        catch (Exception error) { Debug.WriteLine(error.GetType().Name); }
+    }
 
     private async void ExitApplication(int exitCode = 0)
     {
@@ -312,12 +331,17 @@ public partial class App : System.Windows.Application
         }
 
         exiting = true;
-        if (MainWindow is MainWindow window)
+        try
         {
-            await window.StopRecording();
+            if (MainWindow is MainWindow window)
+                await window.StopRecording().WaitAsync(TimeSpan.FromSeconds(15));
         }
-
-        Shutdown(exitCode);
+        catch (Exception error)
+        {
+            Debug.WriteLine(error.GetType().Name);
+            exitCode = 1;
+        }
+        finally { Shutdown(exitCode); }
     }
 
     private void SystemParametersChanged(object? sender, PropertyChangedEventArgs args)

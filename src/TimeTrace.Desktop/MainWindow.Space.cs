@@ -114,6 +114,7 @@ public partial class MainWindow
 
     private async void ManageSpace(object sender, RoutedEventArgs e)
     {
+        if (stopping) return;
         var action = ((System.Windows.Controls.Button)sender).Tag as string;
         SpaceActions.IsEnabled = false;
         try
@@ -128,7 +129,7 @@ public partial class MainWindow
                     return;
                 }
                 var dialog = new Microsoft.Win32.OpenFolderDialog();
-                if (dialog.ShowDialog(this)!=true) return;
+                if (dialog.ShowDialog(this)!=true || stopping) return;
                 var target = Path.Combine(dialog.FolderName,"history.db");
                 if (!Path.IsPathFullyQualified(target) || target.StartsWith(@"\\") || File.Exists(target)
                     || new HistoryBackup(historyPath).HasPendingRestore) throw new IOException();
@@ -138,18 +139,20 @@ public partial class MainWindow
                 SpaceStatus.Text = $"完全退出并重启后迁移到 {target}，原库保留。";
                 return;
             }
-            if (!int.TryParse(KeepDays.Text,out var days) || days is <0 or >36500)
+            var days = 0;
+            if (action is "save" or "clean" && (!int.TryParse(KeepDays.Text,out days) || days is <0 or >36500))
             { SpaceStatus.Text="请输入 0 到 36500 的整数。"; return; }
             if (action=="clean")
             {
                 if (days==0) { SpaceStatus.Text="永久保留，无需清理。"; return; }
                 if (!NoticeWindow.Confirm(this,"归档并清理",$"先创建未加密完整归档，再删除 {days} 天前结束的活动、报告及采集记录。归档需自行管理。","归档并清理",true)) return;
             }
+            if (stopping) return;
             if (action is "save" or "clean")
                 File.WriteAllText(Path.ChangeExtension(historyPath,".retention"),days.ToString());
             var archive = historyPath+$".{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.timetrace-backup";
             SpaceStatus.Text="处理中…";
-            await Task.Run(() =>
+            storageMaintenanceTask = Task.Run(() =>
             {
                 if (action == "archive") new HistoryBackup(historyPath).Export(archive);
                 if (action == "clean") new HistoryBackup(historyPath).ArchiveAndPrune(archive, DateTimeOffset.UtcNow.AddDays(-days));
@@ -162,6 +165,7 @@ public partial class MainWindow
                 command.CommandText="VACUUM";
                 command.ExecuteNonQuery();
             });
+            await storageMaintenanceTask;
             ShowSpace(sender,e);
             SpaceStatus.Text += File.Exists(archive) ? $"\n操作完成，归档位于 {archive}" : "\n操作完成。";
         }

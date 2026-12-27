@@ -95,7 +95,8 @@ public partial class MainWindow
     private void TickAutoCloudBackup()
     {
         var now = DateTimeOffset.UtcNow;
-        if (!autoBackupEnabled || session is not { } account || accountActionActive || now < nextAutoBackup ||
+        if (stopping || !autoBackupEnabled || accountCheck.State != AccountConnectivity.Verified ||
+            session is not { } account || accountActionActive || now < nextAutoBackup ||
             !BackupActions.IsEnabled || !SpaceActions.IsEnabled || new HistoryBackup(historyPath).HasPendingRestore)
             return;
 

@@ -166,13 +166,19 @@ public sealed class SqliteHistoryTests : IDisposable
         var history = new SqliteHistory(databasePath);
         var first = Activity();
         var second = Activity() with { Id = "A0" };
-        Assert.True(history.TryAddActivity(first with { Revision = 4, Summary = "新版摘要" }));
+        Assert.True(history.TryAddActivity(first));
         Assert.True(history.TryAddActivity(second));
-        Assert.True(history.DeleteActivity(second.Id));
         ReportEvidence[] snapshot = [new(first, Start, TimeSpan.Zero), new(second, Start, TimeSpan.Zero)];
         var report = Report();
         Assert.True(history.TryBeginReport(report, "attempt1", Start, snapshot));
         Assert.False(history.TryBeginReport(report, "duplicate", Start, snapshot));
+        var changes = new ActivityChanges(first.Start, first.End, first.TimeZone, first.Category, "新版摘要", first.Tags);
+        Assert.True(history.TryReviseActivities([new(first.Id, first.Revision, changes, changes.Status)]));
+        Assert.True(history.DeleteActivity(second.Id));
+        Assert.False(history.TryBeginReport(report with { Id = "stale" }, "stale-attempt", Start, snapshot));
+        Assert.False(history.TryBeginReport(report with { Id = "deleted" }, "deleted-attempt", Start, [snapshot[1]]));
+        Assert.Null(history.GetReport("stale"));
+        Assert.Null(history.GetReport("deleted"));
 
         var reopened = new SqliteHistory(databasePath);
         Assert.Equal(ReportStatuses.Generating, Assert.Single(reopened.ListReports()).Status);
@@ -187,7 +193,10 @@ public sealed class SqliteHistoryTests : IDisposable
 
         Assert.True(reopened.TryFinishReport(report.Id, "attempt1", null, Start.AddMinutes(1)));
         Assert.Equal(ReportStatuses.Failed, Assert.Single(reopened.ListReports()).Status);
-        Assert.True(reopened.TryBeginReport(report, "attempt2", Start.AddMinutes(2), [snapshot[0]], "attempt1"));
+        Assert.False(reopened.TryBeginReport(report, "stale-retry", Start.AddMinutes(2), [snapshot[0]], "attempt1"));
+        Assert.Equal(2, reopened.GetReport(report.Id)!.Sources.Count);
+        var current = reopened.GetActivity(first.Id)!;
+        Assert.True(reopened.TryBeginReport(report, "attempt2", Start.AddMinutes(2), [new(current, Start, TimeSpan.Zero)], "attempt1"));
         Assert.False(history.TryFinishReport(report.Id, "attempt1", "迟到结果", Start.AddMinutes(3)));
         Assert.True(reopened.TryFinishReport(report.Id, "attempt2", report.Body, Start.AddMinutes(4)));
         Assert.False(reopened.TryBeginReport(report, "attempt3", Start, snapshot, "attempt2"));

@@ -25,6 +25,33 @@ public sealed class TimelineTests
     }
 
     [Fact]
+    public void AClockRollbackDoesNotStartAnOverlappingObservation()
+    {
+        var observer = new TimelineObserver();
+        var original = Assert.Single(observer.Observe(Start, 0, "UTC", ActivityStatuses.Unknown));
+        Assert.Empty(observer.Observe(Start.AddSeconds(4), 4000, "UTC", ActivityStatuses.Unknown));
+        var closed = Assert.Single(observer.Observe(Start.AddSeconds(1), 5000, "UTC", ActivityStatuses.Unknown));
+        Assert.Equal(original.Id, closed.Id);
+        Assert.Equal(Start.AddSeconds(4), closed.End);
+        Assert.Null(observer.CurrentId);
+        Assert.Empty(observer.Observe(Start.AddSeconds(3), 7000, "UTC", ActivityStatuses.Unknown));
+        var resumed = Assert.Single(observer.Observe(Start.AddSeconds(4), 8000, "UTC", ActivityStatuses.Unknown));
+        Assert.Equal(closed.End, resumed.Start);
+    }
+
+    [Fact]
+    public void ClosedObservationsAreRetriedAfterAWriteFailure()
+    {
+        var buffer = new TimelineObservationWrites();
+        var first = new TimelineObservation("first", Start, Start.AddSeconds(2), "UTC", ActivityStatuses.Unknown, "editor");
+        var next = first with { Id = "next", Start = first.End, End = first.End };
+        Assert.Throws<IOException>(() => buffer.Save([first, next], _ => throw new IOException()));
+        var extended = next with { End = next.End.AddSeconds(5) };
+        Assert.True(buffer.Save([extended], writes => Assert.Equal([first, extended], writes)));
+        Assert.False(buffer.Save([], _ => throw new InvalidOperationException()));
+    }
+
+    [Fact]
     public void ExplicitSleepEndsAtResumeEvenWhenTheMonotonicClockStops()
     {
         var observer = new TimelineObserver();

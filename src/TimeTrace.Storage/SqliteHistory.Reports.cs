@@ -161,7 +161,8 @@ public sealed partial class SqliteHistory
 
         using var source = Command(connection, transaction, """
             INSERT INTO report_sources (report_id, original_activity_id, activity_id, activity_revision, source_number)
-            VALUES ($report, $activity, (SELECT id FROM activities WHERE id = $activity), $revision, $number);
+            SELECT $report, id, id, revision, $number FROM activities
+            WHERE id = $activity AND revision = $revision;
             """, ("$report", request.Id), ("$activity", null), ("$revision", null), ("$number", null));
         for (var index = 0; index < evidence.Count; index++)
         {
@@ -169,7 +170,7 @@ public sealed partial class SqliteHistory
             source.Parameters["$activity"].Value = activity.Id;
             source.Parameters["$revision"].Value = activity.Revision;
             source.Parameters["$number"].Value = index + 1;
-            source.ExecuteNonQuery();
+            if (source.ExecuteNonQuery() != 1) return false;
         }
 
         transaction.Commit();

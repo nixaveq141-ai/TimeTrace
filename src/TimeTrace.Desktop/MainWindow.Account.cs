@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Net;
 using System.Windows;
+using System.Windows.Threading;
 using TimeTrace.Storage;
 
 namespace TimeTrace.Desktop;
@@ -10,30 +11,78 @@ public partial class MainWindow
 {
     private AccountSession? session;
     private bool accountActionActive;
-    private CancellationTokenSource? cloudDownload;
+    private CancellationTokenSource? manualCloudRequest;
+    private CancellationTokenSource? accountRefreshRequest;
+    private readonly DispatcherTimer accountRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
+    private AccountCheck accountCheck;
+    private DateTimeOffset nextAccountCheck;
 
-    private void CancelCloudDownloadClicked(object sender, RoutedEventArgs e) => cloudDownload?.Cancel();
+    private void CancelCloudTransferClicked(object sender, RoutedEventArgs e) => manualCloudRequest?.Cancel();
 
-    internal void SetAccount(AccountSession account)
+    internal void SetAccount(AccountSession account, AccountCheck check = default)
     {
         session = account;
         AccountEmail.Text = account.Email;
+        SetAccountConnectivity(check);
+        accountRefresh.Tick += async (_, _) => await RecheckAccountAsync();
+        accountRefresh.Start();
         InitializeAutoCloudBackup(account);
+    }
+
+    private void SetAccountConnectivity(AccountCheck check)
+    {
+        accountCheck = check;
+        var earliest = DateTimeOffset.UtcNow.AddSeconds(30);
+        nextAccountCheck = check.RetryAt is { } retry && retry > earliest ? retry : earliest;
+        AccountConnectionStatus.Text = check.State switch
+        {
+            AccountConnectivity.Verified => "已在线验证。",
+            AccountConnectivity.Offline => "网络不可用，可继续使用本机历史。",
+            AccountConnectivity.RateLimited => "云服务请求受限，稍后自动复核。",
+            AccountConnectivity.Expired => "登录已失效，可继续使用本机历史。请退出登录后重新打开 TimeTrace。",
+            _ => "云服务暂不可用，可继续使用本机历史。"
+        };
+    }
+
+    private async Task RecheckAccountAsync()
+    {
+        if (stopping || accountActionActive || accountRefreshRequest is not null || session is not { } current ||
+            accountCheck.State is AccountConnectivity.Verified or AccountConnectivity.Expired ||
+            DateTimeOffset.UtcNow < nextAccountCheck) return;
+        using var request = new CancellationTokenSource();
+        accountRefreshRequest = request;
+        try
+        {
+            var check = await AccountSignInStore.VerifyAsync(current, cancellation: request.Token);
+            if (!stopping && session == current && !accountActionActive) SetAccountConnectivity(check);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { accountRefreshRequest = null; }
     }
     private async void AccountClick(object sender, RoutedEventArgs e)
     {
-        if (accountActionActive || !BackupActions.IsEnabled || !SpaceActions.IsEnabled)
+        if (stopping || accountActionActive || !BackupActions.IsEnabled || !SpaceActions.IsEnabled)
         {
             AccountStatus.Text = "请等待当前操作结束。";
             return;
         }
 
         accountActionActive = true;
-        try { await RunAccountActionAsync((string)((System.Windows.Controls.Button)sender).Tag); }
-        finally { accountActionActive = false; }
+        using var request = new CancellationTokenSource();
+        manualCloudRequest = request;
+        try
+        {
+            manualCloudTask = RunAccountActionAsync((string)((System.Windows.Controls.Button)sender).Tag, request.Token);
+            await manualCloudTask;
+        }
+        finally
+        {
+            manualCloudRequest = null;
+            accountActionActive = false;
+        }
     }
 
-    private async Task RunAccountActionAsync(string action)
+    private async Task RunAccountActionAsync(string action, CancellationToken token)
     {
         if (action=="logout")
         {
@@ -47,7 +96,7 @@ public partial class MainWindow
             AccountPanel.IsEnabled = false;
             if (session is { } signedIn)
             {
-                try { await AccountSignInStore.RevokeAsync(signedIn); }
+                try { await AccountSignInStore.RevokeAsync(signedIn, token); }
                 catch (Exception error) when (error is HttpRequestException or OperationCanceledException) { }
             }
             session = null;
@@ -70,21 +119,12 @@ public partial class MainWindow
             _ => ("恢复全部历史", "完全退出并重启后将替换本机历史和报告，不会合并。", "准备恢复")
         };
         if (!NoticeWindow.Confirm(this, title, $"{account.Email} · {AccountSession.Server.Host}\n{detail}", confirm, true)) return;
+        if (stopping || token.IsCancellationRequested) return;
         if (delete && autoBackupEnabled && !ChangeAutoBackup(false)) return;
-        if (action != "download")
-        {
-            await RunCloudOperationAsync(account, action, CancellationToken.None);
-            return;
-        }
-        using var request = new CancellationTokenSource();
-        cloudDownload = request;
-        CancelCloudDownload.Visibility = Visibility.Visible;
-        try { await RunCloudOperationAsync(account, action, request.Token); }
-        finally
-        {
-            cloudDownload = null;
-            CancelCloudDownload.Visibility = Visibility.Collapsed;
-        }
+        CancelCloudTransfer.Visibility = delete ? Visibility.Collapsed : Visibility.Visible;
+        CancelCloudTransfer.Content = action == "download" ? "取消下载" : "取消上传";
+        try { await RunCloudOperationAsync(account, action, token); }
+        finally { CancelCloudTransfer.Visibility = Visibility.Collapsed; }
     }
 
     private async Task RunCloudOperationAsync(AccountSession account, string action, CancellationToken token,
@@ -97,6 +137,12 @@ public partial class MainWindow
         deadline?.CancelAfter(TimeSpan.FromMinutes(5));
         var backup = new HistoryBackup(historyPath);
         var temp = Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".timetrace-backup");
+        var showingProgress = !automatic && (download || upload);
+        IProgress<int>? progress = showingProgress ? new Progress<int>(percent =>
+        {
+            if (showingProgress && !stopping && !token.IsCancellationRequested)
+                AccountStatus.Text = $"{(download ? "正在下载" : "正在上传")} · {percent}%";
+        }) : null;
         if (!automatic) AccountPanel.IsEnabled=false;
         BackupActions.IsEnabled=SpaceActions.IsEnabled=false;
         AccountStatus.Text="正在处理…";
@@ -111,29 +157,43 @@ public partial class MainWindow
                 token.ThrowIfCancellationRequested();
                 if (new FileInfo(temp).Length > CloudBackupDownload.MaxBytes)
                 { AccountStatus.Text = "快照超出 256 MiB 上限，请使用本地备份。"; return; }
-                request.Content = new StreamContent(File.OpenRead(temp));
+                request.Content = new CloudBackupUpload(File.OpenRead(temp), progress);
             }
             using var response = await AccountSession.Client.SendAsync(request,
                 download ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
                 deadline?.Token ?? token);
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-            {
-                AccountStatus.Text = "登录已失效，请退出登录后重新打开 TimeTrace。";
-                if (automatic) nextAutoBackup = DateTimeOffset.MaxValue;
-                return;
-            }
             if (action == "download" && response.StatusCode == HttpStatusCode.NotFound)
             {
+                SetAccountConnectivity(new(AccountConnectivity.Verified));
                 AccountStatus.Text = "此账号目前没有可恢复的云备份。";
                 return;
             }
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                var check = AccountSignInStore.ClassifyFailure(response);
+                System.Diagnostics.Debug.WriteLine($"Cloud backup: HTTP {(int)response.StatusCode}");
+                if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
+                    AccountStatus.Text = "云服务拒绝了此备份的大小，请使用本地备份。";
+                else if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout)
+                    AccountStatus.Text = "云备份传输超时，请重试。";
+                else
+                {
+                    if ((int)response.StatusCode >= 500 || check.State is AccountConnectivity.RateLimited or AccountConnectivity.Expired)
+                        SetAccountConnectivity(check);
+                    AccountStatus.Text = check.State == AccountConnectivity.Expired ? "登录已失效。"
+                        : check.State == AccountConnectivity.RateLimited ? "请求受限，请等待后重试。"
+                        : (int)response.StatusCode >= 500 ? "云服务暂时不可用，请稍后重试。" : "云服务拒绝了此次操作。";
+                }
+                return;
+            }
+            SetAccountConnectivity(new(AccountConnectivity.Verified));
             if (upload) RecordCloudUpload();
             if (action=="download")
             {
-                await CloudBackupDownload.CopyAsync(response.Content, temp, CloudBackupDownload.MaxBytes, deadline!.Token);
+                await CloudBackupDownload.CopyAsync(response.Content, temp, CloudBackupDownload.MaxBytes, deadline!.Token, progress);
                 deadline.Token.ThrowIfCancellationRequested();
-                CancelCloudDownload.Visibility = Visibility.Collapsed;
+                showingProgress = false;
+                CancelCloudTransfer.Visibility = Visibility.Collapsed;
                 AccountStatus.Text = "正在核验备份…";
                 await Task.Run(()=>backup.StageRestore(temp));
                 UpdateBackupStatus();
@@ -142,14 +202,20 @@ public partial class MainWindow
                 "已准备恢复，请从托盘退出并重启。可在本地备份与恢复中取消。";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
-        { AccountStatus.Text = download ? "已取消下载。" : "已停止自动上传。"; }
-        catch (OperationCanceledException) when (download)
-        { AccountStatus.Text = "下载超时，请重试。"; }
+        { AccountStatus.Text = download ? "已取消下载。" : automatic ? "已停止自动上传。" : "已取消上传。"; }
+        catch (OperationCanceledException)
+        { AccountStatus.Text = "云备份传输超时，请重试。"; SetAccountConnectivity(new(AccountConnectivity.Offline)); }
         catch (InvalidDataException) when (download)
         { AccountStatus.Text = "备份大小或文件格式无效，未创建待恢复任务。"; }
-        catch { AccountStatus.Text = automatic ? "自动备份失败，30 分钟后重试。" : "操作失败。请检查网络或退出后重新登录。"; }
+        catch (HttpRequestException error)
+        { System.Diagnostics.Debug.WriteLine(error.GetType().Name); AccountStatus.Text = "无法连接云服务，请检查网络。"; SetAccountConnectivity(new(AccountConnectivity.Offline)); }
+        catch (HttpIOException error)
+        { System.Diagnostics.Debug.WriteLine(error.GetType().Name); AccountStatus.Text = "云备份传输中断，请重试。"; SetAccountConnectivity(new(AccountConnectivity.Offline)); }
+        catch (Exception error) when (IsHistoryFailure(error))
+        { System.Diagnostics.Debug.WriteLine(error.GetType().Name); AccountStatus.Text = "无法读写本机备份，请检查文件权限、占用和可用空间。"; }
         finally
         {
+            showingProgress = false;
             if (!automatic) AccountPanel.IsEnabled=true;
             BackupActions.IsEnabled=SpaceActions.IsEnabled=true;
             try { File.Delete(temp); }

@@ -91,7 +91,7 @@
                 <Button x:Name="ExportButton" Style="{StaticResource PrimaryButton}" Content="导出…" Click="ExportClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
                 <Button x:Name="RegenerateButton" Content="重新生成并另存" Click="RegenerateClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
                 <Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Content="删除" Click="DeleteClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
-                <Button x:Name="RetryButton" Content="重试所选任务" Click="RetryClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
+                <Button x:Name="RetryButton" Content="重新预览并另存" Click="RetryClicked" Margin="8,0,0,0" Padding="10,4" IsEnabled="False" />
             </WrapPanel>
             <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" Style="{StaticResource InlineStatus}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>

@@ -141,7 +141,7 @@ public partial class ReportHistoryView : System.Windows.Controls.UserControl
         if (!isActive && selection is not null && savedTemplate is { } template)
         {
             if (report.Status == ReportStatuses.Completed)
-                regenerate = new ReportRetry(report, selection, template, AsNew: true);
+                regenerate = new ReportRetry(report, selection, template);
             else if (report.AttemptId is not null && report.Status is ReportStatuses.Failed or ReportStatuses.Generating)
                 retry = new ReportRetry(report, selection, template);
         }

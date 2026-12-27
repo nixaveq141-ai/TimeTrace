@@ -26,7 +26,6 @@ public partial class ReportPreviewView : System.Windows.Controls.UserControl
         this.generateReport = generateReport;
         this.retry = retry;
         this.templateFile = templateFile;
-        unfinished = retry is { AsNew: false } ? retry.Report : null;
         InitializeComponent();
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
         ReferenceDate.SelectedDate = StartDate.SelectedDate = today;
