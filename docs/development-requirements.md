@@ -165,7 +165,7 @@ Ollama 的本机接口也能调用云端模型。TimeTrace 管理的服务设置
 
 ## 开发计划和交付节点
 
-已确认的可靠性与隐私修复、对应的验证条件见 [代码审查修复计划](review-remediation-plan.md)。
+已确认的可靠性与隐私修复按阶段 A–D 排期，各阶段的验证条件见 [代码审查修复计划](review-remediation-plan.md)。
 
 工程结构和 Windows 构建、测试、启动方式见[开发指南](development-guide.md)。
 
