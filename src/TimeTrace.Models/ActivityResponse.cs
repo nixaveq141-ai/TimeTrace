@@ -92,10 +92,12 @@ internal static class ActivityResponse
             var visiblePurpose = ExplicitPurpose(evidence);
             if (visiblePurpose == ActivityCategories.Unclassified)
                 return new ActivityRecognition(ActivityCategories.Other, tags, summary, evidence, false);
-            if (visiblePurpose is not null || IsStudyingFormula(description))
-                return new ActivityRecognition(visiblePurpose ?? ActivityCategories.Study, tags, summary, evidence, false);
+            if (visiblePurpose is not null)
+                return new ActivityRecognition(visiblePurpose, tags, summary, evidence, false);
+            if (category != ActivityCategories.Work && IsStudyingFormula(description))
+                return new ActivityRecognition(ActivityCategories.Study, tags, summary, evidence, false);
 
-            if (IsEntertainment(summary))
+            if (IsEntertainment(description))
                 return new ActivityRecognition(ActivityCategories.Life, tags, summary, evidence, false);
 
             var uncertain = review.GetBoolean() || category == "Unknown" ||
@@ -122,13 +124,13 @@ internal static class ActivityResponse
             purpose = category;
         }
 
-        if (!IsEntertainment(evidence)) return purpose;
-        return purpose is null ? ActivityCategories.Life : ActivityCategories.Unclassified;
+        return purpose;
     }
 
     private static readonly string[] EntertainmentTerms =
-        ["听音乐", "听歌", "播放音乐", "播放歌曲", "制作音乐", "音乐制作", "正在编曲", "追剧", "看剧",
+        ["追剧", "看剧",
             "看电视剧", "观看电视剧", "播放电视剧", "观看影视剧", "打游戏", "玩游戏", "游戏对局", "休闲对局", "操控游戏角色"];
+    private static readonly string[] MusicTerms = ["听音乐", "听歌", "播放音乐", "播放歌曲", "制作音乐", "音乐制作", "正在编曲"];
 
     private static readonly (string Category, string[] Terms)[] PurposeTerms =
     [
@@ -138,8 +140,9 @@ internal static class ActivityResponse
 
     private static readonly string[] BackgroundMusicTerms = ["后台播放", "背景播放", "背景中播放", "背景音乐"];
     private static bool IsEntertainment(string text) =>
-        !BackgroundMusicTerms.Any(term => text.Contains(term, StringComparison.Ordinal)) &&
-        EntertainmentTerms.Any(term => text.Contains(term, StringComparison.Ordinal));
+        EntertainmentTerms.Any(term => text.Contains(term, StringComparison.Ordinal)) ||
+        (!BackgroundMusicTerms.Any(term => text.Contains(term, StringComparison.Ordinal)) &&
+            MusicTerms.Any(term => text.Contains(term, StringComparison.Ordinal)));
 
     private static readonly string[] BrowserTerms = ["浏览器", "Chrome", "Microsoft Edge", "Firefox"];
     private static readonly string[] UnclearBrowserTerms =

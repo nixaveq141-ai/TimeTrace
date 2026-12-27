@@ -73,6 +73,38 @@ public sealed class OllamaDownloadTests
         await CheckDownloadAsync(new OllamaDownload(client), [Fast, Slow]);
     }
 
+    [Fact]
+    public async Task AFullDownloadMirrorRemainsAvailableWhenItIgnoresRange()
+    {
+        using var client = new HttpClient(new Handler((request, _) => Task.FromResult(request.RequestUri == Official
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Data) })));
+        await CheckDownloadAsync(new OllamaDownload(client), [Fast]);
+    }
+
+    [Fact]
+    public async Task ACorruptResumedPrefixRetriesTheSameSourceFromZero()
+    {
+        var officialRequests = 0;
+        using var client = new HttpClient(new Handler((request, _) =>
+        {
+            if (request.RequestUri == Official && ++officialRequests == 1)
+            {
+                var incomplete = new ByteArrayContent([0]);
+                incomplete.Headers.ContentLength = Data.Length;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = incomplete });
+            }
+            if (request.Headers.Range is not null)
+            {
+                Assert.Equal(1L, request.Headers.Range.Ranges.Single().From);
+                return Task.FromResult(Partial(1));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Data) });
+        }));
+        await CheckDownloadAsync(new OllamaDownload(client), []);
+        Assert.Equal(3, officialRequests);
+    }
+
     private static async Task CheckDownloadAsync(OllamaDownload download, Uri[] mirrors)
     {
         var path = Path.GetTempFileName();

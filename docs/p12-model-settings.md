@@ -20,7 +20,7 @@ TimeTrace 按需启动自己管理的 Ollama，仅监听 `127.0.0.1:11439`，确
 
 - **分步配置本机 Ollama。** 选择本机模型后，点击「检测 Ollama」才会检查运行时和回环服务。服务已启动时自动填入地址和符合当前任务的模型，优先沿用可用的原选择，其次优先推荐模型。没有运行时时在应用内点击「安装 Ollama」。点击「关闭云端功能」会启动并核验 TimeTrace 自己管理的纯本机服务，复用已安装的 Ollama 和模型目录。缺少兼容模型时可点击「下载推荐模型」，完成后运行示例测试并保存。按钮的作用范围是 TimeTrace 使用的 Ollama。 [Ollama Windows 安装](https://docs.ollama.com/windows) · [Ollama 纯本机模式](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
-一键配置和分步配置共用下载策略。运行时从 Ollama 的 GitHub Release 直连，推荐模型的各文件从 Ollama 官方注册表直连。直连失败、停滞或一个 10 秒窗口的平均下载速度低于 512 KiB/s 时，并行请求各候选源的最多 512 KiB 文件片段，以实收字节数和用时排序。测速最多等待 6 秒。换源时通过 HTTP Range 继续下载，来源不支持续传时重新下载该文件。候选均失效时重试官方源。
+一键配置和分步配置共用下载策略。运行时从 Ollama 的 GitHub Release 直连，推荐模型的各文件从 Ollama 官方注册表直连。直连失败、停滞或一个 10 秒窗口的平均下载速度低于 512 KiB/s 时，并行请求各候选源的最多 512 KiB 文件片段，按读满样本的速度排序。测速最多等待 6 秒。只支持完整下载的 HTTP 200 镜像仍可作为低优先级候选。续传后完整文件校验失败时，从同一来源重新下载一次。候选均失效时重试官方源。
 
 运行时使用固定版本的 SHA-256 核验。模型使用仓库中随应用打包的 [Gemma 3 4B 官方清单快照](../src/TimeTrace.Desktop/Assets/Gemma3-4b.manifest.json)，按大小和 SHA-256 核验各文件，包括视觉投影文件。模型清单在所有文件通过核验后写入 Ollama 的模型目录。更新推荐模型快照时，应从官方注册表重新获取清单并验证截图识别与报告生成。 [Gemma 3 模型库](https://ollama.com/library/gemma3)
 - **自定义云端。** 截图识别与报告生成页顶部都有红色隐私和安全提示。勾选对应的同意项后才可填写接口、模型与密钥并执行示例测试。截图识别保存定时发送授权时仍会核对接口。报告生成使用已保存授权，取消勾选并保存后撤回授权。该接口禁止跟随重定向。更换接口地址后需要为新地址填写密钥。 [Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)

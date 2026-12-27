@@ -22,7 +22,7 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
 
         progress.Report($"{label}直连较慢或不可用，正在测速选择镜像…");
         var sampled = await Task.WhenAll(mirrors.Select(uri => ProbeAsync(uri, size, token)));
-        foreach (var source in sampled.Where(sample => sample.BytesPerSecond > 0)
+        foreach (var source in sampled.Where(sample => sample.BytesPerSecond >= 0)
                      .OrderByDescending(sample => sample.BytesPerSecond).Select(sample => sample.Source)
                      .Append(official))
         {
@@ -36,11 +36,12 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
             try
             {
                 progress.Report($"正在从 {source.Host} 下载{label}…");
+                var resumed = await TransferAsync(source, path, size, label, progress, watchSpeed, token);
+                if (await MatchesDigestAsync()) return true;
+                File.Delete(path);
+                if (!resumed) return false;
                 await TransferAsync(source, path, size, label, progress, watchSpeed, token);
-                await using var file = File.OpenRead(path);
-                if (string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(file, token)), sha256,
-                        StringComparison.OrdinalIgnoreCase))
-                    return true;
+                if (await MatchesDigestAsync()) return true;
             }
             catch (Exception error) when (!token.IsCancellationRequested &&
                 error is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
@@ -50,6 +51,13 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
             }
             File.Delete(path);
             return false;
+        }
+
+        async Task<bool> MatchesDigestAsync()
+        {
+            await using var file = File.OpenRead(path);
+            return string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(file, token)), sha256,
+                StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -65,27 +73,28 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
             var sample = (int)Math.Min(size ?? ProbeBytes, ProbeBytes);
             request.Headers.Range = new RangeHeaderValue(0, sample - 1);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
+            if (response.StatusCode == HttpStatusCode.OK) return (source, 0);
             if (!MatchesRange(response, 0, size) || response.Content.Headers.ContentRange?.To != sample - 1)
-                return (source, 0);
+                return (source, -1);
             await using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
             var buffer = new byte[sample];
             int read = await input.ReadAtLeastAsync(buffer, sample, false, deadline.Token);
-            return (source, read == sample ? read / clock.Elapsed.TotalSeconds : 0);
+            return (source, read == sample ? read / clock.Elapsed.TotalSeconds : -1);
         }
         catch (Exception error) when (!token.IsCancellationRequested &&
             error is HttpRequestException or IOException or OperationCanceledException)
         {
-            return (source, 0);
+            return (source, -1);
         }
     }
 
-    private async Task TransferAsync(Uri source, string path, long? size, string label, IProgress<string> progress,
+    private async Task<bool> TransferAsync(Uri source, string path, long? size, string label, IProgress<string> progress,
         bool watchSpeed, CancellationToken token)
     {
         await using var output = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None,
             128 * 1024, useAsync: true);
         long offset = output.Length;
-        if (size == offset) return;
+        if (size == offset) return offset > 0;
 
         using var request = new HttpRequestMessage(HttpMethod.Get, source);
         if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset, null);
@@ -94,7 +103,7 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
         if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable &&
             response.Content.Headers.ContentRange?.Length == offset && size is null)
-            return; // A previous attempt may already have received the whole archive.
+            return offset > 0; // A previous attempt may already have received the whole archive.
 
         response.EnsureSuccessStatusCode();
         long? total;
@@ -146,6 +155,7 @@ internal sealed class OllamaDownload(HttpClient client, TimeSpan? speedWindow = 
             }
         }
         if (total is long length && received != length) throw new IOException("下载提前结束。");
+        return offset > 0;
     }
 
     private static bool MatchesRange(HttpResponseMessage response, long offset, long? size) =>

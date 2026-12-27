@@ -103,6 +103,10 @@ public sealed class StructuredRecognitionTests
     [InlineData("打开了多个 Chrome 标签页。", "用途不明确。", "Other")]
     [InlineData("用浏览器查看客户项目。", "打开客户项目文档。", "Work")]
     [InlineData("编辑客户项目时后台播放音乐。", "客户项目文档在前台，后台播放音乐。", "Work")]
+    [InlineData("编辑预算表并播放音乐。", "预算表在前台，背景音乐可见。", "Work")]
+    [InlineData("阅读质检报告中的正态分布公式。", "前台为质检报告的分析章节。", "Work")]
+    [InlineData("正在编曲。", "课程作业要求制作音乐，前台正在编曲。", "Study")]
+    [InlineData("正在打游戏。", "游戏对局有背景音乐。", "Life")]
     [InlineData("正在看音乐课。", "屏幕显示课堂练习。", "Study")]
     public void UsesVisiblePurposeInsteadOfTreatingAllBrowserOrMusicActivityAlike(string summary, string evidence, string expected)
     {
