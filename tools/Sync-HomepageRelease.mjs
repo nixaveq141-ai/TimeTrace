@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const homepage = new URL("../docs/index.html", import.meta.url);
 const manifest = new URL("../docs/homepage/update.json", import.meta.url);
 const release = JSON.parse(readFileSync(manifest, "utf8"));
-const version = release.tag_name;
+const version = release?.tag_name;
 
 if (typeof version !== "string" ||
     !/^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version) ||
@@ -32,7 +32,9 @@ if (inList) notes.push("          </ul>");
 
 const html = readFileSync(homepage, "utf8");
 const block = /<!-- release-notes:start -->[\s\S]*?<!-- release-notes:end -->/g;
-if ([...html.matchAll(block)].length !== 1) throw new Error("官网更新说明须有一组生成标记。");
+if ([...html.matchAll(/<!-- release-notes:start -->/g)].length !== 1 ||
+    [...html.matchAll(/<!-- release-notes:end -->/g)].length !== 1 ||
+    !block.test(html)) throw new Error("官网更新说明须有一组顺序正确的生成标记。");
 
 const updated = html.replace(block, () => [
   "<!-- release-notes:start -->",

@@ -35,22 +35,20 @@ internal static class GitHubReleaseUpdates
             "https://gcore.jsdelivr.net" + manifestPath
         ];
         Exception? lastFailure = null;
-        var sourceAnswered = false;
         foreach (var source in sources)
         {
             try
             {
                 var update = await ReadSourceAsync(client, repository, current, source);
                 if (update is not null || source == primary) return update;
-                sourceAnswered = true;
             }
-            catch (Exception error) when (error is HttpRequestException or OperationCanceledException or JsonException or IOException)
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException or
+                JsonException or IOException or InvalidDataException)
             {
                 lastFailure = error;
             }
         }
-        if (sourceAnswered) return null;
-        throw new HttpRequestException("No update source responded with a valid release.", lastFailure);
+        throw new HttpRequestException("The latest release could not be confirmed.", lastFailure);
     }
 
     private static async Task<AvailableRelease?> ReadSourceAsync(HttpClient client, string repository, Version current, string source)

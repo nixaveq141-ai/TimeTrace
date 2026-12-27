@@ -62,6 +62,41 @@ public sealed class GitHubReleaseUpdateTests
         Assert.Equal("https://github.com/nixaveq141-ai/TimeTrace/releases/tag/v0.1.3", release?.Page.AbsoluteUri);
     }
 
+    [Theory]
+    [InlineData(404, null)]
+    [InlineData(200, """{"tag_name":"v1.1.0","assets":[]}""")]
+    public async Task InvalidPrimaryFallsBackToAMirror(int status, string? payload)
+    {
+        using var client = new HttpClient(new UpdateHandler(request => request.Host switch
+        {
+            "timetrace.puearill.top" => Json(200, """{"tag_name":"v1.0.0"}"""),
+            "api.github.com" => Json(status, payload),
+            _ => Json(200, """{"tag_name":"v1.1.0","assets":[{"name":"TimeTrace-1.1.0-win-x64-Setup.exe","state":"uploaded"}]}""")
+        }));
+        var release = await GitHubReleaseUpdates.CheckAsync(client, "nixaveq141-ai/TimeTrace", new Version(1, 0, 0));
+        Assert.Equal(new Version(1, 1, 0), release?.Version);
+    }
+
+    [Fact]
+    public async Task StaleWebsiteAndUnreachablePrimaryCannotConfirmLatestVersion()
+    {
+        using var client = new HttpClient(new UpdateHandler(request => request.Host == "timetrace.puearill.top"
+            ? Json(200, """{"tag_name":"v1.0.0"}""") : Json(503, null)));
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            GitHubReleaseUpdates.CheckAsync(client, "nixaveq141-ai/TimeTrace", new Version(1, 0, 0)));
+    }
+
+    private static HttpResponseMessage Json(int status, string? payload) => new((HttpStatusCode)status)
+    {
+        Content = new StringContent(payload ?? "", Encoding.UTF8, "application/json")
+    };
+
+    private sealed class UpdateHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(respond(request.RequestUri!));
+    }
+
     private sealed class FallbackHandler(int workingSource) : HttpMessageHandler
     {
         internal List<string> RequestedHosts { get; } = [];

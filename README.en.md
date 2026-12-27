@@ -43,14 +43,14 @@ You can also skip model setup, add activities manually, and generate a local fac
 ## Capture and privacy
 
 - TimeTrace starts automatic capture after you start recording. Closing the main window leaves it in the system tray, where you can pause or exit.
-- Automatic capture checks the selected display containing the foreground window. Lock, sleep, idle, and exclusion rules can block a capture. Website filtering checks supported Chrome and Edge pages and skips captures when it cannot verify a known browser's domain. [Website exclusions (Chinese)](docs/p44-website-exclusions.md)
-- Screenshots are processed in memory. Activity and reports are stored locally by default. Only a confirmed manual upload or enabled automatic cloud backup sends the full activity history and reports of the current Windows user to the backup server. Original screenshots are not included. Local Ollama requests go to your local service. Custom cloud screenshot recognition and report generation require separate consent. [Privacy details (Chinese)](docs/privacy.md)
+- Automatic capture checks the selected display containing the foreground window. Lock, sleep, idle, and exclusion rules can block a capture. When website exclusions are enabled, TimeTrace checks supported Chrome and Edge pages and skips captures when it cannot verify a known browser's domain. [Website exclusions (Chinese)](docs/p44-website-exclusions.md)
+- Screenshots are processed in memory. Activity and reports are stored locally by default. Cloud backup uploads the full activity history and reports of the current Windows user, without original screenshots. TimeTrace accounts under the same Windows profile share the local history. Cloud backup, cloud screenshot recognition, and cloud report generation require separate consent. [Privacy details (Chinese)](docs/privacy.md)
 
 ## Update or uninstall
 
 TimeTrace checks for new releases at startup and from Settings. When an update is available, it shows release notes and a link to the release page. Exit TimeTrace from the tray before running a new installer.
 
-Uninstall TimeTrace from Windows **Installed apps**. It keeps history and settings so they remain available if you reinstall.
+Uninstall TimeTrace from Windows **Installed apps**. Uninstalling keeps history, settings, and saved Windows credentials. If you moved the history database, check both the current and original locations. [Deleting local data (Chinese)](docs/privacy.md#卸载与数据删除)
 
 ## Feedback and license
 

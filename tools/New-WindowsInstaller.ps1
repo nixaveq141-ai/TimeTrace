@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [ValidatePattern('\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z')]
     [string]$Version = '0.1.0',
     [string]$DotNet = 'dotnet',
     [string]$Compiler = 'ISCC.exe',
@@ -17,6 +18,9 @@ $project = Join-Path $PSScriptRoot '../src/TimeTrace.Desktop/TimeTrace.Desktop.c
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $publish = Join-Path $output "publish-$Version"
 $packages = Join-Path $output 'packages'
+$packageName = "TimeTrace-$Version-win-x64-Setup.exe"
+$installer = Join-Path $packages $packageName
+if (Test-Path -LiteralPath $installer) { throw "Installer already exists: $installer" }
 if ($SigningCertificateThumbprint) {
     $SignTool = (Get-Command $SignTool -CommandType Application -ErrorAction Stop).Source
     $certificate = Get-Item -LiteralPath "Cert:/CurrentUser/My/$SigningCertificateThumbprint"
@@ -36,31 +40,21 @@ if ($GitHubRepository) { $publishArguments += "-p:GitHubRepository=$GitHubReposi
 & $DotNet publish @publishArguments
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish exited with code $LASTEXITCODE" }
 
-& $Compiler "/DReleaseVersion=$Version" "/DPublishDir=$publish" "/DPackageDir=$packages" (Join-Path $PSScriptRoot 'TimeTrace.iss')
+$packageStage = Join-Path $output "package-stage-$([Guid]::NewGuid().ToString('N'))"
+& $Compiler "/DReleaseVersion=$Version" "/DPublishDir=$publish" "/DPackageDir=$packageStage" (Join-Path $PSScriptRoot 'TimeTrace.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
 
-$installer = Join-Path $packages "TimeTrace-$Version-win-x64-Setup.exe"
-# Inno elevates its inner setup process, but Windows Explorer reads the outer loader manifest.
-# Use the reserved spaces in its manifest to keep the PE resource and Inno overlay offsets intact.
-$bytes = [IO.File]::ReadAllBytes($installer)
-$encoding = [Text.Encoding]::GetEncoding(28591)
-$loader = $encoding.GetString($bytes)
-$manifestLevel = [regex]::Matches($loader, '<requestedExecutionLevel level="asInvoker" {12,}(?=uiAccess="false")')
-if ($manifestLevel.Count -ne 1) {
-    throw 'Cannot uniquely locate the padded Inno Setup loader manifest; the installer was not signed.'
-}
-$match = $manifestLevel[0]
-$requiredLevel = '<requestedExecutionLevel level="requireAdministrator"'
-$replacement = $encoding.GetBytes($requiredLevel.PadRight($match.Length))
-[Array]::Copy($replacement, 0, $bytes, $match.Index, $replacement.Length)
-[IO.File]::WriteAllBytes($installer, $bytes)
+$stagedInstaller = Join-Path $packageStage $packageName
 
 if ($SigningCertificateThumbprint) {
-    & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr $TimestampServer.AbsoluteUri /td SHA256 $installer
+    & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr $TimestampServer.AbsoluteUri /td SHA256 $stagedInstaller
     if ($LASTEXITCODE -ne 0) { throw "SignTool sign exited with code $LASTEXITCODE" }
 
-    & $SignTool verify /pa /tw $installer
+    & $SignTool verify /pa /tw $stagedInstaller
     if ($LASTEXITCODE -ne 0) { throw "SignTool verify exited with code $LASTEXITCODE" }
 }
 
+New-Item -ItemType Directory -Force -Path $packages | Out-Null
+[IO.File]::Move($stagedInstaller, $installer)
+Remove-Item -LiteralPath $packageStage
 Get-FileHash -Algorithm SHA256 -LiteralPath $installer

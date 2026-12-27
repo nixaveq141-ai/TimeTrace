@@ -31,6 +31,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Files]
+Source: "Test-ProtectedInstallPath.ps1"; Flags: dontcopy
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\quick-start.md"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -45,11 +46,30 @@ Filename: "{app}\TimeTrace.Desktop.exe"; Description: "Open TimeTrace"; Flags: n
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ABF6D7-C90A-49F8-A960-2BDFAF0782E5}_is1';
-  DriveLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  FixedDrive = 3;
+  InstallPathVariable = 'TIMETRACE_INSTALL_PATH_CHECK';
 
-function GetDriveType(Root: String): Cardinal;
-  external 'GetDriveTypeW@kernel32.dll stdcall';
+function SetEnvironmentVariable(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+function IsProtectedInstallPath(const Dir: String): Boolean;
+var
+  ResultCode: Integer;
+  Script: String;
+begin
+  Result := False;
+  Script := ExpandConstant('{tmp}\Test-ProtectedInstallPath.ps1');
+  if not FileExists(Script) then
+    ExtractTemporaryFile('Test-ProtectedInstallPath.ps1');
+  if not SetEnvironmentVariable(InstallPathVariable, Dir) then
+    Exit;
+  try
+    Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script + '"',
+      ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+  finally
+    SetEnvironmentVariable(InstallPathVariable, '');
+  end;
+end;
 
 function IsTimeTraceDirectory(const Dir: String): Boolean;
 var
@@ -63,48 +83,36 @@ end;
 
 function ReadRegisteredDir(Root: Integer; var Dir: String): Boolean;
 begin
-  Result := RegQueryStringValue(Root, UninstallKey, 'InstallLocation', Dir) and IsTimeTraceDirectory(Dir);
+  Result := RegQueryStringValue(Root, UninstallKey, 'InstallLocation', Dir) and
+    IsProtectedInstallPath(Dir) and IsTimeTraceDirectory(Dir);
   if not Result then
-    Result := RegQueryStringValue(Root, UninstallKey, 'Inno Setup: App Path', Dir) and IsTimeTraceDirectory(Dir);
+    Result := RegQueryStringValue(Root, UninstallKey, 'Inno Setup: App Path', Dir) and
+      IsProtectedInstallPath(Dir) and IsTimeTraceDirectory(Dir);
 end;
 
 function DefaultInstallDir(Param: String): String;
 var
-  Index: Integer;
-  Root, Dir, Found: String;
+  Dir: String;
 begin
-  if ReadRegisteredDir(HKLM64, Dir) or ReadRegisteredDir(HKLM32, Dir) or
-     ReadRegisteredDir(HKCU64, Dir) or ReadRegisteredDir(HKCU32, Dir) then
+  if ReadRegisteredDir(HKLM64, Dir) or ReadRegisteredDir(HKLM32, Dir) then
   begin
     Result := Dir;
     Exit;
   end;
 
   Result := ExpandConstant('{autopf}\TimeTrace');
-  if IsTimeTraceDirectory(Result) then
-    Exit;
+end;
 
-  { Recover an unregistered installation in the conventional Program Files folder on another fixed drive. }
-  Found := '';
-  for Index := 1 to Length(DriveLetters) do
-  begin
-    Root := DriveLetters[Index] + ':\';
-    Dir := Root + 'Program Files\TimeTrace';
-    if (GetDriveType(Root) = FixedDrive) and (CompareText(Dir, Result) <> 0) and IsTimeTraceDirectory(Dir) then
-    begin
-      if Found <> '' then
-        Exit;
-      Found := Dir;
-    end;
-  end;
-  if Found <> '' then
-    Result := Found;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not IsProtectedInstallPath(WizardDirValue) then
+    Result := 'Select a protected folder on a local fixed drive, such as the default TimeTrace folder in Program Files.';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  RunKey, Command, DataDir: string;
-  ErrorCode: Integer;
+  RunKey, Command: string;
 begin
   if CurUninstallStep <> usPostUninstall then
     Exit;
@@ -114,10 +122,8 @@ begin
     (CompareText(Command, ExpandConstant('"{app}\TimeTrace.Desktop.exe"')) = 0) then
     RegDeleteValue(HKCU, RunKey, 'TimeTrace');
 
-  DataDir := ExpandConstant('{localappdata}\TimeTrace');
-  if not UninstallSilent and DirExists(DataDir) then
-    if MsgBox('Your activity history, reports, settings and Windows credentials were kept.' + #13#10 +
-      'Open the TimeTrace data folder to review or remove the files yourself?',
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      ShellExec('open', DataDir, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+  if not UninstallSilent then
+    MsgBox('Your activity history, reports, settings and Windows credentials were kept.' + #13#10 +
+      'Review the TimeTrace data folder from your own Windows account: %LOCALAPPDATA%\TimeTrace.',
+      mbInformation, MB_OK);
 end;
