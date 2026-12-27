@@ -32,10 +32,11 @@ Download `TimeTrace-<version>-win-x64-Setup.exe` from **Assets** on the latest r
 
 ## Get started
 
-1. **Configure your models.** In Settings, configure screenshot recognition and report generation separately. Screenshot recognition requires a vision-capable model. You can use local Ollama or a custom cloud endpoint. Local setup reuses compatible installed models and tries mirrors when the official download is slow.
-2. **Start recording.** TimeTrace initially selects the displays it can detect. Start from Today's Overview and adjust the display selection or capture schedule in Settings.
-3. **Review the timeline.** Check activity categories and records awaiting confirmation. Add offline activities manually if you want them included.
-4. **Generate and export.** Select a date range, review the activities used as sources, and generate the report. Use Report History to edit or export it.
+1. **Register or sign in.** When you first open TimeTrace, register or sign in with your email. If a valid saved session is available, TimeTrace restores it automatically. Signing in alone does not enable cloud backup or authorize uploading activity and reports. Automatic cloud backup is off by default and can be enabled in Settings under Account and Cloud Backup.
+2. **Configure your models.** In Settings, configure screenshot recognition and report generation separately. Screenshot recognition requires a vision-capable model. You can use local Ollama or a custom cloud endpoint. Local setup reuses compatible installed models and tries mirrors when the official download is slow.
+3. **Start recording.** TimeTrace initially selects the displays it can detect. Start from Today's Overview and adjust the display selection or capture schedule in Settings.
+4. **Review the timeline.** Check activity categories and records awaiting confirmation. Add offline activities manually if you want them included.
+5. **Generate and export.** Select a date range, review the activities used as sources, and generate the report. Use Report History to edit or export it.
 
 You can also skip model setup, add activities manually, and generate a local factual summary.
 
@@ -43,7 +44,7 @@ You can also skip model setup, add activities manually, and generate a local fac
 
 - TimeTrace starts automatic capture after you start recording. Closing the main window leaves it in the system tray, where you can pause or exit.
 - Automatic capture checks the selected display containing the foreground window. Lock, sleep, idle, and exclusion rules can block a capture. Website filtering checks supported Chrome and Edge pages and skips captures when it cannot verify a known browser's domain. [Website exclusions (Chinese)](docs/p44-website-exclusions.md)
-- Screenshots are processed in memory. Activity and reports are stored locally. Local Ollama requests go to your local service. Custom cloud screenshot recognition and report generation require separate consent. [Privacy details (Chinese)](docs/privacy.md)
+- Screenshots are processed in memory. Activity and reports are stored locally by default. Only a confirmed manual upload or enabled automatic cloud backup sends the full activity history and reports of the current Windows user to the backup server. Original screenshots are not included. Local Ollama requests go to your local service. Custom cloud screenshot recognition and report generation require separate consent. [Privacy details (Chinese)](docs/privacy.md)
 
 ## Update or uninstall
 
@@ -56,4 +57,4 @@ Uninstall TimeTrace from Windows **Installed apps**. It keeps history and settin
 When reporting a problem, include your TimeTrace version, Windows version, and steps to reproduce it. Remove private information from screenshots. [GitHub Issues](https://github.com/nixaveq141-ai/TimeTrace/issues)
 
 This version of TimeTrace is available under the [MIT + No Capture License (MITNC-1.1)](LICENSE). Commercial use is permitted subject to the license terms, including the exclusions in Section 2.
-Sign in to TimeTrace before opening the desktop workspace. Settings includes local storage management and optional [cloud backup](docs/cloud-storage.md). Automatic upload is off by default. The server can decrypt snapshots. Restore replaces local history.
+Settings includes local storage management and optional [cloud backup](docs/cloud-storage.md). Automatic upload is off by default. The server can decrypt snapshots. Restore replaces local history.
