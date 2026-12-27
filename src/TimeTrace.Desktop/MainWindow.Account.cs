@@ -10,6 +10,9 @@ public partial class MainWindow
 {
     private AccountSession? session;
     private bool accountActionActive;
+    private CancellationTokenSource? cloudDownload;
+
+    private void CancelCloudDownloadClicked(object sender, RoutedEventArgs e) => cloudDownload?.Cancel();
 
     internal void SetAccount(AccountSession account)
     {
@@ -68,7 +71,20 @@ public partial class MainWindow
         };
         if (!NoticeWindow.Confirm(this, title, $"{account.Email} · {AccountSession.Server.Host}\n{detail}", confirm, true)) return;
         if (delete && autoBackupEnabled && !ChangeAutoBackup(false)) return;
-        await RunCloudOperationAsync(account, action, CancellationToken.None);
+        if (action != "download")
+        {
+            await RunCloudOperationAsync(account, action, CancellationToken.None);
+            return;
+        }
+        using var request = new CancellationTokenSource();
+        cloudDownload = request;
+        CancelCloudDownload.Visibility = Visibility.Visible;
+        try { await RunCloudOperationAsync(account, action, request.Token); }
+        finally
+        {
+            cloudDownload = null;
+            CancelCloudDownload.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async Task RunCloudOperationAsync(AccountSession account, string action, CancellationToken token,
@@ -76,6 +92,9 @@ public partial class MainWindow
     {
         var upload = action == "upload";
         var delete = action == "delete-backup";
+        var download = action == "download";
+        using var deadline = download ? CancellationTokenSource.CreateLinkedTokenSource(token) : null;
+        deadline?.CancelAfter(TimeSpan.FromMinutes(5));
         var backup = new HistoryBackup(historyPath);
         var temp = Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".timetrace-backup");
         if (!automatic) AccountPanel.IsEnabled=false;
@@ -90,11 +109,13 @@ public partial class MainWindow
                 _ = History;
                 await Task.Run(() => backup.Export(temp), token);
                 token.ThrowIfCancellationRequested();
-                if (new FileInfo(temp).Length > (256L << 20))
+                if (new FileInfo(temp).Length > CloudBackupDownload.MaxBytes)
                 { AccountStatus.Text = "快照超出 256 MiB 上限，请使用本地备份。"; return; }
                 request.Content = new StreamContent(File.OpenRead(temp));
             }
-            using var response = await AccountSession.Client.SendAsync(request, token);
+            using var response = await AccountSession.Client.SendAsync(request,
+                download ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
+                deadline?.Token ?? token);
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 AccountStatus.Text = "登录已失效，请退出登录后重新打开 TimeTrace。";
@@ -110,7 +131,10 @@ public partial class MainWindow
             if (upload) RecordCloudUpload();
             if (action=="download")
             {
-                await File.WriteAllBytesAsync(temp,await response.Content.ReadAsByteArrayAsync());
+                await CloudBackupDownload.CopyAsync(response.Content, temp, CloudBackupDownload.MaxBytes, deadline!.Token);
+                deadline.Token.ThrowIfCancellationRequested();
+                CancelCloudDownload.Visibility = Visibility.Collapsed;
+                AccountStatus.Text = "正在核验备份…";
                 await Task.Run(()=>backup.StageRestore(temp));
                 UpdateBackupStatus();
             }
@@ -118,7 +142,11 @@ public partial class MainWindow
                 "已准备恢复，请从托盘退出并重启。可在本地备份与恢复中取消。";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
-        { AccountStatus.Text = "已停止自动上传。"; }
+        { AccountStatus.Text = download ? "已取消下载。" : "已停止自动上传。"; }
+        catch (OperationCanceledException) when (download)
+        { AccountStatus.Text = "下载超时，请重试。"; }
+        catch (InvalidDataException) when (download)
+        { AccountStatus.Text = "备份大小或文件格式无效，未创建待恢复任务。"; }
         catch { AccountStatus.Text = automatic ? "自动备份失败，30 分钟后重试。" : "操作失败。请检查网络或退出后重新登录。"; }
         finally
         {
