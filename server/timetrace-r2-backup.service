@@ -5,7 +5,13 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+User=timetrace
+Group=timetrace
 EnvironmentFile=/etc/timetrace/r2-backup.env
+LoadCredential=r2.conf:/etc/timetrace/r2.conf
+LoadCredential=r2-key-object:/etc/timetrace/r2-key-object
+RuntimeDirectory=timetrace-r2-backup
+RuntimeDirectoryMode=0700
 ExecStart=/opt/timetrace/server/r2-backup.sh
 UMask=0077
 NoNewPrivileges=yes

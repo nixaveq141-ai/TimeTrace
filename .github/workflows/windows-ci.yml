@@ -6,6 +6,20 @@ permissions:
   contents: read
 
 jobs:
+  cloud-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: server
+      - run: node server/test.mjs
+      - run: node server/concurrency-test.mjs
+      - run: bash -n server/r2-backup.sh
+      - run: bash server/r2-backup-test.sh
   build-and-test:
     runs-on: windows-latest
     timeout-minutes: 15

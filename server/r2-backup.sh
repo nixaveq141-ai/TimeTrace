@@ -6,11 +6,28 @@ umask 077
 : "${R2_BUCKET:?Missing R2_BUCKET}"
 : "${DATABASE_RECIPIENT:?Missing DATABASE_RECIPIENT}"
 
-work=$(mktemp -d)
+config_directory=${TIMETRACE_CONFIG_DIRECTORY:-/etc/timetrace}
+key_reference="$config_directory/r2-key-object"
+config="$config_directory/r2.conf"
+if [[ $# -eq 1 ]]; then
+    : "${MASTER_KEY_RECIPIENT:?Missing MASTER_KEY_RECIPIENT}"
+    [[ $DATABASE_RECIPIENT != "$MASTER_KEY_RECIPIENT" ]] || { printf 'Use distinct age recipients.\n' >&2; exit 1; }
+elif [[ -n ${CREDENTIALS_DIRECTORY:-} ]]; then
+    key_reference="$CREDENTIALS_DIRECTORY/r2-key-object"
+    config="$CREDENTIALS_DIRECTORY/r2.conf"
+fi
+
+work=$(mktemp -d "${RUNTIME_DIRECTORY:-/run}/timetrace-export.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
+stamp="$(date -u +%Y%m%dT%H%M%SZ)-${work##*.}"
 remote="tt-r2:$R2_BUCKET"
-config=/etc/timetrace/r2.conf
+database_object="database/$stamp.age"
+if [[ $# -eq 1 ]]; then
+    key_object="keys/$stamp.age"
+else
+    key_object=$(< "$key_reference")
+    [[ $key_object =~ ^keys/[[:alnum:]-]+\.age$ ]] || { printf 'Invalid verified key reference.\n' >&2; exit 1; }
+fi
 
 upload_verified() {
     local file=$1 object=$2 expected actual
@@ -24,11 +41,11 @@ upload_verified() {
     printf 'Verified encrypted R2 object: %s\n' "$object"
 }
 
-/usr/local/bin/node --input-type=module - "$work/history.sqlite" <<'JS'
+node --input-type=module - "${DATABASE:-/var/lib/timetrace/history.sqlite}" "$work/history.sqlite" <<'JS'
 import { DatabaseSync, backup } from 'node:sqlite'
-const source = new DatabaseSync('/var/lib/timetrace/history.sqlite', {readOnly: true})
-try { await backup(source, process.argv[2]) } finally { source.close() }
-const snapshot = new DatabaseSync(process.argv[2], {readOnly: true})
+const source = new DatabaseSync(process.argv[2], {readOnly: true})
+try { await backup(source, process.argv[3]) } finally { source.close() }
+const snapshot = new DatabaseSync(process.argv[3], {readOnly: true})
 try {
   if (snapshot.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok')
     throw Error('SQLite snapshot failed integrity check')
@@ -36,11 +53,18 @@ try {
 JS
 
 if [[ $# -eq 1 ]]; then
-    : "${MASTER_KEY_RECIPIENT:?Missing MASTER_KEY_RECIPIENT}"
-    test "$(wc -c < /etc/timetrace/backup-master.key)" = 32
-    age -r "$MASTER_KEY_RECIPIENT" -o "$work/master-key.age" /etc/timetrace/backup-master.key
-    upload_verified "$work/master-key.age" "keys/$stamp.age"
+    test "$(wc -c < "$config_directory/backup-master.key")" = 32
+    age -r "$MASTER_KEY_RECIPIENT" -o "$work/master-key.age" "$config_directory/backup-master.key"
+    upload_verified "$work/master-key.age" "$key_object"
 fi
 
 age -r "$DATABASE_RECIPIENT" -o "$work/database.age" "$work/history.sqlite"
-upload_verified "$work/database.age" "database/$stamp.age"
+upload_verified "$work/database.age" "$database_object"
+printf '{"database":"%s","key":"%s"}\n' "$database_object" "$key_object" > "$work/manifest.json"
+upload_verified "$work/manifest.json" "manifests/$stamp.json"
+
+if [[ $# -eq 1 ]]; then
+    reference_tmp=$(mktemp "$config_directory/.r2-key-object.XXXXXXXX")
+    printf '%s\n' "$key_object" > "$reference_tmp"
+    mv -f -- "$reference_tmp" "$key_reference"
+fi
