@@ -61,7 +61,7 @@ public partial class App : System.Windows.Application
         if (!smokeTest)
         {
             try { TimeTrace.Desktop.MainWindow.ApplyLocation(); }
-            catch { NoticeWindow.Inform(null,"迁移未完成","仍使用原库。请检查待恢复任务，或重新选择空目录。"); }
+            catch { NoticeWindow.Inform(null,"迁移未完成","仍使用原库。请检查待恢复任务、目标目录权限和空间，或在设置中选择其他目录。"); }
         }
         var restoreMessage = smokeTest ? null : ApplyHistoryRestore();
         var temporarySettingsPath = smokeTest
@@ -260,7 +260,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception error) when (ActivityTimelineView.IsStoreFailure(error) || error is InvalidDataException)
         {
-            return "无法完成恢复。请在设置中重新选择备份后再试。";
+            return "无法完成恢复。待恢复备份仍保留，自动云备份已暂停。检查磁盘空间和文件占用后重启重试，或在设置中取消待恢复。";
         }
     }
 

@@ -12,26 +12,91 @@ public partial class MainWindow
     internal static string DefaultHistoryPath => File.Exists(LocationFile)
         ? File.ReadAllText(LocationFile) : Path.Combine(Path.GetDirectoryName(LocationFile)!, "history.db");
 
-    internal static void ApplyLocation()
+    private static string MigrationRequest => LocationFile + ".next";
+    private static string MigrationJournal => LocationFile + ".migration";
+    private static readonly string[] MigratedSettings = [".report-templates.json", ".report-schedule.json", ".retention"];
+
+    internal static void ApplyLocation() => ApplyLocation(LocationFile);
+
+    internal static void ApplyLocation(string locationFile)
     {
-        var request = LocationFile + ".next";
-        if (!File.Exists(request)) return;
-        var old = DefaultHistoryPath;
+        var request = locationFile + ".next";
+        var journal = locationFile + ".migration";
+        if (!File.Exists(request))
+        {
+            FinishMigration(journal);
+            return;
+        }
+        var old = File.Exists(locationFile) ? File.ReadAllText(locationFile) :
+            Path.Combine(Path.GetDirectoryName(locationFile)!, "history.db");
         var target = File.ReadAllText(request);
-        if (!Directory.Exists(Path.GetDirectoryName(target)) || File.Exists(target) ||
+        var targetDirectory = Path.GetDirectoryName(target)!;
+        if (!Directory.Exists(targetDirectory) ||
             File.Exists(target+"-wal") || File.Exists(target+"-shm") || File.Exists(target+"-journal") ||
             new HistoryBackup(target).HasPendingRestore || new HistoryBackup(old).HasPendingRestore)
             throw new IOException();
-        var temp = target + Guid.NewGuid().ToString("N") + ".timetrace-backup";
-        new HistoryBackup(old).Export(temp);
-        foreach (var suffix in new[]{".report-templates.json",".report-schedule.json",".retention"})
+
+        var targets = new[] { target }.Concat(MigratedSettings.Select(suffix => Path.ChangeExtension(target, suffix))).ToArray();
+        if (!File.Exists(journal))
         {
-            var from = Path.ChangeExtension(old,suffix);
-            if (File.Exists(from)) File.Copy(from,Path.ChangeExtension(target,suffix));
-            else if (File.Exists(Path.ChangeExtension(target,suffix))) throw new IOException();
+            if (targets.Any(Path.Exists)) throw new IOException("迁移目标已存在。");
+            var stage = Path.Combine(targetDirectory, $".timetrace-migration-{Guid.NewGuid():N}");
+            File.WriteAllText(journal + ".tmp", stage);
+            File.Move(journal + ".tmp", journal);
         }
-        File.Move(temp,target);
-        File.Move(request,LocationFile,true);
+        var staging = File.ReadAllText(journal);
+        Directory.CreateDirectory(staging);
+        var ready = Path.Combine(staging, "ready");
+        var stagedDatabase = Path.Combine(staging, "history.timetrace-backup");
+        var stagedFiles = new[] { stagedDatabase }.Concat(MigratedSettings.Select(suffix =>
+            Path.Combine(staging, "history" + suffix))).ToArray();
+
+        // A failed startup can resume against a newer source database after the app has used the old location.
+        if (File.Exists(ready))
+        {
+            foreach (var index in ReadMigrationFiles(ready))
+            {
+                if (!File.Exists(stagedFiles[index]) && File.Exists(targets[index]))
+                    File.Move(targets[index], stagedFiles[index]);
+            }
+            File.Delete(ready);
+        }
+
+        if (targets.Any(Path.Exists)) throw new IOException("迁移目标已存在。");
+        new HistoryBackup(old).Export(stagedDatabase);
+        for (var i = 0; i < MigratedSettings.Length; i++)
+        {
+            var from = Path.ChangeExtension(old, MigratedSettings[i]);
+            if (File.Exists(from)) File.Copy(from, stagedFiles[i + 1], overwrite: true);
+            else File.Delete(stagedFiles[i + 1]);
+        }
+        File.WriteAllText(ready + ".tmp", string.Join(",", Enumerable.Range(0, stagedFiles.Length)
+            .Where(index => File.Exists(stagedFiles[index]))));
+        File.Move(ready + ".tmp", ready);
+        foreach (var index in ReadMigrationFiles(ready))
+            File.Move(stagedFiles[index], targets[index]);
+        File.Move(request, locationFile, overwrite: true);
+        FinishMigration(journal);
+    }
+
+    private static IEnumerable<int> ReadMigrationFiles(string ready) =>
+        File.ReadAllText(ready).Split(',').Select(int.Parse);
+
+    private static void FinishMigration(string journal)
+    {
+        if (!File.Exists(journal)) return;
+        var staging = File.ReadAllText(journal);
+        try
+        {
+            if (Directory.Exists(staging))
+            {
+                File.Delete(Path.Combine(staging, "ready"));
+                Directory.Delete(staging);
+            }
+            File.Delete(journal);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private void ShowSpace(object sender, RoutedEventArgs e)
@@ -56,13 +121,20 @@ public partial class MainWindow
             _ = History;
             if (action=="move")
             {
+                if (!File.Exists(MigrationRequest)) FinishMigration(MigrationJournal);
+                if (File.Exists(MigrationJournal))
+                {
+                    SpaceStatus.Text = "上次迁移尚未完成，请恢复目标磁盘的访问后重启重试。";
+                    return;
+                }
                 var dialog = new Microsoft.Win32.OpenFolderDialog();
                 if (dialog.ShowDialog(this)!=true) return;
                 var target = Path.Combine(dialog.FolderName,"history.db");
                 if (!Path.IsPathFullyQualified(target) || target.StartsWith(@"\\") || File.Exists(target)
                     || new HistoryBackup(historyPath).HasPendingRestore) throw new IOException();
                 Directory.CreateDirectory(Path.GetDirectoryName(LocationFile)!);
-                File.WriteAllText(LocationFile+".next",target);
+                File.WriteAllText(MigrationRequest + ".tmp", target);
+                File.Move(MigrationRequest + ".tmp", MigrationRequest, overwrite: true);
                 SpaceStatus.Text = $"完全退出并重启后迁移到 {target}，原库保留。";
                 return;
             }
@@ -79,29 +151,14 @@ public partial class MainWindow
             SpaceStatus.Text="处理中…";
             await Task.Run(() =>
             {
-                if (action is "archive" or "clean") new HistoryBackup(historyPath).Export(archive);
-                if (action is not ("clean" or "vacuum")) return;
+                if (action == "archive") new HistoryBackup(historyPath).Export(archive);
+                if (action == "clean") new HistoryBackup(historyPath).ArchiveAndPrune(archive, DateTimeOffset.UtcNow.AddDays(-days));
+                if (action != "vacuum") return;
                 using var connection = new SqliteConnection(new SqliteConnectionStringBuilder {
                     DataSource=historyPath,Mode=SqliteOpenMode.ReadWrite,ForeignKeys=true,Pooling=false }.ToString());
                 connection.Open();
                 using var command=connection.CreateCommand();
                 command.CommandTimeout=5;
-                if (action=="clean")
-                {
-                    using var tx=connection.BeginTransaction();
-                    command.Transaction=tx;
-                    command.CommandText="""
-                        DELETE FROM reports WHERE end_utc < $cut;
-                        DELETE FROM capture_events WHERE occurred_utc < $cut;
-                        DELETE FROM activities WHERE end_utc < $cut;
-                        DELETE FROM timeline_observations WHERE end_utc < $cut AND NOT EXISTS
-                          (SELECT 1 FROM capture_events WHERE observation_id=timeline_observations.id);
-                        """;
-                    command.Parameters.AddWithValue("$cut",DateTime.UtcNow.AddDays(-days).Ticks);
-                    command.ExecuteNonQuery();
-                    tx.Commit();
-                    return;
-                }
                 command.CommandText="VACUUM";
                 command.ExecuteNonQuery();
             });
@@ -111,4 +168,5 @@ public partial class MainWindow
         catch { SpaceStatus.Text="操作未完成，请检查目录是否已有数据库、待恢复任务、写入权限和可用空间。"; }
         finally { SpaceActions.IsEnabled=true; }
     }
+
 }

@@ -49,6 +49,11 @@ public partial class MainWindow
 
     private async Task RunBackupOperationAsync(Action operation, string? message)
     {
+        if (!BackupActions.IsEnabled || !SpaceActions.IsEnabled)
+        {
+            BackupStatus.Text = "请等待当前备份或存储操作结束后再试。";
+            return;
+        }
         BackupActions.IsEnabled = false;
         BackupStatus.Text = "正在处理本地数据…";
         try
