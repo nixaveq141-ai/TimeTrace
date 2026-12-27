@@ -146,6 +146,12 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
         }
 
         if (allow && !confirmScheduledCloud(settings.Vision, Vision.NewKey.Length > 0)) return;
+        if (settings.Report is { Provider: ModelProvider.Cloud, CloudReportAllowed: true } report &&
+            RequiresReportConsent((SavedSettings ?? previous).Report, report, Report.NewKey.Length > 0) &&
+            !NoticeWindow.Confirm(Window.GetWindow(this), "确认云端报告授权",
+                $"允许将所选活动文字、标签及模板要求发送至以下接口？\n{report.Endpoint}\n模型：{report.Model}",
+                "同意并保存", destructive: true))
+            return;
         if (!allow && !saveScheduledCloud(null))
         {
             SaveStatus.Text = "无法保存撤回授权的设置，请检查本机存储权限。";
@@ -157,6 +163,12 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
             NoticeWindow.Inform(Window.GetWindow(this), "AI 模型", "模型已保存，但定时截图的云端授权未能保存。");
         CloseRequested?.Invoke();
     }
+
+    internal static bool RequiresReportConsent(ModelProfile previous, ModelProfile current, bool newKey) =>
+        !previous.CloudReportAllowed || previous.Provider != current.Provider ||
+        !string.Equals(previous.Endpoint, current.Endpoint, StringComparison.Ordinal) ||
+        !string.Equals(previous.Model, current.Model, StringComparison.Ordinal) ||
+        previous.CredentialId != current.CredentialId || newKey;
 
     private void Skip(object sender, RoutedEventArgs args)
     {
@@ -184,12 +196,13 @@ public partial class ModelSettingsView : System.Windows.Controls.UserControl
         var retained = new[] { settings.Vision.CredentialId, settings.Report.CredentialId };
         var stale = new[] { current.Vision.CredentialId, current.Report.CredentialId }
             .Except(retained).OfType<Guid>();
-        if (!TryDeleteKeys(stale))
+        var keysRemoved = TryDeleteKeys(stale);
+        SettingsSaved?.Invoke();
+        if (!keysRemoved)
         {
             NoticeWindow.Inform(Window.GetWindow(this), "AI 模型", "设置已保存。Windows 未能清理旧密钥，可从凭据管理器中的 TimeTrace 条目手动移除。");
         }
 
-        SettingsSaved?.Invoke();
         return true;
     }
 

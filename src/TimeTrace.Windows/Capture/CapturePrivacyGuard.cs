@@ -179,15 +179,15 @@ public sealed class CapturePrivacyGuard : IDisposable
         var root = GetAncestor(window, 2);
         var rootWindow = root != 0 ? root : window;
         var windowEvent = objectId == 0 && childId == 0;
-        var selectionEvent = eventId is >= 0x8006 and <= 0x8009;
+        var browserContentEvent = eventId is >= 0x8006 and <= 0x8009 or 0x800C;
         if (excludedWebsites.Length > 0 &&
-            (windowEvent || selectionEvent) &&
+            (windowEvent || browserContentEvent) &&
             Volatile.Read(ref websiteSnapshot)?.ContainsKey(rootWindow) == true)
         {
             Interlocked.Exchange(ref invalidated, 1);
             return;
         }
-        if (!windowEvent) return;
+        if (!windowEvent && (!browserContentEvent || excludedWebsites.Length == 0)) return;
 
         CaptureTargets.GetWindowThreadProcessId(window, out var pid);
         if (pid == 0 && threadId != 0)
@@ -201,13 +201,14 @@ public sealed class CapturePrivacyGuard : IDisposable
 
         // Use a latch, since a window can move or disappear before the next snapshot.
         var name = ReadApplication(pid);
-        if ((excluded.Count > 0 && (name is null || excluded.Contains(name))) ||
+        var bounds = ReadBounds(rootWindow);
+        if ((windowEvent && excluded.Count > 0 && (name is null || excluded.Contains(name))) ||
             (excludedWebsites.Length > 0 && (name is null || BrowserWebsiteProbe.IsKnownBrowser(name)) &&
-                ReadBounds(rootWindow).Intersects(TargetBounds())))
+                (!bounds.HasArea || bounds.Intersects(TargetBounds()))))
         {
             Interlocked.Exchange(ref invalidated, 1);
         }
-        else if (excluded.Count > 0 && root != 0 && root != window)
+        else if (windowEvent && excluded.Count > 0 && root != 0 && root != window)
         {
             CaptureTargets.GetWindowThreadProcessId(root, out var rootPid);
             if (IsExcludedOrUnknown(rootPid))

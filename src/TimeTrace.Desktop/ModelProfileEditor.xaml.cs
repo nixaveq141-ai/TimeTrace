@@ -105,6 +105,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         Unconfigured.Visibility = Provider == ModelProvider.None ? Visibility.Visible : Visibility.Collapsed;
         QuickSetupPanel.Visibility = LocalSetup.Visibility = ollama ? Visibility.Visible : Visibility.Collapsed;
         CloudCredentials.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
+        ForgetKeyButton.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         CloudPrivacy.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         CloudConsent.IsChecked = cloud && useSaved && task == ModelTask.Report && saved.CloudReportAllowed;
         UpdateModelInputs();
@@ -189,7 +190,7 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
         var hasSavedKey = SavedKeyId(Endpoint.Text.Trim()) is not null;
         CredentialStatus.Text = hasSavedKey ? "留空可沿用已保存密钥。输入新密钥可替换。"
             : "密钥保存在 Windows 凭据管理器。";
-        ForgetKeyButton.IsEnabled = hasSavedKey;
+        ForgetKeyButton.IsEnabled = !forgetKey && saved.Provider == ModelProvider.Cloud && saved.CredentialId.HasValue;
     }
 
     private Guid? SavedKeyId(string address) =>
@@ -214,7 +215,10 @@ public partial class ModelProfileEditor : System.Windows.Controls.UserControl
             return ModelProfile.Unconfigured;
         }
         if (Provider == ModelProvider.Cloud && !CloudUseAllowed)
-            return saved.Provider == ModelProvider.Cloud ? saved with { CloudReportAllowed = false } : ModelProfile.Unconfigured;
+            return saved.Provider == ModelProvider.Cloud
+                ? saved with { CloudReportAllowed = false, CredentialId = forgetKey ? null : saved.CredentialId,
+                    TestPassed = !forgetKey && saved.TestPassed }
+                : ModelProfile.Unconfigured;
 
         var endpoint = Endpoint.Text.Trim();
         var parsed = ModelEndpoint.Parse(Provider, endpoint);

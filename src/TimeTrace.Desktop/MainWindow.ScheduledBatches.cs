@@ -44,7 +44,9 @@ public partial class MainWindow
         pendingSamples.Clear();
         SampleBatch? batch = new(profile, observedAt);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(attempt.Token);
-        deadline.CancelAfter(TimeSpan.FromMilliseconds(FrameLifetime));
+        var remaining = observedAt + FrameLifetime - Environment.TickCount64;
+        if (remaining <= 0) deadline.Cancel();
+        else deadline.CancelAfter(TimeSpan.FromMilliseconds(remaining));
         try
         {
             EnsureScheduledEligible(profile, deadline.Token);
@@ -180,9 +182,9 @@ public partial class MainWindow
 
             var samples = new List<RecognizedSample>();
             var recognizedFrames = new List<(string Display, FrameFingerprint Fingerprint, ForegroundContext Context, long At)>();
-            while (batch.Frames.TryDequeue(out var frame))
+            foreach (var frame in batch.Frames)
             {
-                using (frame)
+                try
                 {
                     string result;
                     try
@@ -238,12 +240,26 @@ public partial class MainWindow
                         ScreenCapture.ValidateForDelivery(frame.Privacy, token);
                     }
                 }
+                finally { Array.Clear(frame.Image.Jpeg); }
             }
 
             token.ThrowIfCancellationRequested();
             if (samples.Count > 0)
             {
                 EnsureScheduledEligible(batch.Profile, token);
+                foreach (var frame in batch.Frames.Where(frame => samples.Any(sample => sample.Source.Id == frame.Source.Id)))
+                {
+                    try { ScreenCapture.ValidateForDelivery(frame.Privacy, token); }
+                    catch (Exception error) when (IsCaptureFailure(error) && !token.IsCancellationRequested)
+                    {
+                        SaveCaptureBoundary(frame.Source, error);
+                        batch.NoteOutcome(error is CapturePrivacyException ? CaptureOutcome.PrivacyBlocked : CaptureOutcome.CaptureFailed);
+                        batch.Results.Clear();
+                        batch.Results.Add(DescribeCaptureFailure(error));
+                        PublishBatch(batch);
+                        return;
+                    }
+                }
                 var saved = SaveRecognition(batch.Id, samples, token);
                 batch.Results.Add(saved.Feedback);
                 if (!saved.Saved) batch.NoteOutcome(CaptureOutcome.StorageFailed);

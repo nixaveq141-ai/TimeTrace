@@ -677,6 +677,7 @@ public partial class MainWindow : Window
                     CaptureStatus.Text = "正在识别所选目标。";
                     if (source.ObservationId != ObserveCaptureTarget(target)) source = source with { ObservationId = null };
                     var result = await RecognizeScreenshotAsync(profile, image, source, ValidateFrame, token);
+                    ValidateFrame();
                     var saved = SaveRecognition(source.Id, [result.Sample], token);
                     NoteCaptureOutcome(result.Sample.Recognition is null ? CaptureOutcome.ModelFailed :
                         saved.Saved ? CaptureOutcome.Success : CaptureOutcome.StorageFailed, observedAt);
@@ -719,6 +720,10 @@ public partial class MainWindow : Window
         void EnsureEligible()
         {
             RefreshDesktopStatus();
+            if (profile is not null && profile != modelSettings?.Vision)
+            {
+                InterruptCapture("截图识别模型已更改，本次请求已取消。");
+            }
             if (profile is not null && IdleBlockReason() is { } reason)
             {
                 InterruptCapture(reason);

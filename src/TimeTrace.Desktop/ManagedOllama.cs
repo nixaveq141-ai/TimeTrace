@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -120,6 +122,83 @@ internal sealed class ManagedOllama : IDisposable
             gate.Release();
         }
     }
+
+    internal ModelConnectionTest CreateActivityConnection(ModelProfile profile)
+    {
+        if (profile.Provider != ModelProvider.Ollama) return new ModelConnectionTest();
+        if (!profile.ManagedLocally || !profile.LocalOnlyConfirmed || profile.Endpoint != Address ||
+            server is not { HasExited: false } process)
+            throw new ModelTestException(ModelTestIssue.LocalUnverified);
+
+        return new ModelConnectionTest(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseProxy = false,
+            UseCookies = false,
+            ConnectCallback = ConnectVerifiedAsync
+        });
+
+        async ValueTask<Stream> ConnectVerifiedAsync(SocketsHttpConnectionContext context, CancellationToken token)
+        {
+            if (context.DnsEndPoint.Host != "127.0.0.1" || context.DnsEndPoint.Port != Port ||
+                !ReferenceEquals(server, process) || process.HasExited)
+                throw new ModelTestException(ModelTestIssue.LocalUnverified);
+
+            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                await socket.ConnectAsync(IPAddress.Loopback, Port, token).ConfigureAwait(false);
+                // Verify the accepted socket, before HTTP can deliver any bytes to the peer.
+                var clientPort = ((IPEndPoint)socket.LocalEndPoint!).Port;
+                if (!OwnsLoopbackConnection(process.Id, Port, clientPort) || !ReferenceEquals(server, process) || process.HasExited)
+                    throw new ModelTestException(ModelTestIssue.LocalUnverified);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+    }
+
+    internal static bool OwnsLoopbackConnection(int processId, int serverPort, int clientPort)
+    {
+        const uint insufficientBuffer = 122;
+        const int ipv4 = 2;
+        const int ownerPidConnections = 4;
+        var size = 0;
+        if (GetExtendedTcpTable(0, ref size, false, ipv4, ownerPidConnections, 0) != insufficientBuffer)
+            return false;
+        var buffer = new byte[size];
+        if (GetExtendedTcpTable(buffer, ref size, false, ipv4, ownerPidConnections, 0) != 0)
+            return false;
+
+        var rows = MemoryMarshal.Cast<byte, TcpConnection>(buffer.AsSpan(sizeof(int), size - sizeof(int)));
+        var localPort = (ushort)IPAddress.HostToNetworkOrder((short)serverPort);
+        var remotePort = (ushort)IPAddress.HostToNetworkOrder((short)clientPort);
+        const uint loopback = 0x0100007f;
+        foreach (var row in rows)
+        {
+            if (row.State == 5 && row.ProcessId == processId &&
+                row.LocalAddress == loopback && row.RemoteAddress == loopback &&
+                (ushort)row.LocalPort == localPort && (ushort)row.RemotePort == remotePort)
+                return true;
+        }
+        return false;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct TcpConnection(int State, uint LocalAddress, uint LocalPort,
+        uint RemoteAddress, uint RemotePort, int ProcessId);
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetExtendedTcpTable(nint table, ref int size,
+        [MarshalAs(UnmanagedType.Bool)] bool order, int addressFamily, int tableClass, uint reserved);
+
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetExtendedTcpTable([Out] byte[] table, ref int size,
+        [MarshalAs(UnmanagedType.Bool)] bool order, int addressFamily, int tableClass, uint reserved);
 
     private Runtime RequireRuntime() =>
         FindRuntime() ?? throw new InvalidOperationException("找不到本机 Ollama。请先点击「安装 Ollama」。");

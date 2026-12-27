@@ -98,8 +98,9 @@ public partial class MainWindow
             await ollama.EnsureRunningAsync(profile, token);
             var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
                 ? new WindowsCredentialStore().Read(ModelSettingsView.CredentialName(id)) : null;
-            using var models = new ModelConnectionTest();
+            using var models = ollama.CreateActivityConnection(profile);
             var body = await models.GenerateReportAsync(profile, draft, requirements, key, Authorize, token);
+            Authorize();
             return (body, "AI 生成完成。可按编号在「活动依据」中核对来源。");
         }
         catch (Exception error) when (error is ModelTestException or Win32Exception or ArgumentException or

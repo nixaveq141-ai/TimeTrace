@@ -72,6 +72,7 @@ public static class ScreenCapture
             session.IsCursorCaptureEnabled = false;
         }
         var frameReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int targetClosed = 0;
         pool.FrameArrived += OnFrameArrived;
         item.Closed += OnTargetClosed;
 
@@ -96,8 +97,11 @@ public static class ScreenCapture
 
             privacy.EnsureAllowed();
             using var surface = frame.Surface;
-            return await SoftwareBitmap.CreateCopyFromSurfaceAsync(surface, BitmapAlphaMode.Ignore)
+            var bitmap = await SoftwareBitmap.CreateCopyFromSurfaceAsync(surface, BitmapAlphaMode.Ignore)
                 .AsTask(cancellation).ConfigureAwait(false);
+            if (Volatile.Read(ref targetClosed) == 0) return bitmap;
+            bitmap.Dispose();
+            throw new InvalidOperationException("截图目标已关闭。");
         }
         finally
         {
@@ -107,8 +111,11 @@ public static class ScreenCapture
 
         void OnFrameArrived(Direct3D11CaptureFramePool sender, object args) => frameReady.TrySetResult();
 
-        void OnTargetClosed(GraphicsCaptureItem sender, object args) =>
+        void OnTargetClosed(GraphicsCaptureItem sender, object args)
+        {
+            Interlocked.Exchange(ref targetClosed, 1);
             frameReady.TrySetException(new InvalidOperationException("截图目标已关闭。"));
+        }
     }
 
     private static void EnsureInputDesktopAvailable()

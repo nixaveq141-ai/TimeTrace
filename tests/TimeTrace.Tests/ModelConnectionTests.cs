@@ -37,7 +37,7 @@ public sealed class ModelConnectionTests
             return Reply(report ? """{"choices":[{"message":{"content":"[[1]]"}}]}""" :
                 """{"choices":[{"message":{"content":"阅读了队列课程资料。"}}]}""");
         }));
-        var profile = new ModelProfile(ModelProvider.Cloud, endpoint, model, TestPassed: true);
+        var profile = new ModelProfile(ModelProvider.Cloud, endpoint, model, TestPassed: true) { CloudReportAllowed = report };
         var token = TestContext.Current.CancellationToken;
         if (!report)
         {
@@ -49,8 +49,13 @@ public sealed class ModelConnectionTests
         var row = new ActivityRecord("sample", at, at.AddMinutes(1), "UTC", ActivityOrigins.Screenshot,
             ActivityCategories.Study, "阅读队列课程资料", ActivityStatuses.Completed, []);
         var preview = ReportPreview.Create(new ReportRange(at, at.AddHours(1)), [row], [], null, null, true);
-        var body = await client.GenerateReportAsync(profile, new ReportDraft(preview, ReportTemplate.Study, TimeZoneInfo.Utc),
-            "", null, () => { }, token);
+        var draft = new ReportDraft(preview, ReportTemplate.Study, TimeZoneInfo.Utc);
+        using var blockedClient = new ModelConnectionTest(UnusedHandler(), UnusedHandler());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => blockedClient.GenerateReportAsync(
+            profile with { CloudReportAllowed = false }, draft, "", null, () => { }, token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => blockedClient.GenerateReportAsync(
+            profile, draft, "", null, () => throw new InvalidOperationException("Authorization withdrawn"), token));
+        var body = await client.GenerateReportAsync(profile, draft, "", null, () => { }, token);
         Assert.Contains("阅读队列课程资料  [依据 1]", body);
     }
 

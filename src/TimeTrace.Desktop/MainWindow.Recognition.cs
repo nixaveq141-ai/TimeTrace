@@ -59,7 +59,7 @@ public partial class MainWindow
             await ollama.EnsureRunningAsync(profile, token);
             var key = profile.Provider == ModelProvider.Cloud && profile.CredentialId is { } id
                 ? new WindowsCredentialStore().Read(ModelSettingsView.CredentialName(id)) : null;
-            using var models = new ModelConnectionTest();
+            using var models = ollama.CreateActivityConnection(profile);
             recognition = await models.RecognizeActivityAsync(profile, image.Jpeg, key,
                 source.Application, recent, validate, token);
             var label = recognition.Category switch

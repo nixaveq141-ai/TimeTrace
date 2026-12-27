@@ -28,8 +28,11 @@ public sealed class ModelConnectionTest : IDisposable
     private readonly HttpClient local;
     private readonly HttpClient cloud;
 
-    public ModelConnectionTest() : this(
-        new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false },
+    public ModelConnectionTest() : this(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
+    {
+    }
+
+    public ModelConnectionTest(HttpMessageHandler localHandler) : this(localHandler,
         new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
     }
@@ -138,6 +141,8 @@ public sealed class ModelConnectionTest : IDisposable
     {
         if (!profile.TestPassed || profile.Provider == ModelProvider.None)
             throw new ArgumentException("请先保存已通过测试的报告模型。");
+        if (profile.Provider == ModelProvider.Cloud && !profile.CloudReportAllowed)
+            throw new InvalidOperationException("尚未授权云端生成报告。");
 
         var prompt = JsonSerializer.Serialize(new
         {
