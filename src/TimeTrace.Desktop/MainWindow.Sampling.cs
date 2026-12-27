@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private readonly SamplingSchedule samplingSchedule = new();
     private bool displaySettingsNeedRefresh;
+    private const string FullscreenCapturePause = "退出全屏后将自动恢复定时截图和识别。";
 
     private void InitializeSamplingDisplays()
     {
@@ -128,8 +129,12 @@ public partial class MainWindow
             return new("等待配置视觉模型", "请在「设置 → 配置 AI 模型」中测试并保存截图识别模型。");
         }
 
-        return recordingPreferences.AllowsAutomaticCapture(profile) ? null :
-            profile.Provider == ModelProvider.Cloud
+        if (recordingPreferences.AllowsAutomaticCapture(profile))
+            return desktopMonitor.HasFullscreenForeground()
+                ? new("全屏期间暂停采集", FullscreenCapturePause)
+                : null;
+
+        return profile.Provider == ModelProvider.Cloud
                 ? new("等待确认云端截图去向", "请在「配置 AI 模型 → 截图识别 → 自定义云端」中确认。")
                 : new("等待确认本机推理", "请在模型设置中确认本机推理。");
     }

@@ -345,6 +345,8 @@ public partial class MainWindow : Window
         if (change == DesktopChange.Foreground)
         {
             foregroundRevision++;
+            if (automaticCapture && desktopMonitor?.HasFullscreenForeground() == true)
+                InterruptCapture(FullscreenCapturePause);
         }
         else if (change == DesktopChange.Display)
         {

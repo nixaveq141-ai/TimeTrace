@@ -74,6 +74,15 @@ public static class CaptureTargets
         ? ReadMonitor(target.Handle) == display
         : ReadWindow(target.Handle)?.ProcessId == target.ProcessId;
 
+    internal static bool CoversMonitor(nint window, nint monitor)
+    {
+        const int extendedFrameBounds = 9;
+        var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        return monitor != 0 && GetMonitorInfoW(monitor, ref info) &&
+            DwmGetWindowAttribute(window, extendedFrameBounds, out Rect bounds, Marshal.SizeOf<Rect>()) == 0 &&
+            bounds.Covers(info.Bounds);
+    }
+
     private static MonitorIdentity? ReadMonitor(nint monitor)
     {
         var info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
@@ -134,7 +143,7 @@ public static class CaptureTargets
     {
         const int cloakedAttribute = 14;
         return IsWindowVisible(window) && !IsIconic(window) &&
-            (DwmGetWindowAttribute(window, cloakedAttribute, out var cloaked, sizeof(int)) < 0 || cloaked == 0);
+            (DwmGetWindowAttribute(window, cloakedAttribute, out int cloaked, sizeof(int)) < 0 || cloaked == 0);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -142,6 +151,9 @@ public static class CaptureTargets
     {
         internal int Left, Top, Right, Bottom;
         internal readonly bool HasArea => Left < Right && Top < Bottom;
+        internal readonly bool Covers(Rect other) =>
+            HasArea && other.HasArea && Left <= other.Left && Top <= other.Top &&
+            Right >= other.Right && Bottom >= other.Bottom;
         internal readonly bool Intersects(Rect other) =>
             HasArea && other.HasArea && Left < other.Right && other.Left < Right &&
             Top < other.Bottom && other.Top < Bottom;
@@ -196,4 +208,6 @@ public static class CaptureTargets
     private static extern int GetWindowTextW(nint window, StringBuilder text, int maximum);
     [DllImport("dwmapi.dll", ExactSpelling = true)]
     private static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmGetWindowAttribute(nint window, int attribute, out Rect value, int size);
 }

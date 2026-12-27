@@ -12,9 +12,13 @@
 
 锁屏、睡眠、会话断开或键鼠闲置时暂停采样。桌面可用且恢复输入后从当前画面重新开始，跳过的时段无补采。显示配置变化后等待稳定并重新核对设备标识，不把旧屏幕编号用于替代设备。取帧、发送和发布结果前复核隐私条件，原始 JPEG 处理后释放。
 
+托盘模式也应用全屏保护。当前台窗口可见边界覆盖其所在显示器时，暂停定时截图和视觉识别，取消在途采样并清除待处理画面。退出全屏后自动继续，跳过的截图不补采。窗口化游戏可用托盘暂停或在应用排除规则中添加游戏进程。应用时段观察继续记录。
+
 静态画面复查与慢模型下的待处理批次规则见 [P1.5 画面去重与有界队列](p15-capture-deduplication.md)。识别结果和来源入库见 [P1.6 结构化识别与活动分类](p16-structured-recognition.md)。
 
 ## 验证
+
+- 托盘掉帧排查确认，窗口隐藏后概览停止刷新，定时 WGC 取帧和视觉模型请求仍运行。已新增前台全屏保护。Release 测试 180 项通过、1 项凭据实测跳过，WPF 冒烟退出码为 0。新增几何测试覆盖负坐标显示器、跨屏窗口和仅覆盖工作区的窗口。真实游戏帧时间与全屏模式待复测。
 
 ```powershell
 dotnet test TimeTrace.slnx -c Release --filter 'FullyQualifiedName~SamplingScheduleTests|FullyQualifiedName~CaptureTargetTests|FullyQualifiedName~CapturePrivacyTests'

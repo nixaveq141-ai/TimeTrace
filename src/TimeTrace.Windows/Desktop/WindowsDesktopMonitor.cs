@@ -37,6 +37,13 @@ public sealed class WindowsDesktopMonitor : IDisposable
     public nint ForegroundWindow => GetForegroundWindow();
     public (nint Window, string? Application) LastForegroundEvent { get; private set; }
 
+    public bool HasFullscreenForeground()
+    {
+        var foreground = ForegroundWindow;
+        return foreground != 0 && foreground != GetShellWindow() && foreground != GetDesktopWindow() &&
+            CaptureTargets.CoversMonitor(foreground, MonitorFromWindow(foreground, 0));
+    }
+
     public string? GetCaptureApplication(CaptureTarget target) =>
         target.ProcessId == 0 ? GetForegroundApplication() : GetProcessName(target.ProcessId);
 
@@ -177,6 +184,12 @@ public sealed class WindowsDesktopMonitor : IDisposable
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetShellWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetDesktopWindow();
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint MonitorFromWindow(nint window, uint flags);

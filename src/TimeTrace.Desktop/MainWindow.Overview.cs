@@ -40,6 +40,7 @@ public partial class MainWindow
         if (Recording.IsCancelling) return new("正在取消请求", "当前请求正在结束。");
         if (Recording.IsBusy && (recognizing || block is null))
             return new("正在采集", "正在取帧或等待视觉模型返回。");
+        if (block is { Detail: FullscreenCapturePause }) return block;
         if (excludedApplications is { } rules && IsExcludedApplication(desktopMonitor?.GetForegroundApplication(), rules))
             return new("隐私拦截", "前台应用命中排除规则，受影响的画面会跳过。");
 

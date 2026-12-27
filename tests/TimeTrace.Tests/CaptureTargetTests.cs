@@ -6,6 +6,21 @@ namespace TimeTrace.Tests;
 public sealed class CaptureTargetTests
 {
     [Fact]
+    public void FullscreenBoundsCoverEntireMonitorIncludingOnNegativeCoordinates()
+    {
+        var monitor = new CaptureTargets.Rect { Left = -1920, Top = 0, Right = 0, Bottom = 1080 };
+        var workArea = monitor;
+        workArea.Bottom = 1040;
+        var spanningWindow = monitor;
+        spanningWindow.Right = 1920;
+
+        Assert.True(monitor.Covers(monitor));
+        Assert.True(spanningWindow.Covers(monitor));
+        Assert.False(workArea.Covers(monitor));
+        Assert.False(default(CaptureTargets.Rect).Covers(monitor));
+    }
+
+    [Fact]
     public void ScheduledSelectionUsesDeviceIdentityAndRejectsAmbiguousMappings()
     {
         var first = new MonitorIdentity("DISPLAY2", 0, 0, 640, 480, true, "selected");
