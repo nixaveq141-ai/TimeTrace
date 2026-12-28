@@ -62,13 +62,14 @@ public partial class MainWindow
 
     private void OpenUpdatePage(AvailableRelease release)
     {
+        var destination = GitHubReleaseUpdates.UpdateDestination(updateRepository!, release);
         try
         {
-            using var browser = Process.Start(new ProcessStartInfo(release.Page.AbsoluteUri) { UseShellExecute = true });
+            using var browser = Process.Start(new ProcessStartInfo(destination.AbsoluteUri) { UseShellExecute = true });
         }
         catch (Win32Exception)
         {
-            NoticeWindow.Inform(this, "打开更新页面", $"请在浏览器打开 {release.Page.AbsoluteUri}");
+            NoticeWindow.Inform(this, "打开更新页面", $"请在浏览器打开 {destination.AbsoluteUri}");
         }
     }
 }

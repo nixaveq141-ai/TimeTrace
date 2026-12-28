@@ -8,6 +8,14 @@ namespace TimeTrace.Tests;
 
 public sealed class GitHubReleaseUpdateTests
 {
+    [Fact]
+    public void OfficialUpdatesOpenTheTimeTraceWebsite()
+    {
+        var release = new AvailableRelease(new Version(1, 1, 0), new Uri("https://github.com/example/TimeTrace/releases/tag/v1.1.0"), "");
+        Assert.Equal("https://timetrace.puearill.top/#updates",
+            GitHubReleaseUpdates.UpdateDestination("nixaveq141-ai/TimeTrace", release).AbsoluteUri);
+        Assert.Equal(release.Page, GitHubReleaseUpdates.UpdateDestination("example/TimeTrace", release));
+    }
     [Theory]
     [InlineData("v0.2.0", "0.2.0")]
     [InlineData("0.2.0", "0.2.0")]
