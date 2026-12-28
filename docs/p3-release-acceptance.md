@@ -61,6 +61,8 @@ v0.2.0 已公开发布。基于 0fb6d48，最近一轮 179 项测试通过、1 �
 
 ## 当前发布流程与发布历史
 
+官网通过 Cloudflare 从 GitHub 部署页面。安装包可独立部署到自有服务器，在 `https://sync.puearill.top/downloads/` 提供版本化的安装包和同名 `.sha256` 文件。上线前从公开地址下载并核对发布时的 SHA-256，再将官网版本清单中的 `direct_download` 设为 `true` 并运行 `node tools/Sync-HomepageRelease.mjs`，一次生成所有官网入口。新版本客户端的更新按钮打开官网；已安装的旧客户端在升级前仍使用原入口。
+
 Windows release candidate 工作流接受版本号和是否发布。只读构建任务运行 Release 测试，验证 Inno Setup 编译工具的签名，构建自包含安装包，并在隔离 Windows 运行器中检查全新安装和从公开的 v1.0.0 升级。升级后核对合成 SQLite、模型和采集配置的哈希，并使用已安装的应用程序集读取样本。独立发布任务仅在明确选择发布后运行，复核安装包 SHA-256、测试提交和版本，确认标签指向该提交后再创建 Release。
 
 安装器优先使用通过检查的机器级登记目录，并复核最终安装目录、已有文件的权限和重解析点。常规启动时由 Inno Setup 请求提权，以保留原 Windows 用户的安装后启动上下文。标准用户提供另一管理员账号的提权反馈和卸载提示仍须在干净 Windows 上验证。 [Inno Setup 原用户启动说明](https://jrsoftware.org/inno-setup/documentation/topic_runsection.htm) · [GitHub CLI 发布选项](https://cli.github.com/manual/gh_release_create)

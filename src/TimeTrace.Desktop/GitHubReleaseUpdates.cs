@@ -14,6 +14,10 @@ internal static class GitHubReleaseUpdates
 {
     private const string TimeTraceRepository = "nixaveq141-ai/TimeTrace";
     private static readonly TimeSpan SourceTimeout = TimeSpan.FromSeconds(4);
+    internal static Uri UpdateDestination(string repository, AvailableRelease release) =>
+        repository.Equals(TimeTraceRepository, StringComparison.OrdinalIgnoreCase)
+            ? new Uri("https://timetrace.puearill.top/#updates")
+            : release.Page;
     internal static bool IsRepository(string? value) =>
         value is { Length: <= 140 } && Regex.IsMatch(value, @"\A[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*\z");
 

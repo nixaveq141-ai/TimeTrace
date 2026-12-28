@@ -36,6 +36,15 @@ if ([...html.matchAll(/<!-- release-notes:start -->/g)].length !== 1 ||
     [...html.matchAll(/<!-- release-notes:end -->/g)].length !== 1 ||
     !block.test(html)) throw new Error("官网更新说明须有一组顺序正确的生成标记。");
 
+const setup = `TimeTrace-${version.replace(/^v/, "")}-win-x64-Setup.exe`;
+if (release.direct_download === true &&
+    !release.assets?.some(asset => asset.name === setup && asset.state === "uploaded")) {
+  throw new Error("启用官网直链前须确认正式安装包。");
+}
+const target = release.direct_download === true
+  ? `https://sync.puearill.top/downloads/${setup}`
+  : "https://github.com/nixaveq141-ai/TimeTrace/releases/latest";
+
 const updated = html.replace(block, () => [
   "<!-- release-notes:start -->",
   `        <p class="release-version">最新版本 ${version}</p>`,
@@ -43,7 +52,8 @@ const updated = html.replace(block, () => [
   ...notes,
   "        </div>",
   "        <!-- release-notes:end -->",
-].join(html.includes("\r\n") ? "\r\n" : "\n"));
+].join(html.includes("\r\n") ? "\r\n" : "\n"))
+  .replace(/(data-release-download href=")[^"]+(")/g, (_, start, end) => start + target + end);
 
 if (updated !== html) {
   if (process.argv.includes("--check")) throw new Error("官网更新说明尚未同步。");
