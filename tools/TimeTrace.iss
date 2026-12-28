@@ -16,6 +16,7 @@ DefaultDirName={code:DefaultInstallDir}
 UsePreviousAppDir=no
 DisableDirPage=no
 PrivilegesRequired=admin
+UsePreviousPrivileges=no
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.22000
@@ -40,9 +41,6 @@ Source: "..\docs\privacy.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\TimeTrace"; Filename: "{app}\TimeTrace.Desktop.exe"; WorkingDir: "{app}"
-
-[Run]
-Filename: "{app}\TimeTrace.Desktop.exe"; Description: "Open TimeTrace"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 const

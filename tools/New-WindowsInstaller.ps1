@@ -46,6 +46,18 @@ if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
 
 $stagedInstaller = Join-Path $packageStage $packageName
 
+# Keep the loader's PE resource and appended installer data at their existing offsets.
+$bytes = [IO.File]::ReadAllBytes($stagedInstaller)
+$encoding = [Text.Encoding]::GetEncoding(28591)
+$manifestLevels = [regex]::Matches($encoding.GetString($bytes), '<requestedExecutionLevel level="asInvoker" {12,}(?=uiAccess="false")')
+if ($manifestLevels.Count -ne 1) {
+    throw 'Cannot uniquely locate the padded Inno Setup loader manifest.'
+}
+$level = $manifestLevels[0]
+$replacement = $encoding.GetBytes('<requestedExecutionLevel level="requireAdministrator"'.PadRight($level.Length))
+[Array]::Copy($replacement, 0, $bytes, $level.Index, $replacement.Length)
+[IO.File]::WriteAllBytes($stagedInstaller, $bytes)
+
 if ($SigningCertificateThumbprint) {
     & $SignTool sign /sha1 $SigningCertificateThumbprint /fd SHA256 /tr $TimestampServer.AbsoluteUri /td SHA256 $stagedInstaller
     if ($LASTEXITCODE -ne 0) { throw "SignTool sign exited with code $LASTEXITCODE" }

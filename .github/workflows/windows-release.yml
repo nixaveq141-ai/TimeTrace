@@ -54,6 +54,25 @@ jobs:
           $setup = Start-Process -FilePath $bootstrap -ArgumentList @('/PORTABLE=1','/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $compilerDir)) -Wait -PassThru
           if ($setup.ExitCode) { throw "Inno Setup installation exited with $($setup.ExitCode)" }
           ./tools/New-WindowsInstaller.ps1 -Version $env:RELEASE_VERSION -Compiler (Join-Path $compilerDir 'ISCC.exe') -OutputDirectory release-output
+      - name: Verify the installer requires administrator privileges
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "release-output/packages/TimeTrace-$env:RELEASE_VERSION-win-x64-Setup.exe").Path
+          $sdkBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $mt = Get-ChildItem -LiteralPath $sdkBin -Directory |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64/mt.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+          if (!$mt) { throw 'Windows SDK manifest tool is unavailable' }
+          $manifest = Join-Path $env:RUNNER_TEMP 'TimeTrace-Setup.manifest'
+          & $mt -nologo "-inputresource:$setup;#1" "-out:$manifest"
+          if ($LASTEXITCODE) { throw 'Could not extract the installer application manifest' }
+          [xml]$xml = Get-Content -Raw -LiteralPath $manifest
+          $level = $xml.SelectNodes("//*[local-name()='requestedExecutionLevel']")
+          if ($level.Count -ne 1 -or $level[0].GetAttribute('level') -cne 'requireAdministrator') {
+            throw 'The installer executable must request requireAdministrator'
+          }
       - name: Validate fresh install and v1.0.0 upgrade
         shell: pwsh
         run: |
