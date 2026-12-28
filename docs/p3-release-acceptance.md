@@ -71,4 +71,4 @@ Windows release candidate 工作流接受版本号和是否发布。只读构建
 v1.0.0 已公开发布。GitHub Actions 51921726450 的 Release 测试、全新安装、v0.2.0 升级及模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 e776957a2442543e8f94d3709f139541d1f047e6140f6e8d5d0d2668a4388bec。
 v1.0.1 已公开发布。GitHub Actions 51922864032 的 Release 测试、全新安装、v1.0.0 升级和模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 afa01bbdaa1d89dfd6c766a85fae06af3f02bd072f2bbaefc3e7afe6087527b9。
 
-v1.1.0 的候选验收已通过，正式发布以独立发布工作流的结果为准。 [v1.1.0 发布说明](releases/v1.1.0.md)
+v1.1.0 已正式发布。Release 测试、隔离新装及 v1.0.0 升级通过。公开安装包 SHA-256 与校验附件一致。 [发布运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52205449085) [v1.1.0 发布说明](releases/v1.1.0.md)
