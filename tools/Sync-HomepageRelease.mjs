@@ -42,7 +42,7 @@ if (release.direct_download === true &&
   throw new Error("启用官网直链前须确认正式安装包。");
 }
 const target = release.direct_download === true
-  ? `https://timetrace.puearill.top/downloads/${setup}`
+  ? `https://sync.puearill.top/downloads/${setup}`
   : "https://github.com/nixaveq141-ai/TimeTrace/releases/latest";
 
 const updated = html.replace(block, () => [
