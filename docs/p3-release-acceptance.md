@@ -65,7 +65,7 @@ v0.2.0 已公开发布。基于 0fb6d48，最近一轮 179 项测试通过、1 �
 
 Windows release candidate 工作流接受版本号和是否发布。只读构建任务运行 Release 测试，验证 Inno Setup 编译工具的签名，构建自包含安装包，并在隔离 Windows 运行器中检查全新安装和从公开的 v1.0.0 升级。升级后核对合成 SQLite、模型和采集配置的哈希，并使用已安装的应用程序集读取样本。独立发布任务仅在明确选择发布后运行，复核安装包 SHA-256、测试提交和版本，确认标签指向该提交后再创建 Release。
 
-安装器优先使用通过检查的机器级登记目录，并复核最终安装目录、已有文件的权限和重解析点。常规启动时由 Inno Setup 请求提权，以保留原 Windows 用户的安装后启动上下文。标准用户提供另一管理员账号的提权反馈和卸载提示仍须在干净 Windows 上验证。 [Inno Setup 原用户启动说明](https://jrsoftware.org/inno-setup/documentation/topic_runsection.htm) · [GitHub CLI 发布选项](https://cli.github.com/manual/gh_release_create)
+安装器预填已检测到的机器级安装目录，并复核最终安装目录、已有文件的权限和重解析点。Windows 启动安装包时请求管理员权限，安装完成后从开始菜单打开应用。标准用户使用另一个管理员账号的授权流程和卸载提示仍须在干净 Windows 上验证。 [GitHub CLI 发布选项](https://cli.github.com/manual/gh_release_create)
 
 阶段 D 本地用官网公布的 SHA-256 核验 Inno Setup 6.7.4 工具，编译了未发布的 Windows x64 测试安装包。自包含载荷读回合成 SQLite 和设置，WPF 冒烟退出码为 0。Release 209 项通过、1 项凭据实测跳过。此轮未触发现有本机安装的升级或卸载。 [Inno Setup 编译工具校验值](https://github.com/jrsoftware/issrc/releases/expanded_assets/is-6_7_4)
 
