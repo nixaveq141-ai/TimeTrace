@@ -65,7 +65,7 @@ v0.2.0 已公开发布。基于 0fb6d48，最近一轮 179 项测试通过、1 �
 
 Windows release candidate 工作流接受版本号和是否发布。只读构建任务运行 Release 测试，验证 Inno Setup 编译工具的签名，构建自包含安装包，并在隔离 Windows 运行器中检查全新安装和从公开的 v1.0.0 升级。升级后核对合成 SQLite、模型和采集配置的哈希，并使用已安装的应用程序集读取样本。独立发布任务仅在明确选择发布后运行，复核安装包 SHA-256、测试提交和版本，确认标签指向该提交后再创建 Release。
 
-安装器预填已检测到的机器级安装目录，并复核最终安装目录、已有文件的权限和重解析点。Windows 启动安装包时请求管理员权限，安装完成后从开始菜单打开应用。标准用户使用另一个管理员账号的授权流程和卸载提示仍须在干净 Windows 上验证。 [GitHub CLI 发布选项](https://cli.github.com/manual/gh_release_create)
+安装器预填已检测到的机器级安装目录，并检查最终路径是否位于本地固定盘、是否指向盘符根目录或包含重解析点。Windows 启动安装包时请求管理员权限，安装完成后从开始菜单打开应用。标准用户使用另一个管理员账号的授权流程和卸载提示仍须在干净 Windows 上验证。 [GitHub CLI 发布选项](https://cli.github.com/manual/gh_release_create)
 
 阶段 D 本地用官网公布的 SHA-256 核验 Inno Setup 6.7.4 工具，编译了未发布的 Windows x64 测试安装包。自包含载荷读回合成 SQLite 和设置，WPF 冒烟退出码为 0。Release 209 项通过、1 项凭据实测跳过。此轮未触发现有本机安装的升级或卸载。 [Inno Setup 编译工具校验值](https://github.com/jrsoftware/issrc/releases/expanded_assets/is-6_7_4)
 
@@ -80,3 +80,5 @@ v1.1.0 已正式发布。Release 测试、隔离新装及 v1.0.0 升级通过。
 v1.1.1 发布流程从最终安装包的 EXE 提取 Windows 应用清单，要求执行级别为 `requireAdministrator`。验证失败会中止发布。 [v1.1.1 发布说明](releases/v1.1.1.md)
 
 v1.1.1 已公开发布。Release 测试 210 项通过、1 项跳过。工作流验证了管理员声明、全新安装、自定义目录从 v1.0.0 升级、权限不合格时阻止升级，以及合成数据保留与读回。公开下载的 SHA-256 为 `b0ceab79714afa17a35661e9337c6c11b4ee13d96521eb9b228e79c3afb54414`，与 GitHub 摘要及校验附件一致。本机通过非提升进程直接启动公开成品，Windows 返回 740。官网当前使用 GitHub Release 下载，跨账号交互式 UAC 仍待实机验证。 [发布运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52212893464)
+
+后续安装器允许本地固定盘的普通目录用于新装和原地升级。取消 v1.1.0 之前的阶段 D 变更引入的目录 ACL 限制，保留管理员授权、盘符根目录和重解析点检查。发布工作流改用 Windows 运行器的临时目录验证新装和升级。本机路径脚本接受 D 盘原路径及不存在的候选目录，拒绝盘符根目录、UNC 路径和系统兼容性联接点。使用缓存测试载荷通过 Inno 编译，完整安装和升级验证随下一版发布执行。

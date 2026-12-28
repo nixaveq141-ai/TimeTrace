@@ -33,7 +33,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Files]
-Source: "Test-ProtectedInstallPath.ps1"; Flags: dontcopy
+Source: "Test-InstallPath.ps1"; Flags: dontcopy
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\quick-start.md"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -47,21 +47,18 @@ const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ABF6D7-C90A-49F8-A960-2BDFAF0782E5}_is1';
   InstallPathVariable = 'TIMETRACE_INSTALL_PATH_CHECK';
 
-var
-  PreviousInstallDir: String;
-
 function SetEnvironmentVariable(Name, Value: String): Boolean;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 
-function IsProtectedInstallPath(const Dir: String): Boolean;
+function IsSupportedInstallPath(const Dir: String): Boolean;
 var
   ResultCode: Integer;
   Script: String;
 begin
   Result := False;
-  Script := ExpandConstant('{tmp}\Test-ProtectedInstallPath.ps1');
+  Script := ExpandConstant('{tmp}\Test-InstallPath.ps1');
   if not FileExists(Script) then
-    ExtractTemporaryFile('Test-ProtectedInstallPath.ps1');
+    ExtractTemporaryFile('Test-InstallPath.ps1');
   if not SetEnvironmentVariable(InstallPathVariable, Dir) then
     Exit;
   try
@@ -92,14 +89,6 @@ begin
       IsTimeTraceDirectory(Dir);
 end;
 
-procedure InitializeWizard;
-var
-  Dir: String;
-begin
-  if ReadRegisteredDir(HKLM64, Dir) or ReadRegisteredDir(HKLM32, Dir) then
-    PreviousInstallDir := RemoveBackslashUnlessRoot(Dir);
-end;
-
 function DefaultInstallDir(Param: String): String;
 var
   Dir: String;
@@ -115,16 +104,8 @@ end;
 function InstallPathError: String;
 begin
   Result := '';
-  if not IsProtectedInstallPath(WizardDirValue) then
-  begin
-    if (PreviousInstallDir <> '') and
-      (CompareText(RemoveBackslashUnlessRoot(WizardDirValue), PreviousInstallDir) = 0) then
-      Result := 'TimeTrace is already installed in "' + PreviousInstallDir + '". ' +
-        'Setup could not verify that this folder is protected from changes by standard users. ' +
-        'Ask an administrator to check the permissions of this folder and its parent folders before upgrading in place.'
-    else
-      Result := 'Select a protected folder on a local fixed drive, such as the default TimeTrace folder in Program Files.';
-  end;
+  if not IsSupportedInstallPath(WizardDirValue) then
+    Result := 'Select a folder on a local fixed drive. Drive roots and paths containing directory links are not supported.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
