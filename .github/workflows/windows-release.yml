@@ -94,6 +94,20 @@ jobs:
           Invoke-CheckedProcess (Join-Path $install 'unins000.exe') $silent
           Invoke-CheckedProcess $old ($silent + ('/DIR="{0}"' -f $install))
           Assert-InstalledVersion '1.0.0'
+          # Simulate an existing custom location whose permissions no longer pass the guard.
+          icacls $install /grant '*S-1-5-32-545:(OI)(CI)M'
+          if ($LASTEXITCODE) { throw 'Could not create the unprotected upgrade fixture' }
+          try {
+            $rejected = Start-Process -FilePath $new -ArgumentList $silent -Wait -PassThru
+            if ($rejected.ExitCode -ne 7) { throw "Expected the upgrade to fail in PrepareToInstall, got $($rejected.ExitCode)" }
+            if (Test-Path (Join-Path $env:ProgramFiles 'TimeTrace/TimeTrace.Desktop.exe')) {
+              throw 'Rejected upgrade fell back to the default directory'
+            }
+            Assert-InstalledVersion '1.0.0'
+          } finally {
+            icacls $install /remove:g '*S-1-5-32-545'
+            if ($LASTEXITCODE) { throw 'Could not restore the protected upgrade fixture' }
+          }
           $userData = Join-Path $env:LOCALAPPDATA 'TimeTrace'
           New-Item -ItemType Directory -Force -Path $userData | Out-Null
           $env:TIMETRACE_UPGRADE_FIXTURE_DIR = $userData

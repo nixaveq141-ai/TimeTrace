@@ -14,6 +14,7 @@ AppName=TimeTrace
 AppVersion={#ReleaseVersion}
 DefaultDirName={code:DefaultInstallDir}
 UsePreviousAppDir=no
+DisableDirPage=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
@@ -47,6 +48,9 @@ Filename: "{app}\TimeTrace.Desktop.exe"; Description: "Open TimeTrace"; Flags: n
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ABF6D7-C90A-49F8-A960-2BDFAF0782E5}_is1';
   InstallPathVariable = 'TIMETRACE_INSTALL_PATH_CHECK';
+
+var
+  PreviousInstallDir: String;
 
 function SetEnvironmentVariable(Name, Value: String): Boolean;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
@@ -84,10 +88,18 @@ end;
 function ReadRegisteredDir(Root: Integer; var Dir: String): Boolean;
 begin
   Result := RegQueryStringValue(Root, UninstallKey, 'InstallLocation', Dir) and
-    IsProtectedInstallPath(Dir) and IsTimeTraceDirectory(Dir);
+    IsTimeTraceDirectory(Dir);
   if not Result then
     Result := RegQueryStringValue(Root, UninstallKey, 'Inno Setup: App Path', Dir) and
-      IsProtectedInstallPath(Dir) and IsTimeTraceDirectory(Dir);
+      IsTimeTraceDirectory(Dir);
+end;
+
+procedure InitializeWizard;
+var
+  Dir: String;
+begin
+  if ReadRegisteredDir(HKLM64, Dir) or ReadRegisteredDir(HKLM32, Dir) then
+    PreviousInstallDir := RemoveBackslashUnlessRoot(Dir);
 end;
 
 function DefaultInstallDir(Param: String): String;
@@ -96,18 +108,45 @@ var
 begin
   if ReadRegisteredDir(HKLM64, Dir) or ReadRegisteredDir(HKLM32, Dir) then
   begin
-    Result := Dir;
+    Result := RemoveBackslashUnlessRoot(Dir);
     Exit;
   end;
-
   Result := ExpandConstant('{autopf}\TimeTrace');
+end;
+
+function InstallPathError: String;
+begin
+  Result := '';
+  if not IsProtectedInstallPath(WizardDirValue) then
+  begin
+    if (PreviousInstallDir <> '') and
+      (CompareText(RemoveBackslashUnlessRoot(WizardDirValue), PreviousInstallDir) = 0) then
+      Result := 'TimeTrace is already installed in "' + PreviousInstallDir + '". ' +
+        'Setup could not verify that this folder is protected from changes by standard users. ' +
+        'Ask an administrator to check the permissions of this folder and its parent folders before upgrading in place.'
+    else
+      Result := 'Select a protected folder on a local fixed drive, such as the default TimeTrace folder in Program Files.';
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Error: String;
+begin
+  Result := True;
+  if (CurPageID <> wpSelectDir) or WizardSilent then
+    Exit;
+  Error := InstallPathError;
+  if Error <> '' then
+  begin
+    MsgBox(Error, mbError, MB_OK);
+    Result := False;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  Result := '';
-  if not IsProtectedInstallPath(WizardDirValue) then
-    Result := 'Select a protected folder on a local fixed drive, such as the default TimeTrace folder in Program Files.';
+  Result := InstallPathError;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
