@@ -67,8 +67,8 @@ Windows release candidate 工作流接受版本号和是否发布。只读构建
 
 阶段 D 本地用官网公布的 SHA-256 核验 Inno Setup 6.7.4 工具，编译了未发布的 Windows x64 测试安装包。自包含载荷读回合成 SQLite 和设置，WPF 冒烟退出码为 0。Release 209 项通过、1 项凭据实测跳过。此轮未触发现有本机安装的升级或卸载。 [Inno Setup 编译工具校验值](https://github.com/jrsoftware/issrc/releases/expanded_assets/is-6_7_4)
 
-阶段 D 的 GitHub 候选运行验证了 `3b1a727` 上的 1.0.2 自包含安装包。Windows 隔离新装、公开 v1.0.0 升级、安装后 WPF 冒烟、合成历史与配置的哈希及已安装程序集读回均通过。Release 209 项通过、1 项跳过。安装包 SHA-256 为 `6B504E4A955AC600F171AF8690C2ECFF5F90460D19F2618375FCA4DD4ED5601F`。发布任务跳过，交互式跨账号提权未覆盖。 [候选运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52080723108)
+阶段 D 的 GitHub 候选运行验证了 `3b1a727` 上的预发布候选安装包。Windows 隔离新装、公开 v1.0.0 升级、安装后 WPF 冒烟、合成历史与配置的哈希及已安装程序集读回均通过。Release 209 项通过、1 项跳过。安装包 SHA-256 为 `6B504E4A955AC600F171AF8690C2ECFF5F90460D19F2618375FCA4DD4ED5601F`。发布任务跳过，交互式跨账号提权未覆盖。 [候选运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52080723108)
 v1.0.0 已公开发布。GitHub Actions 51921726450 的 Release 测试、全新安装、v0.2.0 升级及模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 e776957a2442543e8f94d3709f139541d1f047e6140f6e8d5d0d2668a4388bec。
 v1.0.1 已公开发布。GitHub Actions 51922864032 的 Release 测试、全新安装、v1.0.0 升级和模拟用户数据哈希保留检查通过。公开下载 HTTP 200，GitHub 安装包摘要与 SHA-256 附件一致。安装包未签名。SHA-256 afa01bbdaa1d89dfd6c766a85fae06af3f02bd072f2bbaefc3e7afe6087527b9。
 
-v1.0.2 的候选验收已通过，正式发布以独立发布工作流的结果为准。 [v1.0.2 发布说明](releases/v1.0.2.md)
+v1.1.0 的候选验收已通过，正式发布以独立发布工作流的结果为准。 [v1.1.0 发布说明](releases/v1.1.0.md)

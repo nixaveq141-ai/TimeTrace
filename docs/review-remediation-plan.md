@@ -58,7 +58,7 @@ Ollama 回归覆盖不支持 Range 的镜像和损坏前缀续传后从同一来
 
 阶段 D 已完成本地发布链和文档首轮验收。Release 209 项通过、1 项凭据实测跳过。项目构建与自包含载荷的 WPF 冒烟均退出 0。核验的 Inno Setup 6.7.4 成功编译未发布测试包，自包含程序集可读回合成 SQLite 和设置。路径检查接受 Program Files 下的候选目录，拒绝用户可写目录和已知重解析点。官网清单同步检查通过。
 
-候选工作流以 `3b1a727`、版本 `1.0.2` 和 `publish=false` 运行。隔离 Windows 上的全新安装、从公开的 v1.0.0 升级、合成 SQLite 和设置的哈希与读回均通过。Release 209 项通过、1 项跳过。安装包已上传为运行产物，发布任务跳过。 [GitHub Actions 运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52080723108)
+候选工作流以 `3b1a727` 和 `publish=false` 运行。隔离 Windows 上的全新安装、从公开的 v1.0.0 升级、合成 SQLite 和设置的哈希与读回均通过。Release 209 项通过、1 项跳过。安装包已上传为运行产物，发布任务跳过。 [GitHub Actions 运行](https://github.com/nixaveq141-ai/TimeTrace/actions/runs/52080723108)
 
 跨账号提权、签名策略、真实云端、多屏采集、游戏帧时间和长时运行仍待复验。跨午夜用例排在其他实机项目之后。
 
